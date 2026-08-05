@@ -209,9 +209,6 @@ public class MeshExporter
                 AnimationChannel channel = new AnimationChannel();
                 AnimationChannelTarget target = new AnimationChannelTarget();
                 if (mesh != null)
-                    target.setNode(glb.getNodeIndex(Bone.getNameFromHash(mesh.getBones(),
-                        animation.bones[pos].animHash)));
-                if (mesh != null)
                     target.setNode(glb.getNodeIndex(Bone.getNameFromHash(mesh.getBones(), animation.bones[pos].animHash)));
                 else
                     target.setNode(pos + 1);
@@ -237,7 +234,7 @@ public class MeshExporter
                 if (mesh != null)
                     target.setNode(glb.getNodeIndex(Bone.getNameFromHash(mesh.getBones(),
                         animation.bones[scale].animHash)));
-                target.setNode(scale + 1);
+                else target.setNode(scale + 1);
                 target.setPath("scale");
                 channel.setTarget(target);
                 AnimationSampler sampler = new AnimationSampler();
