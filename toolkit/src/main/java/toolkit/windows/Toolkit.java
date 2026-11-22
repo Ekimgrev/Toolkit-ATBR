@@ -99,8 +99,16 @@ public class Toolkit extends javax.swing.JFrame
         ResourceSystem.TriggerWorkSpaceUpdate = () -> updateWorkspace();
         ResourceSystem.GetSelectedCaches = () -> getSelectedArchives();
         ResourceSystem.TreeSelectionListener = (tree) -> TreeSelectionListener.listener(tree);
+        ResourceSystem.TriggerEntryReplaced = DependencyContext::entryReplaced;
 
         this.initComponents(); 
+
+        // File > New Mod from Template (see TemplateCallbacks / TEMPLATES.md).
+        JMenuItem newModFromTemplate = new JMenuItem("New Mod from Template...");
+        newModFromTemplate.setToolTipText("Make a sticker or a model mod (decoration or object) for LBP3 PS4 " +
+                                          "from an image or a model");
+        newModFromTemplate.addActionListener(e -> TemplateCallbacks.newModFromTemplate());
+        this.fileMenu.insert(newModFromTemplate, this.fileMenu.getPopupMenu().getComponentIndex(this.menuFileMenu) + 1);
         this.setIconImage(new ImageIcon(getClass().getResource("/icon.png")).getImage());
 
         EasterEgg.initialize(this);
@@ -417,7 +425,10 @@ public class Toolkit extends javax.swing.JFrame
         boolean isDependencyTree = tree == this.dependencyTree;
 
         if (!isTreeRowSelected && isDependencyTree)
+        {
+            DependencyContext.prepare(this.entryContext, false);
             return;
+        }
 
         FileNode node = ResourceSystem.getSelected();
         FileEntry entry = node == null ? null : node.getEntry();
@@ -429,10 +440,15 @@ public class Toolkit extends javax.swing.JFrame
         boolean isFile = (isTreeRowSelected && entry != null);
         boolean isLoadedResource = isFile && (info != null && (info.getResource() != null));
         boolean isCompressed = info != null && info.isCompressedResource();
+        // Entries in the Dependencies tab get the same menu as in the asset browser; the
+        // database-editing actions (path/GUID, duplicate, zero, delete) only when the dependency
+        // lives in the database that's selected, since those act on it.
+        boolean inSelectedDatabase = !isDependencyTree ||
+                                     (entry != null && entry.getSource() == ResourceSystem.getSelectedDatabase());
 
         int contextSize = 0;
 
-        if (!isDependencyTree && isLoadedResource)
+        if (isLoadedResource)
         {
             switch (type)
             {
@@ -680,9 +696,9 @@ public class Toolkit extends javax.swing.JFrame
             contextSize = this.entryContext.getComponentCount();
         }
 
-        if (isFile && !isDependencyTree)
+        if (isFile)
         {
-            if (ResourceSystem.getDatabaseType().hasGUIDs())
+            if (ResourceSystem.getDatabaseType().hasGUIDs() && inSelectedDatabase)
                 this.entryContext.add(editGroup);
             if (isFile && ResourceSystem.canExtract())
             {
@@ -712,7 +728,7 @@ public class Toolkit extends javax.swing.JFrame
             contextSize = this.entryContext.getComponentCount();
         }
 
-        if (isFile && ResourceSystem.getSelectedDatabase().getType().hasGUIDs())
+        if (isFile && inSelectedDatabase && ResourceSystem.getSelectedDatabase().getType().hasGUIDs())
             this.entryContext.add(this.duplicateContext);
 
         FileData source = ResourceSystem.getSelectedDatabase();
@@ -738,7 +754,7 @@ public class Toolkit extends javax.swing.JFrame
             contextSize = this.entryContext.getComponentCount();
         }
 
-        if (isTreeRowSelected && !isDependencyTree)
+        if (isTreeRowSelected && (!isDependencyTree || (isFile && inSelectedDatabase)))
         {
             if (ResourceSystem.getSelectedDatabase().getType().hasGUIDs())
                 this.entryContext.add(this.zeroContext);
@@ -759,6 +775,8 @@ public class Toolkit extends javax.swing.JFrame
             }
             break;
         }
+
+        DependencyContext.prepare(this.entryContext, isDependencyTree);
 
         if (this.entryContext.isVisible())
         {

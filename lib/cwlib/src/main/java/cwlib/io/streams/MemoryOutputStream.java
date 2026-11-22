@@ -556,8 +556,9 @@ public class MemoryOutputStream
         if ((this.compressionFlags & CompressionFlags.USE_COMPRESSED_MATRICES) != 0)
         {
             flags = 0;
+            // Compare bit patterns: the game stores -0.0 explicitly (it isn't the identity's 0.0).
             for (int i = 0; i < 16; ++i)
-                if (values[i] != identity[i])
+                if (Float.floatToRawIntBits(values[i]) != Float.floatToRawIntBits(identity[i]))
                     flags |= (1 << i);
             this.i16((short) flags);
         }

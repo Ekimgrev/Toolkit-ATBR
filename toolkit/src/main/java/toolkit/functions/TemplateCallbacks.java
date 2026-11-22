@@ -1,0 +1,399 @@
+package toolkit.functions;
+
+import cwlib.io.imports.MeshBuilder;
+import cwlib.io.imports.TextureEncoder;
+import cwlib.types.mods.Mod;
+import toolkit.templates.ModTemplates;
+import toolkit.templates.TemplateCatalog;
+import toolkit.utilities.FileChooser;
+import toolkit.windows.Toolkit;
+
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * File &gt; New Mod from Template: asks for a sticker image or a model (plus texture, material,
+ * decoration or object) and the title, description and author, then builds the mod with
+ * {@link ModTemplates} and offers to open it.
+ */
+public final class TemplateCallbacks
+{
+    private static final String TITLE = "New Mod from Template";
+
+    private TemplateCallbacks() { }
+
+    public static void newModFromTemplate()
+    {
+        TemplateCatalog catalog;
+        try { catalog = TemplateCatalog.load(); }
+        catch (Exception ex)
+        {
+            error("Couldn't load the templates: " + ex.getMessage());
+            return;
+        }
+        Object[] kinds = { "Sticker", "Model", "Cancel" };
+        int kind = JOptionPane.showOptionDialog(Toolkit.INSTANCE,
+            "What kind of mod?\n\nSticker: an image becomes a PS4 LBP3 sticker.\n" +
+            "Model: an OBJ/glTF model and its texture become a decoration or a placeable object.",
+            TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[1]);
+        if (kind == 0) sticker(catalog);
+        else if (kind == 1) model(catalog);
+    }
+
+    // ------------------------------------------------------------------ sticker
+
+    private static void sticker(TemplateCatalog catalog)
+    {
+        if (catalog.stickers.isEmpty())
+        {
+            error("No sticker templates.");
+            return;
+        }
+        File imageFile = FileChooser.openFile("sticker.png", "png,jpg,jpeg", false);
+        if (imageFile == null) return;
+        BufferedImage image;
+        try { image = ImageIO.read(imageFile); }
+        catch (Exception ex) { image = null; }
+        if (image == null)
+        {
+            error("Couldn't read the image " + imageFile.getName());
+            return;
+        }
+        String name = imageFile.getName().replaceFirst("\\.[^.]*$", "");
+
+        Form form = new Form();
+        JComboBox<TemplateCatalog.StickerTemplate> template =
+            new JComboBox<>(catalog.stickers.toArray(TemplateCatalog.StickerTemplate[]::new));
+        if (catalog.stickers.size() > 1) form.add("Template", template);
+        JTextField title = form.text("Title", name);
+        JTextArea description = form.area("Description", "");
+        JTextField author = form.text("Author (PSN-style ID)", "");
+        JComboBox<Integer> size = new JComboBox<>(new Integer[] { 256, 512, 1024 });
+        size.setSelectedItem(512);
+        form.add("Texture size", size);
+        JCheckBox newItem = new JCheckBox("New sticker with its own GUID (install into a profile) instead of " +
+                                          "replacing the template's sticker", false);
+        form.add("", newItem);
+        JTextField guid = form.text("Plan GUID (scratch template only)", "");
+        form.note(String.format("Image %dx%d. It's centred on a transparent square so it keeps its shape.\n" +
+                                "The default template is the retail PS4 egg sticker (stick_egg.plan): its plan\n" +
+                                "is kept and your image, title, description and author are swapped in.",
+            image.getWidth(), image.getHeight()));
+        if (!form.show("New Sticker")) return;
+
+        ModTemplates.StickerRequest request = new ModTemplates.StickerRequest();
+        request.template = (TemplateCatalog.StickerTemplate) template.getSelectedItem();
+        request.image = image;
+        request.name = name;
+        request.details = new ModTemplates.Details(title.getText(), description.getText(), author.getText());
+        request.maxSize = (Integer) size.getSelectedItem();
+        request.newItem = newItem.isSelected();
+        String guidText = guid.getText().trim();
+        if (!guidText.isEmpty())
+        {
+            try { request.planGUID = Long.parseLong(guidText.replaceFirst("(?i)^g", "")); }
+            catch (NumberFormatException ex)
+            {
+                error("\"" + guidText + "\" isn't a GUID (eg. g12345).");
+                return;
+            }
+        }
+        File output = askOutput(request.details.title);
+        if (output == null) return;
+        run(() -> ModTemplates.buildSticker(request), output);
+    }
+
+    // -------------------------------------------------------------------- model
+
+    private static final String GUID_CHOICE = "Another PS4 material by GUID...";
+
+    private static void model(TemplateCatalog catalog)
+    {
+        if (catalog.models.isEmpty())
+        {
+            error("No model templates.");
+            return;
+        }
+        File modelFile = FileChooser.openFile("model.obj", "obj,glb,gltf", false);
+        if (modelFile == null) return;
+        String name = modelFile.getName().replaceFirst("\\.[^.]*$", "");
+
+        Form form = new Form();
+        JTextField title = form.text("Title", name);
+        JTextArea description = form.area("Description", "");
+        JTextField author = form.text("Author (PSN-style ID)", "");
+
+        JCheckBox decoration = new JCheckBox("Use as a decoration (untick for a placeable object)",
+            catalog.model(true) != null);
+        decoration.setEnabled(catalog.model(true) != null && catalog.model(false) != null);
+        form.add("", decoration);
+        JComboBox<TemplateCatalog.ModelTemplate> template = new JComboBox<>();
+        form.add("Template", template);
+
+        JTextField texture = form.text("Texture (PNG/JPG)", guessTexture(modelFile));
+        JButton browse = new JButton("Browse...");
+        browse.addActionListener(e ->
+        {
+            File file = FileChooser.openFile("texture.png", "png,jpg,jpeg", false);
+            if (file != null) texture.setText(file.getAbsolutePath());
+        });
+        form.add("", browse);
+
+        JComboBox<Object> material = new JComboBox<>();
+        form.add("Material", material);
+        JTextField materialGUID = form.text("Material GUID", "g");
+        materialGUID.setEnabled(false);
+
+        JTextField fitSize = form.text("Largest side (game units)", "");
+        JCheckBox yUp = new JCheckBox("The model is Y-up (most OBJ/glTF exports): stand it up", true);
+        form.add("", yUp);
+        JCheckBox newItem = new JCheckBox("New item with its own GUIDs (install into a profile) instead of " +
+                                          "replacing the template's item", false);
+        form.add("", newItem);
+        JLabel info = form.note("");
+
+        Runnable refreshTemplates = () ->
+        {
+            template.removeAllItems();
+            for (TemplateCatalog.ModelTemplate t : catalog.models)
+                if (t.decoration == decoration.isSelected()) template.addItem(t);
+        };
+        Runnable refreshMaterials = () ->
+        {
+            TemplateCatalog.ModelTemplate t = (TemplateCatalog.ModelTemplate) template.getSelectedItem();
+            material.removeAllItems();
+            if (t == null) return;
+            for (String id : t.materials) material.addItem(new MaterialChoice(id, describe(catalog, t, id)));
+            material.addItem(GUID_CHOICE);
+            for (int i = 0; i < material.getItemCount(); ++i)
+                if (material.getItemAt(i) instanceof MaterialChoice c && c.id.equals(t.defaultMaterial))
+                    material.setSelectedIndex(i);
+            fitSize.setText(String.valueOf(t.fitSize));
+            info.setText("<html>" + (t.decoration ?
+                "Decoration: overrides the retail screw decoration (decor_screws.plan), the path tested on PS4." :
+                "Object: overrides the retail sandwich (obj_sandwich.plan). The collision outline is fitted to " +
+                "your model; it becomes rigid (the sandwich's soft-body settings are dropped). Not tested in game.") +
+                         "</html>");
+        };
+        decoration.addActionListener(e -> { refreshTemplates.run(); refreshMaterials.run(); });
+        template.addActionListener(e -> refreshMaterials.run());
+        material.addActionListener(e -> materialGUID.setEnabled(material.getSelectedItem() == GUID_CHOICE));
+        refreshTemplates.run();
+        refreshMaterials.run();
+
+        if (!form.show("New Model Mod")) return;
+
+        ModTemplates.ModelRequest request = new ModTemplates.ModelRequest();
+        request.template = (TemplateCatalog.ModelTemplate) template.getSelectedItem();
+        if (request.template == null) return;
+        request.model = modelFile.toPath();
+        request.details = new ModTemplates.Details(title.getText(), description.getText(), author.getText());
+        String texturePath = texture.getText().trim();
+        if (!texturePath.isEmpty())
+        {
+            request.texture = new File(texturePath);
+            if (!request.texture.isFile())
+            {
+                error("Texture " + texturePath + " doesn't exist.");
+                return;
+            }
+        }
+        Object choice = material.getSelectedItem();
+        if (choice == GUID_CHOICE)
+        {
+            String guid = materialGUID.getText().trim();
+            if (!guid.matches("(?i)g?\\d+"))
+            {
+                error("\"" + guid + "\" isn't a GUID (eg. g12345).");
+                return;
+            }
+            request.material = guid;
+        }
+        else request.material = ((MaterialChoice) choice).id;
+        MeshBuilder.Options options = ModTemplates.defaultOptions(request.template);
+        try
+        {
+            float size = Float.parseFloat(fitSize.getText().trim());
+            if (!(size > 0)) throw new NumberFormatException();
+            options.fitSize = size;
+        }
+        catch (NumberFormatException ex)
+        {
+            error("\"" + fitSize.getText() + "\" isn't a size.");
+            return;
+        }
+        if (yUp.isSelected()) options.rotation.set(90, 0, 0);
+        request.options = options;
+        request.newItem = newItem.isSelected();
+        request.textureSize = TextureEncoder.DEFAULT_MAX_SIZE;
+
+        File output = askOutput(request.details.title);
+        if (output == null) return;
+        run(() -> ModTemplates.buildModel(request), output);
+    }
+
+    private record MaterialChoice(String id, String label)
+    {
+        @Override public String toString() { return label; }
+    }
+
+    private static String describe(TemplateCatalog catalog, TemplateCatalog.ModelTemplate template, String id)
+    {
+        if (id.equals("copy")) return "Template's material with your texture (default)";
+        if (id.equals("base")) return "Template's material unchanged (ignores the texture)";
+        TemplateCatalog.MaterialPreset preset = catalog.material(id);
+        return preset != null ? preset.name + " with your texture" : id;
+    }
+
+    private static String guessTexture(File model)
+    {
+        File folder = model.getAbsoluteFile().getParentFile();
+        String base = model.getName().replaceFirst("\\.[^.]*$", "");
+        for (String ext : new String[] { ".png", ".jpg", ".jpeg" })
+        {
+            File candidate = new File(folder, base + ext);
+            if (candidate.isFile()) return candidate.getAbsolutePath();
+        }
+        return "";
+    }
+
+    // ------------------------------------------------------------------- shared
+
+    private interface Builder { ModTemplates.Output build() throws Exception; }
+
+    private static File askOutput(String title)
+    {
+        File file = FileChooser.openFile(ModTemplates.safeName(title) + ".mod", "mod", true);
+        if (file == null) return null;
+        if (!file.getName().toLowerCase().endsWith(".mod")) file = new File(file.getPath() + ".mod");
+        if (file.exists() && !Toolkit.INSTANCE.confirmOverwrite(file)) return null;
+        return file;
+    }
+
+    private static void run(Builder builder, File output)
+    {
+        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        ModTemplates.Output result;
+        int rows;
+        try
+        {
+            result = builder.build();
+            rows = ModTemplates.saveAndCheck(result.mod(), output);
+        }
+        catch (Exception ex)
+        {
+            ex.printStackTrace();
+            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+            StringBuilder message = new StringBuilder("Couldn't make the mod:\n");
+            for (Throwable t = ex; t != null; t = t.getCause())
+                message.append("\n").append(t.getClass().getSimpleName()).append(": ").append(t.getMessage());
+            error(message.toString());
+            return;
+        }
+        Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+
+        StringBuilder message = new StringBuilder("Wrote " + output.getName() + " (" + rows + " rows).\n\n");
+        for (String line : result.log()) message.append("- ").append(line).append("\n");
+        if (!result.warnings().isEmpty())
+        {
+            message.append("\nWarnings:\n");
+            for (String warning : result.warnings()) message.append("- ").append(warning).append("\n");
+        }
+        message.append("\nOpen it now?");
+        JTextArea text = new JTextArea(message.toString(), 18, 70);
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        if (result.preview() != null)
+            panel.add(new JLabel(new ImageIcon(result.preview().getScaledInstance(128, 128, Image.SCALE_SMOOTH))),
+                BorderLayout.WEST);
+        panel.add(new JScrollPane(text), BorderLayout.CENTER);
+        int open = JOptionPane.showConfirmDialog(Toolkit.INSTANCE, panel, TITLE, JOptionPane.YES_NO_OPTION,
+            result.warnings().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+        if (open != JOptionPane.YES_OPTION) return;
+        Mod mod = ModCallbacks.loadMod(output);
+        if (mod != null)
+        {
+            Toolkit.INSTANCE.addTab(mod);
+            Toolkit.INSTANCE.updateWorkspace();
+        }
+    }
+
+    private static void error(String message)
+    {
+        JOptionPane.showMessageDialog(Toolkit.INSTANCE, message, TITLE, JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** A two-column form shown in a dialog. */
+    private static final class Form
+    {
+        final JPanel panel = new JPanel(new GridBagLayout());
+        int row = 0;
+
+        void add(String label, JComponent field)
+        {
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridy = row++;
+            c.insets = new Insets(3, 3, 3, 3);
+            c.anchor = GridBagConstraints.WEST;
+            c.gridx = 0;
+            panel.add(new JLabel(label), c);
+            c.gridx = 1;
+            c.fill = GridBagConstraints.HORIZONTAL;
+            c.weightx = 1;
+            panel.add(field, c);
+        }
+
+        JTextField text(String label, String value)
+        {
+            JTextField field = new JTextField(value, 32);
+            add(label, field);
+            return field;
+        }
+
+        JTextArea area(String label, String value)
+        {
+            JTextArea area = new JTextArea(value, 3, 32);
+            area.setLineWrap(true);
+            area.setWrapStyleWord(true);
+            JScrollPane scroll = new JScrollPane(area);
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridy = row++;
+            c.insets = new Insets(3, 3, 3, 3);
+            c.anchor = GridBagConstraints.NORTHWEST;
+            c.gridx = 0;
+            panel.add(new JLabel(label), c);
+            c.gridx = 1;
+            c.fill = GridBagConstraints.BOTH;
+            c.weightx = 1;
+            panel.add(scroll, c);
+            return area;
+        }
+
+        JLabel note(String text)
+        {
+            JLabel label = new JLabel(text.isEmpty() ? "" : "<html>" + text.replace("\n", "<br>") + "</html>");
+            label.setPreferredSize(new Dimension(460, 60));
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridy = row++;
+            c.gridx = 0;
+            c.gridwidth = 2;
+            c.insets = new Insets(6, 3, 3, 3);
+            c.fill = GridBagConstraints.HORIZONTAL;
+            panel.add(label, c);
+            return label;
+        }
+
+        boolean show(String title)
+        {
+            return JOptionPane.showConfirmDialog(Toolkit.INSTANCE, panel, title, JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION;
+        }
+    }
+}

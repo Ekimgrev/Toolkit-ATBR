@@ -40,6 +40,17 @@ public class ResourceSystem
     /* Whatever you say buddy TwT */
 
     public static Runnable TriggerWorkSpaceUpdate;
+    /**
+     * Called after {@link #replace(FileEntry, byte[])} succeeds, with the entry, its SHA1 and
+     * its resource type before the replace (the type is INVALID if it wasn't loaded).
+     */
+    public static EntryReplacedListener TriggerEntryReplaced;
+
+    @FunctionalInterface
+    public interface EntryReplacedListener
+    {
+        void replaced(FileEntry entry, cwlib.types.data.SHA1 oldSHA1, cwlib.enums.ResourceType oldType);
+    }
     public static Supplier<Fart[]> GetSelectedCaches;
     public static Consumer<JTree> TreeSelectionListener;
 
@@ -332,6 +343,9 @@ public class ResourceSystem
 
         if (code)
         {
+            cwlib.types.data.SHA1 oldSHA1 = entry.getSHA1();
+            cwlib.enums.ResourceType oldType = entry.getInfo() != null ? entry.getInfo().getType() :
+                cwlib.enums.ResourceType.INVALID;
             entry.setDetails(data);
             entry.setInfo(null);
 
@@ -342,6 +356,9 @@ public class ResourceSystem
 
             if (entry.getNode() == ResourceSystem.lastSelected)
                 ResourceSystem.refreshEditor();
+
+            if (TriggerEntryReplaced != null)
+                TriggerEntryReplaced.replaced(entry, oldSHA1, oldType);
         }
 
         return code;

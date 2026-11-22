@@ -30,11 +30,17 @@ public final class TextureEncoder
 
     public static EncodedTexture encode(BufferedImage image, int flags, int maxSize)
     {
+        return encode(image, flags, maxSize, false);
+    }
+
+    /** @param forceDXT5 Write DXT5 even for an opaque image (retail stickers are all DXT5). */
+    public static EncodedTexture encode(BufferedImage image, int flags, int maxSize, boolean forceDXT5)
+    {
         int width = floorPowerOfTwo(Math.min(image.getWidth(), maxSize));
         int height = floorPowerOfTwo(Math.min(image.getHeight(), maxSize));
 
         float[] level = toLinearRGBA(image, width, height);
-        boolean alpha = false;
+        boolean alpha = forceDXT5;
         for (int i = 3; i < level.length; i += 4)
             if (level[i] < 254.5f) { alpha = true; break; }
         Squish.CompressionType type = alpha ? Squish.CompressionType.DXT5 : Squish.CompressionType.DXT1;

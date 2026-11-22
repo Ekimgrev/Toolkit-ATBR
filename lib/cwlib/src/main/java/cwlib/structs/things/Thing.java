@@ -188,6 +188,9 @@ public class Thing implements Serializable
         {
             if (partsRevision > maxPartsRevision)
                 partsRevision = maxPartsRevision;
+            // LBP3 writes the newest parts revision it knows, not the last part present
+            // (0x3f on every Thing of the retail PS4 plans checked), so match it.
+            if (revision.isLBP3()) partsRevision = maxPartsRevision;
         }
 
         partsRevision = serializer.s32(partsRevision);

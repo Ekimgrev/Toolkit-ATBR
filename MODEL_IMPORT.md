@@ -10,6 +10,10 @@ This fork of Craftworld Foolkit adds a model importer. It turns Wavefront OBJ, g
   everything those formats can't hold: skeleton, materials, costume data, revision and
   compression.
 
+**New:** **File > New Mod from Template** (and `executables.NewModFromTemplate`) makes a
+PS4 sticker, decoration or placeable object mod from an image or a model in one step; see
+[TEMPLATES.md](TEMPLATES.md).
+
 Contents: [GUI](#in-the-toolkit-window) | [Command line](#command-line) |
 [PS4 / LBP3](#ps4-lbp3-read-this-first) | [Textures](#giving-a-model-its-own-texture) |
 [Orientation](#orientation-and-size) |
@@ -29,6 +33,14 @@ Open a mod (or a FARC/MAP) so its MESH entries show in the tree, then:
   you can use it as the template; otherwise you're asked for a revision (0x272 = LBP1,
   0x3f8 = LBP2, 0x21803f9 = LBP3) and an optional built-in skeleton (SACKBOY for costumes).
 * **New/Replace > JSON** (part of the original toolkit) is the lossless path for JSON exports.
+* **The Dependencies tab has the full right-click menu.** Select a resource (eg. a plan), open
+  its Dependencies tab and right-click a dependency: Replace (Replace, Decompressed, Model,
+  Image, JSON, Dependencies), Export, Extract, Edit, Change Revision, Duplicate, Delete and the
+  rest act on that dependency, without finding it in the asset browser. After a replace made
+  there, every resource in the mod that referenced the old data by SHA1 (eg. the material
+  using a texture, then the mesh, then the plan) is pointed at the new data, and the tab is
+  rebuilt with the dependency selected again. Path/GUID edits, Duplicate, Zero and Delete are
+  offered only when the dependency is in the database tab that's open.
 
 ### The sizing dialog
 
@@ -227,12 +239,14 @@ All run as `java -cp toolkit.jar executables.<Name>`; run with no arguments for 
 
 * **ImportModel**: the command-line importer above.
 * **ImportModelToMod**: replace a mesh in a `.mod`, optionally with its own texture.
+* **NewModFromTemplate**: sticker/decoration/object mods from templates ([TEMPLATES.md](TEMPLATES.md)).
 * **InspectMesh `<mesh>...`**: prints a mesh's revision, counts, bounds, primitives,
   materials and bones, and flags problems that make a mesh invisible or crash: bad indices,
   NaN positions, broken tangents, collapsed UVs, tiny size.
 * **CheckModPlatform `<file.mod>...`**: lists every row in a mod with the platform its
   materials and textures were made for (PS3 Cg vs PS4 ORBIS shaders, PS4 GTF flag,
-  `gamedata/` vs `gamedata_orbis/`).
+  `gamedata/` vs `gamedata_orbis/`). Only Cg (PS3) gmats count as PS3; textures without the
+  PS4 flag are listed but not judged, since retail PS4 data has them too.
 
 Tests (plain Java, no build needed): `java -cp toolkit.jar tests/MaterialNameTest.java [screws.mol]`
 and `java -cp toolkit.jar tests/TextureTest.java [screw.mod 206489]`.
@@ -257,4 +271,4 @@ and `java -cp toolkit.jar tests/TextureTest.java [screw.mod 206489]`.
 * PS3 assets don't work on PS4 (see above). The importer can't convert materials between
   platforms.
 * One texture per model (the whole mesh uses the copied material). Only the diffuse texture is
-  replaced; normal/specular maps aren't generated.
+  replaced; normal/specular maps aren't generated (templates flatten a template's own ones).

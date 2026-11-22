@@ -1,0 +1,207 @@
+package executables;
+
+import cwlib.io.imports.MeshBuilder;
+import cwlib.io.imports.TextureEncoder;
+import toolkit.templates.ModTemplates;
+import toolkit.templates.TemplateCatalog;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.file.Path;
+import java.util.ArrayList;
+
+/**
+ * Command line version of File > New Mod from Template: makes a PS4 LBP3 sticker mod from an
+ * image, or a decoration/object mod from a model, a texture and a material. See TEMPLATES.md.
+ */
+public class NewModFromTemplate
+{
+    private static void usage()
+    {
+        System.out.println("""
+            Usage:
+              java -cp toolkit.jar executables.NewModFromTemplate list [--templates <dir>]
+              java -cp toolkit.jar executables.NewModFromTemplate sticker <image> -o <out.mod> [options]
+              java -cp toolkit.jar executables.NewModFromTemplate model <model> -o <out.mod> [options]
+
+            Common options:
+              --title <text>  --description <text>  --author <text>
+              --template <id>          Template id (see "list"); default: the first of its kind
+              --templates <dir>        Also load templates from <dir>/templates.json
+
+            Sticker options:
+              --size <n>               Largest texture side (power of two, default 512)
+              --new-item               A new sticker with its own plan GUID (install into a
+                                       profile) instead of overriding the template's sticker
+              --plan-guid <g>          sticker-scratch template only: the plan's GUID
+
+            Model options (<model> is .obj, .glb or .gltf):
+              --texture <image>        The model's texture (PNG/JPG, top-left UV origin)
+              --decoration             Make a decoration (screw template, the default)
+              --no-decoration          Make a placeable object (sandwich template)
+              --material <m>           copy (default: the template's material copied with your
+                                       texture), base (the template's, untouched), a preset id
+                                       (see "list"), or g<guid> of a PS4 gmat in your game
+              --new-item               Fresh GUIDs for the plan and mesh (install into a profile)
+                                       instead of overriding the template's item
+              --texture-size <n>       Largest texture side (default 1024)
+              --no-icon                Keep the template's inventory icon
+              --keep-unused            Keep template rows the new item doesn't use
+            Every ImportModel option that shapes the mesh works too (--fit-size, --rotate,
+            --center, --sit, --scale, ...); without any, the template's sizing is used.
+            """);
+    }
+
+    public static void main(String[] args) throws Exception
+    {
+        if (args.length < 1 || args[0].equals("-h") || args[0].equals("--help"))
+        {
+            usage();
+            return;
+        }
+        try { run(args); }
+        catch (IllegalArgumentException | IllegalStateException | IndexOutOfBoundsException ex)
+        {
+            System.err.println("Error: " + ex.getMessage());
+            System.exit(1);
+        }
+    }
+
+    private static void run(String[] args) throws Exception
+    {
+        String kind = args[0].toLowerCase();
+        File templatesDir = null;
+        for (int i = 1; i < args.length - 1; ++i)
+            if (args[i].equals("--templates")) templatesDir = new File(args[i + 1]);
+        TemplateCatalog catalog = TemplateCatalog.load(templatesDir);
+
+        if (kind.equals("list"))
+        {
+            System.out.println("Catalogs: " + String.join(", ", catalog.sources));
+            System.out.println("Model templates:");
+            for (TemplateCatalog.ModelTemplate t : catalog.models)
+                System.out.printf("  %-12s %s%s  materials: %s (default %s)%n", t.id, t.name,
+                    t.decoration ? " [decoration]" : " [object]", String.join(", ", t.materials), t.defaultMaterial);
+            System.out.println("Material presets:");
+            for (TemplateCatalog.MaterialPreset m : catalog.materials)
+                System.out.printf("  %-12s %s (g%d)%n      %s%n", m.id, m.name, m.gmat, m.verified);
+            System.out.println("Sticker templates:");
+            for (TemplateCatalog.StickerTemplate s : catalog.stickers)
+                System.out.printf("  %-12s %s%n", s.id, s.name);
+            return;
+        }
+        if (args.length < 2) throw new IllegalArgumentException("Missing input file");
+        if (!kind.equals("sticker") && !kind.equals("model"))
+            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model or list)");
+
+        File input = new File(args[1]);
+        File output = null, texture = null;
+        String title = null, description = "", author = "", templateId = null, material = "default";
+        Boolean decoration = null;
+        boolean newItem = false, icon = true, prune = true, builderOptions = false;
+        int size = 0, textureSize = TextureEncoder.DEFAULT_MAX_SIZE;
+        long planGUID = 0;
+        MeshBuilder.Options options = new MeshBuilder.Options();
+        ArrayList<String> builderArgs = new ArrayList<>();
+
+        for (int i = 2; i < args.length; ++i)
+        {
+            if (kind.equals("model"))
+            {
+                int consumed = ImportModel.parseBuilderOption(args, i, options);
+                if (consumed != -1)
+                {
+                    for (int k = i; k <= consumed; ++k) builderArgs.add(args[k]);
+                    builderOptions = true;
+                    i = consumed;
+                    continue;
+                }
+            }
+            switch (args[i])
+            {
+                case "-o", "--output" -> output = new File(args[++i]);
+                case "--title" -> title = args[++i];
+                case "--description" -> description = args[++i];
+                case "--author" -> author = args[++i];
+                case "--template" -> templateId = args[++i];
+                case "--templates" -> ++i;
+                case "--size" -> size = Integer.parseInt(args[++i]);
+                case "--plan-guid" -> planGUID = Long.parseLong(args[++i].replaceFirst("(?i)^g", ""));
+                case "--texture" -> texture = new File(args[++i]);
+                case "--texture-size" -> textureSize = Integer.parseInt(args[++i]);
+                case "--decoration" -> decoration = true;
+                case "--no-decoration" -> decoration = false;
+                case "--material" -> material = args[++i];
+                case "--new-item" -> newItem = true;
+                case "--no-icon" -> icon = false;
+                case "--keep-unused" -> prune = false;
+                default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
+            }
+        }
+        if (output == null) throw new IllegalArgumentException("-o <out.mod> is required");
+        if (!input.isFile()) throw new IllegalArgumentException("No such file: " + input);
+        String name = input.getName().replaceFirst("\\.[^.]*$", "");
+        ModTemplates.Details details = new ModTemplates.Details(title != null ? title : name, description, author);
+
+        ModTemplates.Output result;
+        if (kind.equals("sticker"))
+        {
+            ModTemplates.StickerRequest request = new ModTemplates.StickerRequest();
+            request.template = templateId != null ? catalog.sticker(templateId) :
+                catalog.stickers.isEmpty() ? null : catalog.stickers.get(0);
+            if (request.template == null) throw new IllegalArgumentException("No sticker template " + templateId);
+            BufferedImage image = ImageIO.read(input);
+            if (image == null) throw new IllegalArgumentException("Couldn't read image " + input);
+            request.image = image;
+            request.name = name;
+            request.details = details;
+            request.maxSize = size;
+            request.planGUID = planGUID;
+            request.newItem = newItem;
+            result = ModTemplates.buildSticker(request);
+        }
+        else
+        {
+            ModTemplates.ModelRequest request = new ModTemplates.ModelRequest();
+            if (templateId != null)
+            {
+                request.template = catalog.model(templateId);
+                if (request.template == null) throw new IllegalArgumentException("No model template " + templateId);
+                if (decoration != null && request.template.decoration != decoration)
+                    throw new IllegalArgumentException("Template " + templateId + " is " +
+                        (request.template.decoration ? "a decoration" : "an object") + "; drop --template or " +
+                        "--decoration/--no-decoration");
+            }
+            else
+            {
+                request.template = catalog.model(decoration == null || decoration);
+                if (request.template == null) throw new IllegalArgumentException("No " +
+                    (decoration == null || decoration ? "decoration" : "object") + " template");
+            }
+            request.model = Path.of(input.getPath());
+            request.texture = texture;
+            request.material = material;
+            request.details = details;
+            request.textureSize = textureSize;
+            request.newItem = newItem;
+            request.icon = icon;
+            request.prune = prune;
+            if (builderOptions)
+            {
+                // The template's sizing, then the given options on top.
+                MeshBuilder.Options merged = ModTemplates.defaultOptions(request.template);
+                if (builderArgs.contains("--fit-template") || builderArgs.contains("--scale")) merged.fitSize = 0;
+                String[] extra = builderArgs.toArray(String[]::new);
+                for (int i = 0; i < extra.length; ++i) i = ImportModel.parseBuilderOption(extra, i, merged);
+                request.options = merged;
+            }
+            result = ModTemplates.buildModel(request);
+        }
+
+        for (String line : result.log()) System.out.println("  " + line);
+        for (String warning : result.warnings()) System.out.println("  warning: " + warning);
+        int rows = ModTemplates.saveAndCheck(result.mod(), output);
+        System.out.println("Wrote " + output + " (" + rows + " rows, all with data)");
+    }
+}

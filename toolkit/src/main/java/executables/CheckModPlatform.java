@@ -14,7 +14,9 @@ import java.nio.charset.StandardCharsets;
  * GFX materials carry compiled shaders: PS3 ones are Cg binaries ("CGB"), PS4 ones are
  * ORBIS shaders (they contain "Shdr"). A PS3 material installed on PS4 can't be drawn,
  * and overriding a shared GUID (eg. g11166 palette_identity.gmat) with one breaks every
- * object using it. GTF textures re-exported for PS4 have flag bit 1 set.
+ * object using it. GTF textures re-exported for PS4 have flag bit 1 set, but retail PS4 data
+ * also has GTF textures without it (eg. the sandwich's normal map under gamedata/), so a
+ * texture's flags are reported, not judged: only Cg materials make a mod "PS3".
  */
 public class CheckModPlatform
 {
@@ -64,15 +66,18 @@ public class CheckModPlatform
                         {
                             int flags = data[0x13] & 0xFF;
                             boolean orbis = (flags & 2) != 0;
-                            verdict = orbis ? "PS4 texture (GTF flag bit 1)" : "PS3 texture (GTF, no PS4 flag)";
-                            if (orbis) ps4++; else ps3++;
+                            verdict = String.format("GTF texture, flags 0x%x%s", flags, orbis ?
+                                " (PS4 re-export bit)" : " (no PS4 bit; retail PS4 has these too)");
                         }
                         else if (magic.equals("TEX ")) verdict = "TEX (DDS) texture";
                         else
                         {
                             SerializedResource resource = new SerializedResource(data);
-                            verdict = String.format("%s rev 0x%x flags %d", resource.getResourceType(),
-                                resource.getRevision().getHead(), resource.getCompressionFlags());
+                            if (resource.getRevision() == null)
+                                verdict = String.format("%s (text resource \"%s\")", resource.getResourceType(), magic);
+                            else
+                                verdict = String.format("%s rev 0x%x flags %d", resource.getResourceType(),
+                                    resource.getRevision().getHead(), resource.getCompressionFlags());
                         }
                     }
                     catch (Exception ex) { verdict = magic + " (" + ex.getMessage() + ")"; }
@@ -81,12 +86,12 @@ public class CheckModPlatform
                     row.getPath().startsWith("gamedata/") ? "  [PS3/shared path]" : "";
                 System.out.println(String.format("  g%-8d %s  %s%s", row.getGUID().getValue(), row.getPath(), verdict, folder));
             }
-            if (ps3 != 0 && ps4 == 0)
-                System.out.println("  => PS3 render assets. This mod will not render on LBP3 PS4.");
-            else if (ps3 != 0)
-                System.out.println("  => Mixed PS3/PS4 render assets.");
+            if (ps3 != 0)
+                System.out.println("  => " + ps3 + " PS3 (Cg) material(s): they will not draw on LBP3 PS4.");
             else if (ps4 != 0)
-                System.out.println("  => PS4 render assets.");
+                System.out.println("  => PS4 materials only (" + ps4 + " ORBIS gmat(s)).");
+            else
+                System.out.println("  => No materials in the mod (textures/plans only).");
         }
     }
 }

@@ -44,6 +44,23 @@ public final class MeshTexturer
      */
     public static Result apply(FileDB database, RMesh mesh, BufferedImage image, String name, int maxSize)
     {
+        return apply(database, mesh, image, name, maxSize, false);
+    }
+
+    /** Output ports of a material's main box (box 0) that take a specular and a normal map. */
+    public static final int PORT_SPECULAR = 2, PORT_NORMAL = 3;
+
+    /**
+     * @param neutralizeDetailMaps Also replace the textures wired into the specular (port 2) and
+     *                             normal (port 3) inputs with flat ones (a mid-dark grey, and a
+     *                             flat normal in the game's layout: y in RGB, x in alpha). A
+     *                             template's own specular and normal maps (eg. the sandwich's) are
+     *                             drawn for its UVs, so they would show through on a new model.
+     *                             Other inputs, such as a reflection map, are kept.
+     */
+    public static Result apply(FileDB database, RMesh mesh, BufferedImage image, String name, int maxSize,
+                               boolean neutralizeDetailMaps)
+    {
         ArrayList<String> log = new ArrayList<>();
         if (mesh.getPrimitives().isEmpty())
             throw new IllegalArgumentException("The mesh has no primitives to texture.");
@@ -110,6 +127,49 @@ public final class MeshTexturer
         if (!pointsAtNew)
             throw new IllegalStateException("Couldn't repoint the copied material at the new texture.");
 
+        if (neutralizeDetailMaps)
+        {
+            for (MaterialWire wire : gmat.wires)
+            {
+                if (wire.boxTo != 0 || (wire.portTo != PORT_SPECULAR && wire.portTo != PORT_NORMAL)) continue;
+                if (wire.boxFrom < 0 || wire.boxFrom >= gmat.boxes.size()) continue;
+                MaterialBox box = gmat.boxes.get(wire.boxFrom);
+                if (!box.isTexture()) continue;
+                int detailSlot = box.getParameters()[5];
+                if (detailSlot == slot || detailSlot < 0 || detailSlot >= gmat.textures.length) continue;
+                ResourceDescriptor detail = gmat.textures[detailSlot];
+                if (detail == null) continue;
+                boolean normal = wire.portTo == PORT_NORMAL;
+                int detailFlags = ps4 ? TextureEncoder.FLAG_PS4 : 0;
+                FileDBRow detailRow = find(database, detail);
+                byte[] detailData = detailRow != null ? database.extract(detailRow.getSHA1()) : null;
+                if (detailData != null && detailData.length > 0x20 && new String(detailData, 0, 4).equals("GTF "))
+                {
+                    CellGcmTexture info = new SerializedResource(detailData).getTextureInfo();
+                    if (info != null) detailFlags = info.getFlags();
+                }
+                if (normal) detailFlags |= 0x1;
+                else detailFlags &= ~0x1;
+                BufferedImage flat = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+                int pixel = normal ? 0x80808080 : 0xFF2D2D2D;
+                for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) flat.setRGB(x, y, pixel);
+                TextureEncoder.EncodedTexture encodedDetail = TextureEncoder.encode(flat, detailFlags, 64);
+                SHA1 detailSHA1 = SHA1.fromBuffer(encodedDetail.data());
+                FileDBRow newDetailRow = addRow(database, root + safe + (normal ? "_norm.tex" : "_spec.tex"),
+                    encodedDetail.data(), detailSHA1);
+                ResourceDescriptor oldDetailDependency = null;
+                for (ResourceDescriptor dependency : material.getDependencies())
+                    if (sameTarget(dependency, detail)) oldDetailDependency = dependency;
+                if (oldDetailDependency == null) oldDetailDependency = detail;
+                material.replaceDependency(oldDetailDependency,
+                    new ResourceDescriptor(detailSHA1, oldDetailDependency.getType()));
+                log.add(String.format("Replaced the %s map (slot %d, %s) with a flat %s texture (flags 0x%x): %s",
+                    normal ? "normal" : "specular", detailSlot, detailRow != null ? detailRow.getPath() : detail,
+                    encodedDetail.format(), encodedDetail.flags(), newDetailRow.getPath()));
+            }
+            materialData = material.compress();
+        }
+
         SHA1 materialSHA1 = SHA1.fromBuffer(materialData);
         FileDBRow materialRow = addRow(database, root + safe + ".gmat", materialData, materialSHA1);
         ResourceDescriptor newMaterial = new ResourceDescriptor(materialSHA1, ResourceType.GFX_MATERIAL);
@@ -158,7 +218,12 @@ public final class MeshTexturer
      * Adds a row with a GUID picked from the data's hash, well above the GUIDs the games use
      * (0x800000-0x17fffff), so two mods made this way are unlikely to clash.
      */
-    private static FileDBRow addRow(FileDB database, String path, byte[] data, SHA1 sha1)
+    public static FileDBRow addRow(FileDB database, String path, byte[] data)
+    {
+        return addRow(database, path, data, SHA1.fromBuffer(data));
+    }
+
+    public static FileDBRow addRow(FileDB database, String path, byte[] data, SHA1 sha1)
     {
         byte[] hash = sha1.getHash();
         long guid = 0x800000L + (((hash[0] & 0xFFL) << 16) | ((hash[1] & 0xFFL) << 8) | (hash[2] & 0xFFL));

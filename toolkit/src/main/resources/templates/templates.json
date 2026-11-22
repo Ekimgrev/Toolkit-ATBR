@@ -1,0 +1,66 @@
+{
+  "_comment": "Mod templates. Each base is a retail PS4 LBP3 mod; see TEMPLATES.md for the fields and how to add one.",
+  "models": [
+    {
+      "id": "decoration",
+      "name": "Decoration (retail PS4 screw, decor_screws.plan)",
+      "decoration": true,
+      "base": "screw-decoration.mod",
+      "mesh": 206489,
+      "plan": 206492,
+      "shape": "keep",
+      "drop": [],
+      "fitSize": 100.0,
+      "center": true,
+      "sit": "-y",
+      "materials": ["copy", "base", "sandwich"],
+      "defaultMaterial": "copy"
+    },
+    {
+      "id": "object",
+      "name": "Object (retail PS4 sandwich, obj_sandwich.plan)",
+      "decoration": false,
+      "base": "sandwich-object.mod",
+      "mesh": 274124,
+      "plan": 597915,
+      "shape": "fit",
+      "drop": [65631],
+      "fitSize": 200.0,
+      "center": true,
+      "sit": "z",
+      "materials": ["copy", "base", "screw"],
+      "defaultMaterial": "copy"
+    }
+  ],
+  "materials": [
+    {
+      "id": "screw",
+      "name": "Screw (retail PS4 screw.gmat: diffuse + aluminium reflection)",
+      "base": "screw-decoration.mod",
+      "gmat": 206487,
+      "verified": "Retail PS4 ORBIS gmat. Unchanged, it is what the PS4-tested 3b decoration used; the copy with a new diffuse texture is checked structurally, not in game."
+    },
+    {
+      "id": "sandwich",
+      "name": "Sandwich (retail PS4 sandwich.gmat: diffuse + specular + normal)",
+      "base": "sandwich-object.mod",
+      "gmat": 274120,
+      "verified": "Retail PS4 ORBIS gmat; the copy (diffuse repointed, specular/normal flattened) is checked structurally, not in game."
+    }
+  ],
+  "stickers": [
+    {
+      "id": "sticker",
+      "name": "Sticker (retail PS4 egg sticker, stick_egg.plan)",
+      "base": "sticker-egg.mod",
+      "plan": 600701,
+      "maxSize": 512
+    },
+    {
+      "id": "sticker-scratch",
+      "name": "Sticker built from scratch (no retail base; fallback, less safe)",
+      "base": null,
+      "maxSize": 512
+    }
+  ]
+}
