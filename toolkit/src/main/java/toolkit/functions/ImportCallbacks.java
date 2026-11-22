@@ -4,6 +4,9 @@ import cwlib.enums.ResourceType;
 import cwlib.enums.SkeletonType;
 import cwlib.io.imports.MeshBuilder;
 import cwlib.io.imports.MeshImporter;
+import cwlib.io.imports.MeshTexturer;
+import cwlib.io.imports.ReferenceUpdater;
+import cwlib.io.imports.TextureEncoder;
 import cwlib.resources.RMesh;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;
@@ -21,9 +24,10 @@ import cwlib.types.databases.FileDBRow;
 import cwlib.types.mods.Mod;
 import cwlib.types.swing.FileData;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
+import java.awt.image.BufferedImage;
+import java.util.List;
 import java.io.File;
 
 /**
@@ -99,56 +103,52 @@ public class ImportCallbacks
     }
 
     /**
-     * Mods usually reference their resources by SHA1 (eg. a plan's decoration points at the
-     * mesh's hash), so replacing a mesh's data leaves those references on the old copy, which
-     * stays in the archive: the game keeps loading the old mesh. This rewrites every resource
-     * in the mod that depends on the old hash, and cascades to resources referencing those.
+     * Shows why an import failed: the file, the error and its causes, and where in the
+     * importer it happened, so a bad token or line can be found without a console.
+     */
+    private static void showImportError(File file, Exception ex)
+    {
+        StringBuilder message = new StringBuilder("Model failed to import!\n\nFile: ")
+            .append(file.getAbsolutePath()).append("\n");
+        Throwable cause = ex;
+        for (int depth = 0; cause != null && depth < 4; ++depth, cause = cause.getCause())
+        {
+            message.append(depth == 0 ? "Error: " : "Caused by: ")
+                .append(cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName())
+                .append("\n");
+            if (cause.getCause() == null)
+            {
+                for (StackTraceElement element : cause.getStackTrace())
+                {
+                    if (element.getClassName().startsWith("cwlib.io.imports"))
+                    {
+                        message.append("At: ").append(element.getClassName()
+                            .substring(element.getClassName().lastIndexOf('.') + 1))
+                            .append('.').append(element.getMethodName())
+                            .append(" line ").append(element.getLineNumber()).append("\n");
+                        break;
+                    }
+                }
+            }
+        }
+        JOptionPane.showMessageDialog(Toolkit.INSTANCE, message.toString(), "Model Importer",
+            JOptionPane.ERROR_MESSAGE);
+    }
+
+    /**
+     * Points every resource in the mod that referenced the old mesh by SHA1 (eg. the
+     * decoration's plan) at the new one.
      *
      * @return Number of resources updated
      */
     public static int updateReferences(FileData database, SHA1 oldSHA1, SHA1 newSHA1, ResourceType type)
     {
-        if (!(database instanceof Mod) || oldSHA1 == null || oldSHA1.equals(newSHA1)) return 0;
-        FileDB db = (FileDB) database;
-        int updated = 0;
-        ArrayDeque<Object[]> queue = new ArrayDeque<>();
-        queue.add(new Object[] { oldSHA1, newSHA1, type });
-        int guard = 0;
-        while (!queue.isEmpty() && guard++ < 256)
-        {
-            Object[] change = queue.poll();
-            ResourceDescriptor oldDescriptor = new ResourceDescriptor((SHA1) change[0], (ResourceType) change[2]);
-            ResourceDescriptor newDescriptor = new ResourceDescriptor((SHA1) change[1], (ResourceType) change[2]);
-            ArrayList<FileDBRow> rows = new ArrayList<>();
-            for (FileDBRow row : db) rows.add(row);
-            for (FileDBRow row : rows)
-            {
-                byte[] data = db.extract(row.getSHA1());
-                if (data == null || data.length < 4) continue;
-                try
-                {
-                    SerializedResource resource = new SerializedResource(data);
-                    ResourceDescriptor[] dependencies = resource.getDependencies();
-                    boolean depends = false;
-                    if (dependencies != null)
-                        for (ResourceDescriptor dependency : dependencies)
-                            if (oldDescriptor.equals(dependency)) depends = true;
-                    if (!depends) continue;
-                    resource.replaceDependency(oldDescriptor, newDescriptor);
-                    byte[] rebuilt = resource.compress();
-                    SHA1 before = row.getSHA1();
-                    ResourceSystem.replace(row, rebuilt);
-                    updated++;
-                    ResourceSystem.println("Model Importer", "Updated reference in " + row.getPath());
-                    queue.add(new Object[] { before, row.getSHA1(), resource.getResourceType() });
-                }
-                catch (Exception ex)
-                {
-                    // Not a resource with a dependency table (eg. raw texture data), skip.
-                }
-            }
-        }
-        return updated;
+        if (!(database instanceof Mod)) return 0;
+        List<String> updated = ReferenceUpdater.update((FileDB) database, oldSHA1, newSHA1, type,
+            ResourceSystem::replace);
+        for (String path : updated)
+            ResourceSystem.println("Model Importer", "Updated reference in " + path);
+        return updated.size();
     }
 
     /**
@@ -179,6 +179,8 @@ public class ImportCallbacks
 
         byte[] output;
         RMesh mesh;
+        File textureFile = null, failing = file;
+        MeshTexturer.Result textured = null;
         MeshBuilder.Options options = new MeshBuilder.Options();
         MeshBuilder builder = new MeshBuilder(options);
         try
@@ -186,15 +188,29 @@ public class ImportCallbacks
             SerializedResource resource = new SerializedResource(original);
             RMesh template = resource.loadResource(RMesh.class);
             if (!askSize(options, template)) return;
+            textureFile = askTexture(entry.getSource());
             mesh = MeshImporter.importModel(file.toPath(), template, builder);
+            if (textureFile != null)
+            {
+                failing = textureFile;
+                BufferedImage image = ImageIO.read(textureFile);
+                if (image == null)
+                    throw new IllegalArgumentException("Couldn't read the texture image " + textureFile.getName());
+                String base = file.getName().replaceFirst("\\.[^.]*$", "");
+                textured = MeshTexturer.apply((FileDB) entry.getSource(), mesh, image, base,
+                    TextureEncoder.DEFAULT_MAX_SIZE);
+                builder.warnings.addAll(textured.log());
+                builder.warnings.add("Added " + textured.texture().getPath() + " and " +
+                                     textured.material().getPath() + "; the model uses the new material.");
+                failing = file;
+            }
             output = MeshImporter.toResource(mesh, resource.getRevision(),
                 resource.getCompressionFlags());
         }
         catch (Exception ex)
         {
             ex.printStackTrace();
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Model failed to import!\n" + ex.getMessage(),
-                "Model Importer", JOptionPane.ERROR_MESSAGE);
+            showImportError(failing, ex);
             return;
         }
 
@@ -204,7 +220,31 @@ public class ImportCallbacks
         if (updated != 0)
             builder.warnings.add("Updated " + updated + " resource(s) that referenced the old mesh by SHA1 " +
                                  "(eg. the decoration's plan), so they use the new one.");
+        if (textured != null)
+        {
+            entry.getSource().setHasChanges();
+            ResourceSystem.reloadModel(entry.getSource());
+        }
         showResult("Model Importer", mesh, builder);
+    }
+
+    /**
+     * Asks whether to give the model its own texture. Only offered in a mod, where the copied
+     * material and the texture can be added as rows.
+     *
+     * @return The image to use, or null for none
+     */
+    private static File askTexture(FileData database)
+    {
+        if (!(database instanceof Mod)) return null;
+        int choice = JOptionPane.showConfirmDialog(Toolkit.INSTANCE,
+            "Give the model its own texture from an image (PNG/JPG)?\n\n" +
+            "The mesh's current material is copied (keeping its PS4/PS3 shaders), the copy's\n" +
+            "diffuse texture is replaced with the image, and both are added to the mod.\n" +
+            "Choose No to keep the current material.",
+            "Model Importer", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) return null;
+        return FileChooser.openFile("texture.png", "png,jpg,jpeg", false);
     }
 
     /**
@@ -285,8 +325,7 @@ public class ImportCallbacks
         catch (Exception ex)
         {
             ex.printStackTrace();
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Model failed to import!\n" + ex.getMessage(),
-                "Model Importer", JOptionPane.ERROR_MESSAGE);
+            showImportError(file, ex);
             return;
         }
 

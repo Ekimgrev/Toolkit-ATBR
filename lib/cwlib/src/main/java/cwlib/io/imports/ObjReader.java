@@ -39,73 +39,82 @@ public class ObjReader
 
         boolean anyUV = false, missingNormal = false;
 
-        for (String raw : lines)
+        for (int lineNumber = 1; lineNumber <= lines.size(); ++lineNumber)
         {
+            String raw = lines.get(lineNumber - 1);
             String line = raw.trim();
             int comment = line.indexOf('#');
             if (comment != -1) line = line.substring(0, comment).trim();
             if (line.isEmpty()) continue;
             String[] parts = line.split("\\s+");
-            switch (parts[0])
+            try
             {
-                case "v":
-                    positions.add(new Vector3f(Float.parseFloat(parts[1]),
-                        Float.parseFloat(parts[2]), Float.parseFloat(parts[3])));
-                    break;
-                case "vn":
-                    normals.add(MeshGeometry.cleanNormal(new Vector3f(Float.parseFloat(parts[1]),
-                        Float.parseFloat(parts[2]), Float.parseFloat(parts[3]))));
-                    break;
-                case "vt":
+                switch (parts[0])
                 {
-                    float u = Float.parseFloat(parts[1]);
-                    float v = parts.length > 2 ? Float.parseFloat(parts[2]) : 0.0f;
-                    uvs.add(new Vector2f(u, 1.0f - v));
-                    break;
-                }
-                case "usemtl":
-                    group = geometry.getGroup(line.substring(6).trim());
-                    break;
-                case "f":
-                {
-                    if (group == null) group = geometry.getGroup("");
-                    HashMap<String, Integer> lookup =
-                        lookups.computeIfAbsent(group, k -> new HashMap<>());
-                    int[] face = new int[parts.length - 1];
-                    for (int i = 1; i < parts.length; ++i)
+                    case "v":
+                        positions.add(new Vector3f(Float.parseFloat(parts[1]),
+                            Float.parseFloat(parts[2]), Float.parseFloat(parts[3])));
+                        break;
+                    case "vn":
+                        normals.add(MeshGeometry.cleanNormal(new Vector3f(Float.parseFloat(parts[1]),
+                            Float.parseFloat(parts[2]), Float.parseFloat(parts[3]))));
+                        break;
+                    case "vt":
                     {
-                        String[] idx = parts[i].split("/", -1);
-                        int vi = resolve(idx[0], positions.size());
-                        int ti = idx.length > 1 && !idx[1].isEmpty() ?
-                            resolve(idx[1], uvs.size()) : -1;
-                        int ni = idx.length > 2 && !idx[2].isEmpty() ?
-                            resolve(idx[2], normals.size()) : -1;
-                        if (ti != -1) anyUV = true;
-                        if (ni == -1) missingNormal = true;
-
-                        String key = vi + "/" + ti + "/" + ni;
-                        Integer local = lookup.get(key);
-                        if (local == null)
-                        {
-                            Vertex vertex = new Vertex();
-                            vertex.sortKey = vi;
-                            vertex.position = new Vector3f(positions.get(vi));
-                            if (ni != -1 && normals.get(ni) != null)
-                                vertex.normal = new Vector3f(normals.get(ni));
-                            if (ti != -1) vertex.uvs[0] = new Vector2f(uvs.get(ti));
-                            local = group.vertices.size();
-                            group.vertices.add(vertex);
-                            lookup.put(key, local);
-                        }
-                        face[i - 1] = local;
+                        float u = Float.parseFloat(parts[1]);
+                        float v = parts.length > 2 ? Float.parseFloat(parts[2]) : 0.0f;
+                        uvs.add(new Vector2f(u, 1.0f - v));
+                        break;
                     }
-                    for (int i = 1; i + 1 < face.length; ++i)
-                        group.triangles.add(new int[] { face[0], face[i], face[i + 1] });
-                    break;
+                    case "usemtl":
+                        group = geometry.getGroup(line.substring(6).trim());
+                        break;
+                    case "f":
+                    {
+                        if (group == null) group = geometry.getGroup("");
+                        HashMap<String, Integer> lookup =
+                            lookups.computeIfAbsent(group, k -> new HashMap<>());
+                        int[] face = new int[parts.length - 1];
+                        for (int i = 1; i < parts.length; ++i)
+                        {
+                            String[] idx = parts[i].split("/", -1);
+                            int vi = resolve(idx[0], positions.size());
+                            int ti = idx.length > 1 && !idx[1].isEmpty() ?
+                                resolve(idx[1], uvs.size()) : -1;
+                            int ni = idx.length > 2 && !idx[2].isEmpty() ?
+                                resolve(idx[2], normals.size()) : -1;
+                            if (ti != -1) anyUV = true;
+                            if (ni == -1) missingNormal = true;
+
+                            String key = vi + "/" + ti + "/" + ni;
+                            Integer local = lookup.get(key);
+                            if (local == null)
+                            {
+                                Vertex vertex = new Vertex();
+                                vertex.sortKey = vi;
+                                vertex.position = new Vector3f(positions.get(vi));
+                                if (ni != -1 && normals.get(ni) != null)
+                                    vertex.normal = new Vector3f(normals.get(ni));
+                                if (ti != -1) vertex.uvs[0] = new Vector2f(uvs.get(ti));
+                                local = group.vertices.size();
+                                group.vertices.add(vertex);
+                                lookup.put(key, local);
+                            }
+                            face[i - 1] = local;
+                        }
+                        for (int i = 1; i + 1 < face.length; ++i)
+                            group.triangles.add(new int[] { face[0], face[i], face[i + 1] });
+                        break;
+                    }
+                    default:
+                        // o, g, s, mtllib, l, p... are ignored
+                        break;
                 }
-                default:
-                    // o, g, s, mtllib, l, p... are ignored
-                    break;
+            }
+            catch (RuntimeException ex)
+            {
+                throw new IllegalArgumentException("OBJ line " + lineNumber + " (\"" + line + "\"): " +
+                                      (ex.getMessage() != null ? ex.getMessage() : ex.toString()), ex);
             }
         }
 

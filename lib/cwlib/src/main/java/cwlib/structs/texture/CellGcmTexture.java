@@ -187,6 +187,19 @@ public final class CellGcmTexture
         return (this.dimension > 2);
     }
 
+    public int getFlags()
+    {
+        return this.flags & 0xFF;
+    }
+
+    /**
+     * @param flags Bit 0 marks a normal map, bit 1 a texture re-exported for the PS4
+     */
+    public void setFlags(int flags)
+    {
+        this.flags = (byte) flags;
+    }
+
     public void fixupFlags()
     {
         this.flags = (byte) (this.flags & 0x1);

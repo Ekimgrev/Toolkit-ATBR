@@ -20,6 +20,7 @@ import org.joml.Vector4f;
 
 import java.util.*;
 import java.util.regex.Matcher;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -32,9 +33,14 @@ public class MeshBuilder
     /** Default material used by the original importer stash when nothing else is known. */
     public static final long FALLBACK_MATERIAL_GUID = 10803;
 
-    private static final Pattern SHA1_PATTERN = Pattern.compile("(?i)(?<![0-9a-f])h?([0-9a-f]{40})(?![0-9a-f])");
-    private static final Pattern GUID_PATTERN = Pattern.compile("(?i)(?<![0-9a-z])g(\\d+)(?![0-9])");
-    private static final Pattern REGION_PATTERN = Pattern.compile("(?i)region[_\\- ]?(-?\\d+)");
+    /** A whole token that is a SHA1 reference: h + 40 hex digits (the h is optional). */
+    private static final Pattern SHA1_TOKEN = Pattern.compile("(?i)h?([0-9a-f]{40})");
+    /** A whole token that is a GUID reference: g + decimal digits. */
+    private static final Pattern GUID_TOKEN = Pattern.compile("(?i)g(\\d+)");
+    /** Separators between tokens in a material name, eg. "Body.g12345_region2". */
+    private static final Pattern TOKEN_SEPARATOR = Pattern.compile("[^0-9A-Za-z]+");
+    private static final Pattern REGION_PATTERN = Pattern.compile("(?i)(?<![a-z])region[_\\- ]?(-?\\d+)(?!\\d)");
+    private static final long MAX_GUID = 0xFFFFFFFFL;
 
     public static class Options
     {
@@ -185,25 +191,110 @@ public class MeshBuilder
         System.err.println("[MeshBuilder] " + message);
     }
 
+    /**
+     * Result of looking for a resource reference in a material name.
+     *
+     * @param descriptor The reference found, or null
+     * @param warnings   Tokens that looked like references but were invalid (eg. g0, a GUID
+     *                   bigger than 32 bits, an all-zero SHA1) and were ignored
+     */
+    public record ReferenceMatch(ResourceDescriptor descriptor, List<String> warnings) { }
+
+    /**
+     * Looks for a g&lt;guid&gt; or h&lt;sha1&gt; reference in a material name. Only whole tokens
+     * count (the name is split on anything that isn't a letter or digit), so names like
+     * "g0m0", "Material.001", "signage" or "mesh_g123abc" never match. Tokens that are
+     * shaped like a reference but out of range are ignored with a warning instead of throwing,
+     * and the caller falls back to normal material resolution.
+     */
+    public static ReferenceMatch findMaterialReference(String name)
+    {
+        ArrayList<String> warnings = new ArrayList<>();
+        if (name == null || name.isBlank()) return new ReferenceMatch(null, warnings);
+        for (String token : TOKEN_SEPARATOR.split(name))
+        {
+            if (token.isEmpty()) continue;
+            try
+            {
+                ResourceDescriptor descriptor = parseReferenceToken(token);
+                if (descriptor != null) return new ReferenceMatch(descriptor, warnings);
+            }
+            catch (IllegalArgumentException ex)
+            {
+                warnings.add("Material name \"" + name + "\": ignored \"" + token + "\" (" +
+                             ex.getMessage() + ")");
+            }
+        }
+        return new ReferenceMatch(null, warnings);
+    }
+
+    /**
+     * @return The reference in a material name, or null (never throws)
+     */
     public static ResourceDescriptor parseMaterialName(String name)
     {
-        if (name == null) return null;
-        Matcher sha1 = SHA1_PATTERN.matcher(name);
-        if (sha1.find())
-            return new ResourceDescriptor("h" + sha1.group(1).toLowerCase(),
-                ResourceType.GFX_MATERIAL);
-        Matcher guid = GUID_PATTERN.matcher(name);
-        if (guid.find())
-            return new ResourceDescriptor(Long.parseLong(guid.group(1)),
-                ResourceType.GFX_MATERIAL);
+        return findMaterialReference(name).descriptor();
+    }
+
+    /**
+     * Parses a value that must be exactly a material reference (eg. a command line argument).
+     *
+     * @throws IllegalArgumentException with a description of what's wrong
+     */
+    public static ResourceDescriptor parseMaterialReference(String value)
+    {
+        String token = value == null ? "" : value.trim();
+        ResourceDescriptor descriptor;
+        try { descriptor = parseReferenceToken(token); }
+        catch (IllegalArgumentException ex)
+        {
+            throw new IllegalArgumentException("\"" + value + "\" is not a valid material reference: " +
+                                               ex.getMessage());
+        }
+        if (descriptor == null)
+            throw new IllegalArgumentException("\"" + value + "\" is not a material reference " +
+                                               "(expected g<guid> or h<sha1>)");
+        return descriptor;
+    }
+
+    /**
+     * @return The reference if the whole token is shaped like one, null if it isn't
+     * @throws IllegalArgumentException if it's shaped like one but invalid
+     */
+    private static ResourceDescriptor parseReferenceToken(String token)
+    {
+        Matcher sha1 = SHA1_TOKEN.matcher(token);
+        if (sha1.matches())
+        {
+            String hex = sha1.group(1).toLowerCase();
+            if (hex.chars().allMatch(c -> c == '0'))
+                throw new IllegalArgumentException("all-zero SHA1");
+            return new ResourceDescriptor("h" + hex, ResourceType.GFX_MATERIAL);
+        }
+        Matcher guid = GUID_TOKEN.matcher(token);
+        if (guid.matches())
+        {
+            String digits = guid.group(1).replaceFirst("^0+(?=\\d)", "");
+            long value = digits.length() > 10 ? -1 : Long.parseLong(digits);
+            if (value <= 0 || value > MAX_GUID)
+                throw new IllegalArgumentException("GUID must be between 1 and " + MAX_GUID);
+            return new ResourceDescriptor(value, ResourceType.GFX_MATERIAL);
+        }
         return null;
     }
 
-    private static Integer parseRegion(String name)
+    private Integer parseRegion(String name)
     {
         if (name == null) return null;
         Matcher matcher = REGION_PATTERN.matcher(name);
-        return matcher.find() ? Integer.parseInt(matcher.group(1)) : null;
+        if (!matcher.find()) return null;
+        try { return Integer.parseInt(matcher.group(1)); }
+        catch (NumberFormatException ex)
+        {
+            warn("Material name \"" + name + "\": ignored region \"" + matcher.group(1) +
+                 "\" (out of range)");
+            return null;
+        }
     }
 
     /**
@@ -324,7 +415,12 @@ public class MeshBuilder
         for (Group group : geometry.groups.values())
         {
             ResourceDescriptor resolved = this.options.materialOverrides.get(group.material);
-            if (resolved == null) resolved = parseMaterialName(group.material);
+            if (resolved == null)
+            {
+                ReferenceMatch match = findMaterialReference(group.material);
+                match.warnings().forEach(this::warn);
+                resolved = match.descriptor();
+            }
             Integer region = parseRegion(group.material);
 
             for (int[] triangle : group.triangles)

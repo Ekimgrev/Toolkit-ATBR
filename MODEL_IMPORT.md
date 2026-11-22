@@ -11,7 +11,8 @@ This fork of Craftworld Foolkit adds a model importer. It turns Wavefront OBJ, g
   compression.
 
 Contents: [GUI](#in-the-toolkit-window) | [Command line](#command-line) |
-[PS4 / LBP3](#ps4-lbp3-read-this-first) | [Orientation](#orientation-and-size) |
+[PS4 / LBP3](#ps4-lbp3-read-this-first) | [Textures](#giving-a-model-its-own-texture) |
+[Orientation](#orientation-and-size) |
 [Data mapping](#how-data-is-mapped) | [Tools](#helper-tools) | [Limits](#known-limits)
 
 ## In the Toolkit window
@@ -22,7 +23,8 @@ Open a mod (or a FARC/MAP) so its MESH entries show in the tree, then:
   `.gltf`. The current mesh is the template (skeleton, materials, costume flags, revision,
   compression), and the entry is replaced with the new mesh. Resources in the mod that
   pointed at the old mesh by SHA1 (eg. the decoration's plan) are updated to the new one
-  automatically. This is the easiest way to swap a model.
+  automatically. This is the easiest way to swap a model. In a mod you're then offered to
+  give the model its own texture (see [Textures](#giving-a-model-its-own-texture)).
 * **Right-click > New > Resource > Model**: adds a new MESH entry. If a mesh is selected
   you can use it as the template; otherwise you're asked for a revision (0x272 = LBP1,
   0x3f8 = LBP2, 0x21803f9 = LBP3) and an optional built-in skeleton (SACKBOY for costumes).
@@ -100,6 +102,26 @@ java -cp toolkit.jar executables.ImportModel hat.glb --skeleton SACKBOY -r 0x3f8
 Then open the mod in the Toolkit and use **Replace > Decompressed**/**Replace** on the mesh
 entry with the new `.mol` (or use Replace > Model in the GUI to skip this step).
 
+### Straight into a mod: ImportModelToMod
+
+```
+java -cp toolkit.jar executables.ImportModelToMod <in.mod> <model> -o <out.mod> [options]
+```
+
+Does what Replace > Model does, from the command line: replaces a mesh in a `.mod` (the old
+mesh is the template), points the plan and anything else that used the old mesh at the new
+one, and saves a new `.mod` (it never overwrites the input). Extra options:
+
+| Option | Meaning |
+| --- | --- |
+| `-o, --output <file>` | Output `.mod` (required) |
+| `--mesh <ref>` | Mesh row to replace: `g<guid>`, a GUID or its path. Default: the mod's only mesh |
+| `--texture <image>` | Give the model its own texture (PNG/JPG), see below |
+| `--texture-size <n>` | Largest texture side (default 1024) |
+| `--title <text>` | Mod title |
+
+All the mesh options above (`--fit-size`, `--rotate`, `--center`, `--sit`, ...) work too.
+
 ## PS4 (LBP3): read this first
 
 The mesh format is the same on PS3 and PS4, but **materials are not**. A `.gmat` contains
@@ -132,7 +154,39 @@ java -cp toolkit.jar executables.InspectMesh teapot.mol
 
 Then open the screw mod in the Toolkit, use Replace on the screw's mesh entry with
 `teapot.mol` (or do it in one step with Replace > Model and "Fit to a size: 100"), and save
-the mod under a new name. Run CheckModPlatform on the result.
+the mod under a new name. Run CheckModPlatform on the result. Or all in one go:
+
+```
+java -cp toolkit.jar executables.ImportModelToMod screw.mod teapot.obj -o teapot.mod \
+     --fit-size 100 --center --sit -y
+```
+
+## Giving a model its own texture
+
+The model can use its own image instead of the template's texture, without breaking PS4
+rules: the material the mesh already uses (eg. the screw's PS4 `screw.gmat`) is **copied**,
+the copy's diffuse texture is replaced with your image, and the mesh is pointed at the copy.
+The copy keeps the original's compiled PS4 shaders, and the original material and texture
+rows (including shared ones like g11166) are left alone. The new texture and material are
+added as rows of their own (`gamedata_orbis/custom/<model>/...`, fresh GUIDs from
+0x800000 up), because installing a mod copies only its rows.
+
+* GUI: Replace > Model inside a mod asks "Give the model its own texture?" after the sizing
+  dialog; choose Yes and pick the image.
+* CLI: `ImportModelToMod ... --texture skin.png`, eg. a Y-up character:
+
+  ```
+  java -cp toolkit.jar executables.ImportModelToMod screw.mod character.obj -o character.mod \
+       --rotate 90,0,0 --fit-size 100 --center --sit -y --texture character.png
+  ```
+
+The texture is written like retail PS4 textures: `GTF`, DXT1 (DXT5 if the image has
+transparency), full mip chain, power-of-two sides (scaled down to at most 1024), with the
+original texture's PS4 flags. UVs use the usual convention: the OBJ/glTF's UVs line up with
+the image as it appears in an image editor (the importer flips OBJ V, as the exporter does).
+The template material has to be in the mod (the screw mod includes `screw.gmat`), and the new
+texture replaces the material's diffuse texture. If the material also uses that texture for
+shine, the new image does that job too.
 
 ## Orientation and size
 
@@ -151,24 +205,37 @@ the surface towards the camera and +Z is up**.
 | --- | --- |
 | Positions, normals, UVs (up to 3 channels), triangles | The OBJ/glTF. Polygons are fan-triangulated, vertices are split per material, and degenerate triangles are dropped. Models with no UVs get box-projected UVs (with a warning) |
 | Tangents, smooth normals | Computed (tangents from UV0) and written where retail LBP3 meshes keep them (skin stream bytes 12 and 8) |
-| Materials | 1. `--material` overrides, 2. material names containing `g<guid>`/`h<sha1>` (the toolkit's OBJ export writes `usemtl h<sha1>` per primitive), 3. the nearest template triangle's material, 4. the template's first material / g10803 |
+| Materials | 1. `--material` overrides, 2. a material name with a `g<guid>`/`h<sha1>` token (see below), 3. the nearest template triangle's material, 4. the template's first material / g10803 |
 | Regions | `_region<N>` in the material name, else the nearest template triangle |
 | Skin weights | glTF JOINTS_0/WEIGHTS_0 by bone name; otherwise a single bone, or copied from the nearest template vertex |
 | Skeleton, mirroring, skeleton type, costume categories, region IDs to hide, implicit ellipsoids/planes, revision | Template |
 | Bone/cull bounding boxes | Recomputed, in the same space the template uses |
 | Vertex padding, edge list | Generated like retail meshes (vertex count padded to a multiple of 8; one edge quad per distinct edge) |
 
+### Material names
+
+A material (`usemtl`) name only counts as a reference when one of its tokens (the name split
+at anything that isn't a letter or digit) is exactly `g<digits>` or `h<40 hex digits>`.
+So `g10803`, `Body.g10803` and `mat_h<sha1>` are references; `g0m0` (common in ripped models),
+`Material.001`, `glass` and `mesh_g123abc` are just names. A token that looks like a reference
+but can't be one (`g0`, a GUID over 4294967295, an all-zero SHA1) is ignored with a warning, and
+the material is picked the normal way. `o`/`g` lines in OBJ files are ignored.
+
 ## Helper tools
 
 All run as `java -cp toolkit.jar executables.<Name>`; run with no arguments for usage.
 
 * **ImportModel**: the command-line importer above.
+* **ImportModelToMod**: replace a mesh in a `.mod`, optionally with its own texture.
 * **InspectMesh `<mesh>...`**: prints a mesh's revision, counts, bounds, primitives,
   materials and bones, and flags problems that make a mesh invisible or crash: bad indices,
   NaN positions, broken tangents, collapsed UVs, tiny size.
 * **CheckModPlatform `<file.mod>...`**: lists every row in a mod with the platform its
   materials and textures were made for (PS3 Cg vs PS4 ORBIS shaders, PS4 GTF flag,
   `gamedata/` vs `gamedata_orbis/`).
+
+Tests (plain Java, no build needed): `java -cp toolkit.jar tests/MaterialNameTest.java [screws.mol]`
+and `java -cp toolkit.jar tests/TextureTest.java [screw.mod 206489]`.
 
 ## Fixes to the original toolkit included here
 
@@ -189,3 +256,5 @@ All run as `java -cp toolkit.jar executables.<Name>`; run with no arguments for 
   `--skeleton` is given.
 * PS3 assets don't work on PS4 (see above). The importer can't convert materials between
   platforms.
+* One texture per model (the whole mesh uses the copied material). Only the diffuse texture is
+  replaced; normal/specular maps aren't generated.

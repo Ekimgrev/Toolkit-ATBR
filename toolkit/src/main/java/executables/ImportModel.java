@@ -78,16 +78,78 @@ public class ImportModel
         throw new IllegalArgumentException("Invalid revision: " + value);
     }
 
-    private static ResourceDescriptor parseMaterial(String value)
+    static ResourceDescriptor parseMaterial(String value)
     {
-        ResourceDescriptor descriptor = MeshBuilder.parseMaterialName(value);
-        if (descriptor == null)
-            throw new IllegalArgumentException("Invalid material reference: " + value + " " +
-                                               "(expected g<guid> or h<sha1>)");
-        return descriptor;
+        return MeshBuilder.parseMaterialReference(value);
     }
 
     public static void main(String[] args) throws Exception
+    {
+        try { run(args); }
+        catch (IllegalArgumentException | IndexOutOfBoundsException ex)
+        {
+            System.err.println("Error: " + ex.getMessage());
+            System.exit(1);
+        }
+    }
+
+    /** Splits an option value of the form a=b, naming the option if it's malformed. */
+    static String[] splitPair(String option, String value)
+    {
+        String[] kv = value.split("=", 2);
+        if (kv.length != 2 || kv[0].isEmpty() || kv[1].isEmpty())
+            throw new IllegalArgumentException(option + " expects <a>=<b>, got \"" + value + "\"");
+        return kv;
+    }
+
+    /**
+     * Parses one of the options that configure the {@link MeshBuilder} (shared with
+     * ImportModelToMod).
+     *
+     * @return Index of the last argument used, or -1 if args[i] isn't a builder option
+     */
+    static int parseBuilderOption(String[] args, int i, MeshBuilder.Options options)
+    {
+        String arg = args[i];
+        switch (arg)
+        {
+            case "--scale" -> options.scale = Float.parseFloat(args[++i]);
+            case "--material" ->
+            {
+                String[] kv = splitPair(arg, args[++i]);
+                options.materialOverrides.put(kv[0], parseMaterial(kv[1]));
+            }
+            case "--default-material" -> options.defaultMaterial = parseMaterial(args[++i]);
+            case "--bone" ->
+            {
+                String[] kv = splitPair(arg, args[++i]);
+                options.boneRemap.put(kv[0], kv[1]);
+            }
+            case "--skeleton" -> options.skeleton =
+                SkeletonType.valueOf(args[++i].toUpperCase(Locale.ROOT));
+            case "--no-material-transfer" -> options.transferMaterials = false;
+            case "--no-skin-transfer" -> options.transferSkin = false;
+            case "--recalc-normals" -> options.recalculateNormals = true;
+            case "--fit-size" -> options.fitSize = Float.parseFloat(args[++i]);
+            case "--fit-template" -> options.fitToTemplate = true;
+            case "--rotate" ->
+            {
+                String[] r = args[++i].split(",");
+                if (r.length != 3)
+                    throw new IllegalArgumentException("--rotate expects x,y,z, got \"" + args[i] + "\"");
+                options.rotation.set(Float.parseFloat(r[0]), Float.parseFloat(r[1]), Float.parseFloat(r[2]));
+            }
+            case "--no-pad" -> options.padVertices = false;
+            case "--center" -> options.center = true;
+            case "--sit" -> options.sit = args[++i];
+            case "--no-edges" -> options.generateEdges = false;
+            case "--no-uv-gen" -> options.generateUVs = false;
+            default -> { return -1; }
+        }
+        return i;
+    }
+
+    private static void run(String[] args) throws Exception
     {
         if (args.length == 0 || args[0].equals("-h") || args[0].equals("--help"))
         {
@@ -105,6 +167,12 @@ public class ImportModel
         for (int i = 1; i < args.length; ++i)
         {
             String arg = args[i];
+            int consumed = parseBuilderOption(args, i, options);
+            if (consumed != -1)
+            {
+                i = consumed;
+                continue;
+            }
             switch (arg)
             {
                 case "-o", "--output" -> output = Path.of(args[++i]);
@@ -112,40 +180,11 @@ public class ImportModel
                 case "-r", "--revision" -> revision = parseRevision(args[++i]);
                 case "--raw" -> raw = true;
                 case "--full" -> raw = false;
-                case "--scale" -> options.scale = Float.parseFloat(args[++i]);
-                case "--material" ->
-                {
-                    String[] kv = args[++i].split("=", 2);
-                    options.materialOverrides.put(kv[0], parseMaterial(kv[1]));
-                }
-                case "--default-material" -> options.defaultMaterial = parseMaterial(args[++i]);
-                case "--bone" ->
-                {
-                    String[] kv = args[++i].split("=", 2);
-                    options.boneRemap.put(kv[0], kv[1]);
-                }
-                case "--skeleton" -> options.skeleton =
-                    SkeletonType.valueOf(args[++i].toUpperCase(Locale.ROOT));
-                case "--no-material-transfer" -> options.transferMaterials = false;
-                case "--no-skin-transfer" -> options.transferSkin = false;
-                case "--recalc-normals" -> options.recalculateNormals = true;
-                case "--fit-size" -> options.fitSize = Float.parseFloat(args[++i]);
-                case "--fit-template" -> options.fitToTemplate = true;
-                case "--rotate" ->
-                {
-                    String[] r = args[++i].split(",");
-                    options.rotation.set(Float.parseFloat(r[0]), Float.parseFloat(r[1]), Float.parseFloat(r[2]));
-                }
-                case "--no-pad" -> options.padVertices = false;
-                case "--center" -> options.center = true;
-                case "--sit" -> options.sit = args[++i];
-                case "--no-edges" -> options.generateEdges = false;
                 case "--remap-material" ->
                 {
-                    String[] kv = args[++i].split("=", 2);
+                    String[] kv = splitPair(arg, args[++i]);
                     materialRemap.put(parseMaterial(kv[0]), parseMaterial(kv[1]));
                 }
-                case "--no-uv-gen" -> options.generateUVs = false;
                 default ->
                 {
                     System.err.println("Unknown argument: " + arg);
