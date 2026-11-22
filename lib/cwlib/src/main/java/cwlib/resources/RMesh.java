@@ -99,8 +99,9 @@ public class RMesh implements Resource
 
     /**
      * STREAM[0] = v3 Pos, u32 Bone Indices
-     * STREAM[1] = u8 w2, u8 w1, u8 w0, u8 b1, u24 norm, u8 b2, u24 tangent, u8 b3, u24
-     * smoothnormal, b4
+     * STREAM[1] = u8 w2, u8 w1, u8 w0, u8 b1, u24 norm, u8 b2, u24 unknown (smooth normal?),
+     * u8 b3, u24 tangent, b4
+     * (The tangent is the pack at byte 12, measured over every LBP3 retail mesh.)
      */
     private byte[][] streams;
 
@@ -1230,7 +1231,7 @@ public class RMesh implements Resource
         Vector2f[] UVs = new Vector2f[count];
         for (int i = 0; i < count; ++i)
         {
-            stream.seek(start + (this.attributeCount * 0x8 * i) + (0x8 * channel),
+            stream.seek((this.attributeCount * 0x8 * (start + i)) + (0x8 * channel),
                 SeekMode.Begin);
             UVs[i] = stream.v2();
         }
@@ -1331,7 +1332,7 @@ public class RMesh implements Resource
         Vector4f[] tangents = new Vector4f[count];
         for (int i = 0; i < count; ++i)
         {
-            stream.seek((start * 0x10) + (i * 0x10) + 0x8, SeekMode.Begin);
+            stream.seek((start * 0x10) + (i * 0x10) + 0xC, SeekMode.Begin); // tangent is the pack at 12 (LBP3 retail census)
             Vector3f tangent = Bytes.unpackNormal24(stream.u24());
             tangents[i] = new Vector4f(tangent, 1.0f);
         }
@@ -1365,7 +1366,7 @@ public class RMesh implements Resource
         Vector3f[] normals = new Vector3f[count];
         for (int i = 0; i < count; ++i)
         {
-            stream.seek((start * 0x10) + (i * 0x10) + 0xC, SeekMode.Begin);
+            stream.seek((start * 0x10) + (i * 0x10) + 0x8, SeekMode.Begin);
             normals[i] = Bytes.unpackNormal24(stream.u24());
         }
         return normals;

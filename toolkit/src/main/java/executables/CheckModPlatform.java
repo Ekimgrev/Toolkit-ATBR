@@ -1,0 +1,92 @@
+package executables;
+
+import cwlib.enums.ResourceType;
+import cwlib.resources.RGfxMaterial;
+import cwlib.types.SerializedResource;
+import cwlib.types.databases.FileDBRow;
+import cwlib.types.mods.Mod;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Lists which platform the materials and textures in a Toolkit .mod were made for.
+ * GFX materials carry compiled shaders: PS3 ones are Cg binaries ("CGB"), PS4 ones are
+ * ORBIS shaders (they contain "Shdr"). A PS3 material installed on PS4 can't be drawn,
+ * and overriding a shared GUID (eg. g11166 palette_identity.gmat) with one breaks every
+ * object using it. GTF textures re-exported for PS4 have flag bit 1 set.
+ */
+public class CheckModPlatform
+{
+    public static void main(String[] args)
+    {
+        if (args.length == 0)
+        {
+            System.out.println("Usage: java -cp toolkit.jar executables.CheckModPlatform <file.mod> ...\n\n" +
+                "Prints every row of each mod with the platform its materials/textures were made for\n" +
+                "(PS3: Cg shaders, gamedata/ paths; PS4: ORBIS shaders, gamedata_orbis/ paths).");
+            return;
+        }
+        for (String path : args)
+        {
+            Mod mod = new Mod(new File(path));
+            int ps3 = 0, ps4 = 0;
+            System.out.println(path);
+            for (FileDBRow row : mod)
+            {
+                byte[] data = mod.extract(row.getSHA1());
+                String verdict = "";
+                if (data == null) verdict = "MISSING DATA";
+                else
+                {
+                    String magic = new String(data, 0, Math.min(4, data.length), StandardCharsets.ISO_8859_1);
+                    try
+                    {
+                        if (magic.equals("GMTb"))
+                        {
+                            SerializedResource resource = new SerializedResource(data);
+                            RGfxMaterial material = resource.loadResource(RGfxMaterial.class);
+                            int cg = 0, orbis = 0;
+                            if (material.shaders != null)
+                            {
+                                for (byte[] shader : material.shaders)
+                                {
+                                    String text = new String(shader, StandardCharsets.ISO_8859_1);
+                                    if (text.startsWith("CGB")) cg++;
+                                    else if (text.contains("Shdr")) orbis++;
+                                }
+                            }
+                            if (cg != 0 && orbis == 0) { verdict = "PS3 material (Cg shaders) - won't draw on PS4"; ps3++; }
+                            else if (orbis != 0 && cg == 0) { verdict = "PS4 material (ORBIS shaders)"; ps4++; }
+                            else verdict = "material, shaders: " + cg + " Cg / " + orbis + " ORBIS";
+                        }
+                        else if (magic.equals("GTF "))
+                        {
+                            int flags = data[0x13] & 0xFF;
+                            boolean orbis = (flags & 2) != 0;
+                            verdict = orbis ? "PS4 texture (GTF flag bit 1)" : "PS3 texture (GTF, no PS4 flag)";
+                            if (orbis) ps4++; else ps3++;
+                        }
+                        else if (magic.equals("TEX ")) verdict = "TEX (DDS) texture";
+                        else
+                        {
+                            SerializedResource resource = new SerializedResource(data);
+                            verdict = String.format("%s rev 0x%x flags %d", resource.getResourceType(),
+                                resource.getRevision().getHead(), resource.getCompressionFlags());
+                        }
+                    }
+                    catch (Exception ex) { verdict = magic + " (" + ex.getMessage() + ")"; }
+                }
+                String folder = row.getPath().startsWith("gamedata_orbis/") ? "  [PS4 path]" :
+                    row.getPath().startsWith("gamedata/") ? "  [PS3/shared path]" : "";
+                System.out.println(String.format("  g%-8d %s  %s%s", row.getGUID().getValue(), row.getPath(), verdict, folder));
+            }
+            if (ps3 != 0 && ps4 == 0)
+                System.out.println("  => PS3 render assets. This mod will not render on LBP3 PS4.");
+            else if (ps3 != 0)
+                System.out.println("  => Mixed PS3/PS4 render assets.");
+            else if (ps4 != 0)
+                System.out.println("  => PS4 render assets.");
+        }
+    }
+}

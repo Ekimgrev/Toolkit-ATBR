@@ -206,7 +206,10 @@ public class MemoryOutputStream
     public final MemoryOutputStream s32(int value)
     {
         if (((this.compressionFlags & CompressionFlags.USE_COMPRESSED_INTEGERS) != 0))
-            return this.uleb128((long) ((value & 0x7fffffff)) << 1 ^ ((value >> 0x1f)));
+            // 32-bit zigzag. The old expression sign-extended negative values to 64 bits, so
+            // eg. a root bone's parent (-1) became a 10-byte varint instead of the 1 byte
+            // (0x01) the game itself writes.
+            return this.uleb128(((long) ((value << 1) ^ (value >> 31))) & 0xFFFFFFFFL);
         return this.i32(value, true);
     }
 

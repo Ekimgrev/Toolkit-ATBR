@@ -17,6 +17,7 @@ Keyword: Try. I scarcely know Java, do not expect anything because I promise you
 - Read and edit gamedata files and resources from every mainline LittleBigPlanet game
 - Texture viewing, exporting, and importing
 - Model exporting to either Wavefront OBJ or glTF 2.0
+- Model importing from Wavefront OBJ, glTF 2.0, or JSON (see [MODEL_IMPORT.md](MODEL_IMPORT.md))
 - Convert inventory items, levels, and other common resources to/from JSON
 - Save editor, edit levels and items in your big profile
 - Pack/Slot editor for modifying story levels and extra content

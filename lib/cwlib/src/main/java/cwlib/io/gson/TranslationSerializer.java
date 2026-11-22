@@ -44,6 +44,30 @@ public class TranslationSerializer implements JsonSerializer<Matrix4f>, JsonDese
     @Override
     public JsonElement serialize(Matrix4f matrix, Type type, JsonSerializationContext jsc)
     {
+        // Only use the readable translation/rotation/scale form when it rebuilds the exact
+        // same matrix, otherwise JSON -> resource isn't lossless (eg. retail bones with a
+        // non-uniform scale came back with 1.0 as 0.99999994).
+        JsonElement element = this.decompose(matrix, jsc);
+        if (element.isJsonObject())
+        {
+            JsonObject object = element.getAsJsonObject();
+            Vector3f t = new Vector3f(), sc = new Vector3f(1.0f);
+            Vector4f r = new Vector4f(0.0f, 0.0f, 0.0f, 1.0f);
+            if (object.has("translation")) { JsonArray a = object.getAsJsonArray("translation"); t.set(a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()); }
+            if (object.has("rotation")) { JsonArray a = object.getAsJsonArray("rotation"); r.set(a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat(), a.get(3).getAsFloat()); }
+            if (object.has("scale")) { JsonArray a = object.getAsJsonArray("scale"); sc.set(a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()); }
+            float[] rebuilt = new Matrix4f().identity().translationRotateScale(t,
+                new Quaternionf(r.x, r.y, r.z, r.w), sc).get(new float[16]);
+            float[] original = matrix.get(new float[16]);
+            for (int i = 0; i < 16; ++i)
+                if (Float.floatToIntBits(rebuilt[i]) != Float.floatToIntBits(original[i]))
+                    return jsc.serialize(matrix, Matrix4f.class);
+        }
+        return element;
+    }
+
+    private JsonElement decompose(Matrix4f matrix, JsonSerializationContext jsc)
+    {
         JsonObject object = new JsonObject();
 
         float[] elements = matrix.get(new float[16]);

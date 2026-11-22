@@ -58,18 +58,37 @@ public class MeshExporter
                 builder.append("vn " + vertex.x + " " + vertex.y + " " + vertex.z + '\n');
             for (Vector2f vertex : mesh.getUVs(channel))
                 builder.append("vt " + vertex.x + " " + (1.0f - vertex.y) + '\n');
-            int[] indices = mesh.getTriangles();
-            // NOTE(Aidan): Wavefront OBJ has 1-based indices.
-            for (int i = 0; i < indices.length; ++i)
-                indices[i] += 1;
-            for (int i = 0; i < indices.length; i += 3)
+            // Write faces per primitive, tagged with "usemtl <material descriptor>" so the
+            // model importer can map them back to the right GFX_MATERIAL/region.
+            ArrayList<cwlib.structs.mesh.Primitive> primitives = mesh.getPrimitives();
+            if (primitives == null || primitives.isEmpty())
+                writeOBJFaces(builder, mesh.getTriangles());
+            else
             {
-                builder.append("f ");
-                builder.append(indices[i] + "/" + indices[i] + "/" + indices[i] + " ");
-                builder.append(indices[i + 1] + "/" + indices[i + 1] + "/" + indices[i + 1] + " ");
-                builder.append(indices[i + 2] + "/" + indices[i + 2] + "/" + indices[i + 2] + '\n');
+                for (cwlib.structs.mesh.Primitive primitive : primitives)
+                {
+                    String material = primitive.getMaterial() == null ? "none" :
+                        primitive.getMaterial().toString().replace(" ", "_");
+                    if (primitive.getRegion() != 0)
+                        material += "_region" + primitive.getRegion();
+                    builder.append("usemtl " + material + '\n');
+                    writeOBJFaces(builder, mesh.getTriangles(primitive));
+                }
             }
             FileIO.write(builder.toString().getBytes(), path);
+        }
+
+        private static void writeOBJFaces(StringBuilder builder, int[] indices)
+        {
+            // NOTE(Aidan): Wavefront OBJ has 1-based indices.
+            for (int i = 0; i + 2 < indices.length; i += 3)
+            {
+                int a = indices[i] + 1, b = indices[i + 1] + 1, c = indices[i + 2] + 1;
+                builder.append("f ");
+                builder.append(a + "/" + a + "/" + a + " ");
+                builder.append(b + "/" + b + "/" + b + " ");
+                builder.append(c + "/" + c + "/" + c + '\n');
+            }
         }
     }
 

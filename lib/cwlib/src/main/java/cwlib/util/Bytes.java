@@ -408,8 +408,9 @@ public final class Bytes
         float y = (float) ((normal >> 12) & 0x3ff);
         y = (((normal >> 12) & 0x400) != 0) ? (-(0x400 - y) / 0x3ff) : (y / 0x3ff);
 
+        // Clamp to avoid NaN when quantization pushes x^2 + y^2 slightly over 1.
         float z = (float) (Math.pow(-1, (normal >> 23)) *
-                           (Math.sqrt((1 - (Math.pow(x, 2) + Math.pow(y, 2))))));
+                           (Math.sqrt(Math.max(0.0, 1 - (Math.pow(x, 2) + Math.pow(y, 2))))));
 
         return new Vector3f(x, y, z);
     }
@@ -445,7 +446,8 @@ public final class Bytes
 
         int x = Math.round(normal.x * 0x7ff) & 0xfff;
         int y = Math.round(normal.y * 0x3ff) & 0x7ff;
-        int z = (normal.z < 0) ? 1 : 0;
+        // Treat -0.0 as negative so the sign bit survives an unpack/pack round trip.
+        int z = (normal.z < 0 || (normal.z == 0.0f && 1.0f / normal.z < 0)) ? 1 : 0;
 
         return (x | (y << 12) | (z << 23));
     }

@@ -319,9 +319,11 @@
                 <MenuItem class="javax.swing.JMenuItem" name="newModelContext">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="Model"/>
-                    <Property name="toolTipText" type="java.lang.String" value="Import model from glTF2.0 file"/>
-                    <Property name="enabled" type="boolean" value="false"/>
+                    <Property name="toolTipText" type="java.lang.String" value="Import model from Wavefront OBJ or glTF2.0 file"/>
                   </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="newModelContextActionPerformed"/>
+                  </Events>
                 </MenuItem>
               </SubComponents>
             </Menu>
@@ -393,6 +395,15 @@
               </Properties>
               <Events>
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="replaceDecompressedContextActionPerformed"/>
+              </Events>
+            </MenuItem>
+            <MenuItem class="javax.swing.JMenuItem" name="replaceModelContext">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="Model (OBJ/glTF)"/>
+                <Property name="toolTipText" type="java.lang.String" value="Replaces this mesh with an OBJ/glTF model, using the current mesh as a template for skeleton and materials"/>
+              </Properties>
+              <Events>
+                <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="replaceModelContextActionPerformed"/>
               </Events>
             </MenuItem>
             <MenuItem class="javax.swing.JMenuItem" name="replaceDependenciesContext">

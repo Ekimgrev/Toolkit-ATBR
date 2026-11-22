@@ -695,6 +695,7 @@ public class Toolkit extends javax.swing.JFrame
                 this.entryContext.add(this.replaceGroup);
                 this.replaceImageContext.setVisible(type == ResourceType.TEXTURE || type == ResourceType.GTF_TEXTURE);
                 this.replaceDecompressedContext.setVisible(isCompressed && type != ResourceType.STATIC_MESH);
+                this.replaceModelContext.setVisible(type == ResourceType.MESH && isLoadedResource);
                 this.replaceJSONContext.setVisible(type == ResourceType.TRANSLATION || (type != ResourceType.INVALID
                                                                                         && info.getMethod() == SerializationType.BINARY && info.getResource() != null));
                 boolean hasDependencies =
@@ -820,6 +821,7 @@ public class Toolkit extends javax.swing.JFrame
         replaceGroup = new javax.swing.JMenu();
         replaceCompressedContext = new javax.swing.JMenuItem();
         replaceDecompressedContext = new javax.swing.JMenuItem();
+        replaceModelContext = new javax.swing.JMenuItem();
         replaceDependenciesContext = new javax.swing.JMenuItem();
         replaceImageContext = new javax.swing.JMenuItem();
         replaceJSONContext = new javax.swing.JMenuItem();
@@ -1229,8 +1231,12 @@ public class Toolkit extends javax.swing.JFrame
         newResourceGroup.add(newAnimationContext);
 
         newModelContext.setText("Model");
-        newModelContext.setToolTipText("Import model from glTF2.0 file");
-        newModelContext.setEnabled(false);
+        newModelContext.setToolTipText("Import model from Wavefront OBJ or glTF2.0 file");
+        newModelContext.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                newModelContextActionPerformed(evt);
+            }
+        });
         newResourceGroup.add(newModelContext);
 
         newEntryGroup.add(newResourceGroup);
@@ -1298,6 +1304,15 @@ public class Toolkit extends javax.swing.JFrame
             }
         });
         replaceGroup.add(replaceDecompressedContext);
+
+        replaceModelContext.setText("Model (OBJ/glTF)");
+        replaceModelContext.setToolTipText("Replaces this mesh with an OBJ/glTF model, using the current mesh as a template for skeleton and materials");
+        replaceModelContext.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                replaceModelContextActionPerformed(evt);
+            }
+        });
+        replaceGroup.add(replaceModelContext);
 
         replaceDependenciesContext.setText("Dependencies");
         replaceDependenciesContext.setToolTipText("Edit the dependencies of this resource");
@@ -2654,6 +2669,16 @@ public class Toolkit extends javax.swing.JFrame
         ReplacementCallbacks.replaceDecompressed();
     }// GEN-LAST:event_replaceDecompressedContextActionPerformed
 
+    private void replaceModelContextActionPerformed(java.awt.event.ActionEvent evt)
+    {// GEN-FIRST:event_replaceModelContextActionPerformed
+        ImportCallbacks.replaceModel();
+    }// GEN-LAST:event_replaceModelContextActionPerformed
+
+    private void newModelContextActionPerformed(java.awt.event.ActionEvent evt)
+    {// GEN-FIRST:event_newModelContextActionPerformed
+        ImportCallbacks.newModel();
+    }// GEN-LAST:event_newModelContextActionPerformed
+
     private void replaceDependenciesContextActionPerformed(java.awt.event.ActionEvent evt)
     {// GEN-FIRST:event_replaceDependenciesContextActionPerformed
         new Dependinator(this, ResourceSystem.getSelected().getEntry());
@@ -3884,6 +3909,7 @@ public class Toolkit extends javax.swing.JFrame
     private javax.swing.JTabbedPane renderPane;
     private javax.swing.JMenuItem replaceCompressedContext;
     private javax.swing.JMenuItem replaceDecompressedContext;
+    private javax.swing.JMenuItem replaceModelContext;
     private javax.swing.JMenuItem replaceDependenciesContext;
     private javax.swing.JMenu replaceGroup;
     private javax.swing.JMenuItem replaceImageContext;
