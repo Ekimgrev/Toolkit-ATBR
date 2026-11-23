@@ -141,6 +141,13 @@ public class ProfileToMods
         }
         for (Root root : all)
             groups.computeIfAbsent(root.category + "\u0000" + root.type, k -> new ArrayList<>()).add(root);
+        // Popit pages first (alphabetical), moon last; types alphabetical within a page.
+        List<String> keys = new ArrayList<>(groups.keySet());
+        keys.sort(Comparator.comparing((String k) -> k.startsWith("Levels\u0000") ||
+            k.startsWith("Adventures\u0000")).thenComparing(String.CASE_INSENSITIVE_ORDER));
+        LinkedHashMap<String, List<Root>> sorted = new LinkedHashMap<>();
+        for (String key : keys) sorted.put(key, groups.get(key));
+        groups = sorted;
 
         out.mkdirs();
         HashSet<SHA1> reachable = new HashSet<>();
