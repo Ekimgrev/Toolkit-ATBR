@@ -102,7 +102,7 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Magic Mouth voice clip template; File > New > From Template submenu
+1. `ad4447b` — Magic Mouth voice clip template; File > New > From Template submenu
 2. `d92fe36` — VoIP recordings: decode, encode, replace
 3. `1335843` — Little profile: tidy code, labelled player colours
 4. `94742a8` — Little profile viewer and colour editor
