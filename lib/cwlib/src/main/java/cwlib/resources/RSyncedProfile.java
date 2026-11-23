@@ -54,6 +54,14 @@ public class RSyncedProfile implements Resource
     public int creatureToPodAs; // + 0xdc
     public boolean podAsAlternateForm; // + 0xc9
 
+    /**
+     * Where the colour block (primary..emphasis) sits in the decompressed payload when this
+     * profile was read, so editors can patch just those bytes. -1 when not read from data.
+     */
+    public transient int colourOffset = -1, colourEnd = -1;
+    /** How many payload bytes the last read consumed. */
+    public transient int bytesRead = -1;
+
     @Override
     public void serialize(Serializer serializer)
     {
@@ -77,11 +85,13 @@ public class RSyncedProfile implements Resource
 
         if (version > 0x163)
         {
+            if (!serializer.isWriting()) colourOffset = serializer.getInput().getOffset();
             primary = serializer.i32(primary);
             secondary = serializer.i32(secondary);
             tertiary = serializer.i32(tertiary);
             if (version > 0x3a6)
                 emphasis = serializer.i32(emphasis);
+            if (!serializer.isWriting()) colourEnd = serializer.getInput().getOffset();
         }
 
         if (version > 0x1a7)
@@ -96,9 +106,10 @@ public class RSyncedProfile implements Resource
             spawnAsAlternateForm = serializer.bool(spawnAsAlternateForm);
         if (subVersion >= 0x18d)
         {
-            creatureToPodAs = serializer.adventureCreatureReference(creatureToSpawnAs);
+            creatureToPodAs = serializer.adventureCreatureReference(creatureToPodAs);
             podAsAlternateForm = serializer.bool(podAsAlternateForm);
         }
+        if (!serializer.isWriting()) bytesRead = serializer.getInput().getOffset();
     }
 
     @Override

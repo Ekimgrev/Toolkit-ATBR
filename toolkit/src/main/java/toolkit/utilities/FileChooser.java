@@ -19,6 +19,7 @@ public class FileChooser
 
     public static String getHomePath(String name)
     {
+        if (new File(name).isAbsolute()) return name;
         return Paths.get(System.getProperty("user.home"), "Documents", name).toAbsolutePath().toString();
     }
 
