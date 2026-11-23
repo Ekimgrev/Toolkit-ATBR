@@ -12,8 +12,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 
 /**
- * Command line version of File > New Mod from Template: makes a PS4 LBP3 sticker mod from an
- * image, or a decoration/object mod from a model, a texture and a material. See TEMPLATES.md.
+ * Command line version of File > New > From Template: makes a PS4 LBP3 sticker mod from an
+ * image, a decoration/object mod from a model, a texture and a material, or a Magic Mouth mod
+ * speaking an audio clip. See TEMPLATES.md.
  */
 public class NewModFromTemplate
 {
@@ -24,6 +25,7 @@ public class NewModFromTemplate
               java -cp toolkit.jar executables.NewModFromTemplate list [--templates <dir>]
               java -cp toolkit.jar executables.NewModFromTemplate sticker <image> -o <out.mod> [options]
               java -cp toolkit.jar executables.NewModFromTemplate model <model> -o <out.mod> [options]
+              java -cp toolkit.jar executables.NewModFromTemplate mouth <audio> -o <out.mod> [options]
 
             Common options:
               --title <text>  --description <text>  --author <text>
@@ -48,6 +50,14 @@ public class NewModFromTemplate
               --texture-size <n>       Largest texture side (default 1024)
               --no-icon                Keep the template's inventory icon
               --keep-unused            Keep template rows the new item doesn't use
+            Magic Mouth options ("mouth" or "voice"; <audio> is WAV, or anything ffmpeg reads):
+              --quality <0-8>          Speex quality (default 8, what the game records at)
+              --gain <dB>              Gain after normalizing (default 0)
+              --no-normalize           Don't scale the clip's peak to -1 dBFS
+              --icon <image>           A new inventory icon (default: keep the template's)
+              --new-item               Fresh GUIDs for the plan and clip (install into a profile)
+                                       instead of overriding the template's demo mouth
+
             Every ImportModel option that shapes the mesh works too (--fit-size, --rotate,
             --center, --sit, --scale, ...); without any, the template's sizing is used.
             """);
@@ -89,14 +99,21 @@ public class NewModFromTemplate
             System.out.println("Sticker templates:");
             for (TemplateCatalog.StickerTemplate s : catalog.stickers)
                 System.out.printf("  %-12s %s%n", s.id, s.name);
+            System.out.println("Voice clip templates:");
+            for (TemplateCatalog.VoiceTemplate v : catalog.voices)
+                System.out.printf("  %-12s %s%n      %s%n", v.id, v.name, v.verified);
             return;
         }
         if (args.length < 2) throw new IllegalArgumentException("Missing input file");
-        if (!kind.equals("sticker") && !kind.equals("model"))
-            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model or list)");
+        if (kind.equals("voice")) kind = "mouth";
+        if (!kind.equals("sticker") && !kind.equals("model") && !kind.equals("mouth"))
+            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model, mouth or list)");
 
         File input = new File(args[1]);
-        File output = null, texture = null;
+        File output = null, texture = null, iconImage = null;
+        int quality = cwlib.io.audio.VoipRecording.MAX_QUALITY;
+        float gain = 0;
+        boolean normalize = true;
         String title = null, description = "", author = "", templateId = null, material = "default";
         Boolean decoration = null;
         boolean newItem = false, icon = true, prune = true, builderOptions = false;
@@ -136,6 +153,10 @@ public class NewModFromTemplate
                 case "--new-item" -> newItem = true;
                 case "--no-icon" -> icon = false;
                 case "--keep-unused" -> prune = false;
+                case "--quality" -> quality = Integer.parseInt(args[++i]);
+                case "--gain" -> gain = Float.parseFloat(args[++i]);
+                case "--no-normalize" -> normalize = false;
+                case "--icon" -> iconImage = new File(args[++i]);
                 default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
             }
         }
@@ -145,7 +166,28 @@ public class NewModFromTemplate
         ModTemplates.Details details = new ModTemplates.Details(title != null ? title : name, description, author);
 
         ModTemplates.Output result;
-        if (kind.equals("sticker"))
+        if (kind.equals("mouth"))
+        {
+            ModTemplates.VoiceRequest request = new ModTemplates.VoiceRequest();
+            request.template = templateId != null ? catalog.voice(templateId) :
+                catalog.voices.isEmpty() ? null : catalog.voices.get(0);
+            if (request.template == null) throw new IllegalArgumentException("No voice clip template " + templateId);
+            if (quality < 0 || quality > cwlib.io.audio.VoipRecording.MAX_QUALITY)
+                throw new IllegalArgumentException("--quality must be 0-8");
+            request.audio = input;
+            request.details = details;
+            request.quality = quality;
+            request.gainDb = gain;
+            request.normalize = normalize;
+            request.newItem = newItem;
+            if (iconImage != null)
+            {
+                request.icon = ImageIO.read(iconImage);
+                if (request.icon == null) throw new IllegalArgumentException("Couldn't read image " + iconImage);
+            }
+            result = ModTemplates.buildVoice(request);
+        }
+        else if (kind.equals("sticker"))
         {
             ModTemplates.StickerRequest request = new ModTemplates.StickerRequest();
             request.template = templateId != null ? catalog.sticker(templateId) :

@@ -108,6 +108,23 @@ public final class ModTemplates
         public boolean newItem;
     }
 
+    public static final class VoiceRequest
+    {
+        public TemplateCatalog.VoiceTemplate template;
+        /** Any audio AudioIO reads (WAV, or anything ffmpeg reads). */
+        public File audio;
+        public Details details = new Details();
+        /** Optional inventory icon image; null keeps the template's. */
+        public BufferedImage icon;
+        /** Speex quality, 0-8 (8 = what the game records). */
+        public int quality = cwlib.io.audio.VoipRecording.MAX_QUALITY;
+        /** Scale the clip's peak to -1 dBFS before encoding. */
+        public boolean normalize = true;
+        public float gainDb = 0;
+        /** Fresh plan GUID (a new item) instead of overriding the template's. */
+        public boolean newItem;
+    }
+
     public record Output(Mod mod, List<String> log, BufferedImage preview, FileDBRow plan,
                          FileDBRow mesh, List<String> warnings) { }
 
@@ -260,7 +277,7 @@ public final class ModTemplates
         mod.getConfig().ID = safe;
         mod.getConfig().title = request.details.title;
         mod.getConfig().description = request.details.description.isEmpty() ?
-            "Made with New Mod from Template (" + template.id + ")" : request.details.description;
+            "Made with New from Template (" + template.id + ")" : request.details.description;
         if (!request.details.author.isEmpty()) mod.getConfig().author = request.details.author;
         mod.setIcon(new ImageIcon(preview));
         return new Output(mod, log, preview, planRow, meshRow, warnings);
@@ -492,10 +509,198 @@ public final class ModTemplates
         mod.getConfig().ID = safe;
         mod.getConfig().title = request.details.title;
         mod.getConfig().description = request.details.description.isEmpty() ?
-            "Made with New Mod from Template (sticker)" : request.details.description;
+            "Made with New from Template (sticker)" : request.details.description;
         if (!request.details.author.isEmpty()) mod.getConfig().author = request.details.author;
         mod.setIcon(new ImageIcon(scaled(preview, 128)));
         return new Output(mod, log, preview, planRow, null, warnings);
+    }
+
+    // ------------------------------------------------------------------ voice clips
+
+    /**
+     * A voice clip mod (eg. a Magic Mouth speaking your audio). The template's VoIP row gets the
+     * new clip (Speex NB, 8 kHz, the template clip's revision and flags). The plan's Thing data
+     * is byte-patched, not re-serialized (cwlib can't round-trip LBP3 script instances): its one
+     * reference to the old clip hash is swapped and the clip length field is set to the new
+     * length. Item details are replaced as for the other templates.
+     */
+    public static Output buildVoice(VoiceRequest request) throws IOException
+    {
+        TemplateCatalog.VoiceTemplate template = request.template;
+        if (template == null) throw new IllegalArgumentException("No voice clip template chosen.");
+        if (request.audio == null) throw new IllegalArgumentException("No audio file chosen.");
+        ArrayList<String> log = new ArrayList<>(), warnings = new ArrayList<>();
+        String safe = safeName(request.details.title.equals("Untitled") ?
+            request.audio.getName().replaceFirst("\\.[^.]*$", "") : request.details.title);
+
+        Mod mod = new Mod(template.baseFile());
+        log.add("Template: " + template.name + " (" + template.baseFile().getName() + ")");
+        FileDBRow planRow = mod.get(template.plan), voipRow = mod.get(template.voip);
+        if (planRow == null || voipRow == null)
+            throw new IllegalStateException("The template's plan g" + template.plan + " or clip g" + template.voip +
+                                            " isn't in " + template.base);
+
+        // The clip.
+        byte[] oldClip = mod.extract(voipRow.getSHA1());
+        cwlib.io.audio.AudioIO.Clip clip = cwlib.io.audio.AudioIO.read(request.audio);
+        float[] samples = cwlib.io.audio.AudioIO.resample(clip.samples(), clip.sampleRate(),
+            cwlib.io.audio.VoipRecording.SAMPLE_RATE);
+        if (request.normalize) samples = cwlib.io.audio.AudioIO.normalize(samples, (float) Math.pow(10, -1 / 20.0));
+        if (request.gainDb != 0)
+        {
+            float gain = (float) Math.pow(10, request.gainDb / 20.0);
+            for (int i = 0; i < samples.length; i++) samples[i] *= gain;
+        }
+        if (samples.length == 0) throw new IllegalArgumentException(request.audio.getName() + " has no audio.");
+        byte[] payload = cwlib.io.audio.VoipRecording.encode(samples, request.quality, 10);
+        cwlib.io.audio.VoipRecording.Info info = cwlib.io.audio.VoipRecording.inspect(payload);
+        int lengthMs = info.frames() * 1000 * cwlib.io.audio.VoipRecording.FRAME_SAMPLES /
+                       cwlib.io.audio.VoipRecording.SAMPLE_RATE;
+        double seconds = lengthMs / 1000.0;
+        if (seconds > template.warnSeconds)
+            warnings.add(String.format(Locale.ROOT, "The clip is %.1f s; clips over %.0f s are untested in game.",
+                seconds, template.warnSeconds));
+        byte[] clipData = cwlib.io.audio.VoipRecording.toResource(payload, oldClip, null, (byte) 0);
+        SHA1 oldClipHash = voipRow.getSHA1(), newClipHash = SHA1.fromBuffer(clipData);
+        log.add(String.format(Locale.ROOT, "Clip: %s, %d Hz %.2f s -> Speex NB 8 kHz quality %d, %.2f s (%d frames), %d bytes",
+            request.audio.getName(), clip.sampleRate(), clip.samples().length / (double) clip.sampleRate(),
+            request.quality, seconds, info.frames(), clipData.length));
+
+        // The plan: clip reference and length in the Thing data, then details and icon.
+        SerializedResource planResource = new SerializedResource(mod.extract(planRow.getSHA1()));
+        Revision revision = planResource.getRevision();
+        byte flags = planResource.getCompressionFlags();
+        RPlan plan = planResource.loadResource(RPlan.class);
+        int oldLength = scriptInt(plan, template.lengthField);
+        byte[] oldRef = cwlib.util.Bytes.getResourceReference(
+            new ResourceDescriptor(oldClipHash, ResourceType.VOIP_RECORDING), revision, flags);
+        byte[] newRef = cwlib.util.Bytes.getResourceReference(
+            new ResourceDescriptor(newClipHash, ResourceType.VOIP_RECORDING), revision, flags);
+        int[] refs = cwlib.util.Matcher.indicesOf(plan.thingData, oldRef);
+        if (refs.length != 1)
+            throw new IllegalStateException("Expected one reference to the template clip in the plan, found " + refs.length);
+        byte[] thingData = plan.thingData.clone();
+        System.arraycopy(newRef, 0, thingData, refs[0], newRef.length);
+        thingData = patchIntBefore(thingData, refs[0], oldLength, lengthMs, flags, template.lengthField);
+        plan.thingData = thingData;
+        // Check the patched Thing data parses and says what it should.
+        if (scriptInt(plan, template.lengthField) != lengthMs || !newClipHash.equals(scriptResource(plan, template.resourceField)))
+            throw new IllegalStateException("The patched plan doesn't read back as expected.");
+        log.add(String.format("Plan: %s -> the new clip, %s %d -> %d ms (Thing data byte-patched; scripts, " +
+                              "triggers and settings untouched)", template.resourceField, template.lengthField,
+            oldLength, lengthMs));
+
+        applyDetails(plan.inventoryData, request.details, warnings, null);
+        ResourceDescriptor oldIcon = plan.inventoryData.icon, newIcon = null;
+        if (request.icon != null)
+        {
+            TextureEncoder.EncodedTexture encoded = TextureEncoder.encode(squareCanvas(request.icon, ICON_SIZE),
+                textureFlags(mod, oldIcon, TextureEncoder.FLAG_PS4) & ~0x1, ICON_SIZE);
+            FileDBRow iconRow = MeshTexturer.addRow(mod, "gamedata_orbis/custom/voice/" + safe + "_icon.tex", encoded.data());
+            newIcon = new ResourceDescriptor(iconRow.getSHA1(), ResourceType.TEXTURE);
+            plan.inventoryData.icon = newIcon;
+            log.add(String.format("Icon: %s (%dx%d %s)", iconRow.getPath(), encoded.width(), encoded.height(), encoded.format()));
+        }
+
+        ArrayList<ResourceDescriptor> dependencies = new ArrayList<>();
+        for (ResourceDescriptor dependency : planResource.getDependencies())
+        {
+            if (dependency.isHash() && oldClipHash.equals(dependency.getSHA1()))
+                dependency = new ResourceDescriptor(newClipHash, ResourceType.VOIP_RECORDING);
+            else if (newIcon != null && dependency.equals(oldIcon)) dependency = newIcon;
+            dependencies.add(dependency);
+        }
+        byte[] planData = SerializedResource.compress(new cwlib.io.serializer.SerializationData(
+            plan.build(revision, flags).getBuffer(), revision, flags, ResourceType.PLAN,
+            cwlib.enums.SerializationType.BINARY, dependencies.toArray(ResourceDescriptor[]::new)));
+
+        ReferenceUpdater.replaceRow(mod, voipRow, clipData);
+        if (request.newItem)
+        {
+            FileDBRow newPlan = mod.newFileDBRow("gamedata/custom/voice/" + safe + ".plan", freshGUID(mod, "voice:" + safe));
+            mod.remove(planRow);
+            planRow = newPlan;
+            FileDBRow newClip = mod.newFileDBRow("gamedata/custom/voice/" + safe + ".vop", freshGUID(mod, "voip:" + safe));
+            newClip.setSHA1(voipRow.getSHA1());
+            newClip.setSize(voipRow.getSize());
+            mod.remove(voipRow);
+            voipRow = newClip;
+            log.add("New item: plan g" + planRow.getGUID().getValue() + " (install the mod into a profile to get it " +
+                    "in your inventory)");
+        }
+        else log.add("Overrides the template item (plan g" + template.plan + ")");
+        ReferenceUpdater.replaceRow(mod, planRow, planData);
+        // Bundle rows are named after their hash; keep the names honest.
+        for (FileDBRow row : new FileDBRow[] { planRow, voipRow })
+        {
+            String path = row.getPath();
+            if (path.startsWith("bundles/") && path.matches(".*/[0-9a-f]{40}\\.[a-z]+$"))
+                row.setPath(path.replaceFirst("[0-9a-f]{40}(\\.[a-z]+)$", row.getSHA1().toString() + "$1"));
+        }
+        prune(mod, planRow, log);
+
+        mod.getConfig().ID = safe;
+        mod.getConfig().title = request.details.title;
+        mod.getConfig().description = request.details.description.isEmpty() ?
+            "Made with New from Template (" + template.id + ")" : request.details.description;
+        if (!request.details.author.isEmpty()) mod.getConfig().author = request.details.author;
+        BufferedImage preview = request.icon != null ? squareCanvas(request.icon, ICON_SIZE) : null;
+        if (preview != null) mod.setIcon(new ImageIcon(scaled(preview, 128)));
+        return new Output(mod, log, preview, planRow, voipRow, warnings);
+    }
+
+    /** The first Thing script field with this name, as an int. */
+    private static int scriptInt(RPlan plan, String field)
+    {
+        Object value = scriptField(plan, field);
+        if (!(value instanceof Number number)) throw new IllegalStateException("The plan has no int script field " + field);
+        return number.intValue();
+    }
+
+    /** The hash of the first Thing script field with this name holding a resource. */
+    private static SHA1 scriptResource(RPlan plan, String field)
+    {
+        Object value = scriptField(plan, field);
+        if (value instanceof cwlib.structs.things.components.script.ScriptObject object &&
+            object.value instanceof ResourceDescriptor descriptor && descriptor.isHash())
+            return descriptor.getSHA1();
+        throw new IllegalStateException("The plan has no resource script field " + field);
+    }
+
+    private static Object scriptField(RPlan plan, String field)
+    {
+        for (Thing thing : plan.getThings())
+        {
+            if (thing == null || !thing.hasPart(Part.SCRIPT)) continue;
+            cwlib.structs.things.parts.PScript script = thing.getPart(Part.SCRIPT);
+            if (script.instance == null) continue;
+            var details = script.instance.getField(field);
+            if (details != null) return details.value;
+        }
+        return null;
+    }
+
+    /**
+     * Replaces the integer {@code oldValue} (as the plan's serializer writes it) in the bytes
+     * just before {@code before}; it must be there exactly once.
+     */
+    private static byte[] patchIntBefore(byte[] data, int before, int oldValue, int newValue, byte flags, String name)
+    {
+        byte[] from = cwlib.util.Bytes.getIntegerBuffer(oldValue, flags);
+        byte[] to = cwlib.util.Bytes.getIntegerBuffer(newValue, flags);
+        int start = Math.max(0, before - 48), found = -1;
+        for (int i = start; i + from.length <= before; i++)
+        {
+            if (!java.util.Arrays.equals(data, i, i + from.length, from, 0, from.length)) continue;
+            if (found >= 0) throw new IllegalStateException("Can't tell where " + name + " is in the plan.");
+            found = i;
+        }
+        if (found < 0) throw new IllegalStateException("Couldn't find " + name + " in the plan.");
+        byte[] out = new byte[data.length - from.length + to.length];
+        System.arraycopy(data, 0, out, 0, found);
+        System.arraycopy(to, 0, out, found, to.length);
+        System.arraycopy(data, found + from.length, out, found + to.length, data.length - found - from.length);
+        return out;
     }
 
     /**

@@ -1,6 +1,6 @@
-# New Mod from Template (LBP3 PS4)
+# New from Template (LBP3 PS4)
 
-Templates turn an image or a model into a finished `.mod` for **LittleBigPlanet 3 on PS4**
+Templates turn an image, a model or an audio clip into a finished `.mod` for **LittleBigPlanet 3 on PS4**
 in one step. Each template is a retail PS4 item mod (bundled in the jar) whose
 mesh/texture/plan gets swapped for yours. These PS4 rules are always followed:
 
@@ -15,7 +15,7 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
 
 ## In the Toolkit window
 
-**File > New Mod from Template...**, then pick **Sticker** or **Model**.
+**File > New > From Template**, then **Sticker...**, **Model...** or **Magic Mouth...**.
 
 * **Sticker**: pick a PNG/JPG, then fill in title, description, author (a PSN-style ID)
   and the texture size (512 by default, like the retail sticker). Tick **New sticker with
@@ -32,6 +32,10 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
   * **The model is Y-up** (most OBJ/glTF exports; on by default) stands it up the way the
     game expects (+Z up, front facing -Y);
   * **New item with its own GUIDs** instead of replacing the template's item.
+* **Magic Mouth**: pick an audio file (WAV; MP3/OGG/FLAC/M4A... need `ffmpeg` on the PATH),
+  then fill in title, description, author, Speex quality (8, what the game records at),
+  **Normalize** (peak to -1 dBFS, on by default), gain in dB, an optional icon image and
+  **New Magic Mouth with its own GUID**. See [Magic Mouth](#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-mouth-g1572866).
 
 ## Command line
 
@@ -42,6 +46,9 @@ java -cp toolkit.jar executables.NewModFromTemplate sticker <image> -o <out.mod>
 java -cp toolkit.jar executables.NewModFromTemplate model <model> -o <out.mod> \
      --texture <image> [--decoration | --no-decoration] [--material copy|base|<preset>|g<guid>] \
      --title T --description D --author A [--new-item] [--rotate 90,0,0] [--fit-size n] ...
+java -cp toolkit.jar executables.NewModFromTemplate mouth <audio> -o <out.mod> \
+     --title T --description D --author A [--new-item] [--quality 0-8] [--gain dB] \
+     [--no-normalize] [--icon image.png]          # "voice" works as well as "mouth"
 ```
 
 Examples (the samples in `templates-samples/` were made with these):
@@ -55,6 +62,9 @@ NewModFromTemplate model model.obj --texture texture.png --no-decoration --rotat
     -o object.mod --title "Big Smoke Object" --description "..." --author grevlar
 # Sticker
 NewModFromTemplate sticker texture.png -o sticker.mod --title "My Sticker" --description "..." --author grevlar
+# Magic Mouth speaking a clip
+NewModFromTemplate mouth test_beeps.wav -o magic-mouth-beeps.mod --title "Beep Mouth" \
+    --description "Magic Mouth test: 330/660 Hz beeps" --author grevlar
 ```
 
 Without sizing options the template's sizing is used (`--fit-size`, `--center`, `--sit`);
@@ -117,6 +127,38 @@ The sandwich material's specular and normal maps are drawn for the sandwich's UV
 copy replaces them with flat ones (a dark grey specular, a flat normal in the game's layout:
 y in RGB, x in alpha, DXT5, flags 0x01 like the retail normal map).
 
+### Magic Mouth (`magic-mouth`, base: LBP3 PS4 user-made mouth, g1572866)
+
+The base is a Magic Mouth saved from LBP3 on PS4 ("Test Voiceclip", bundled as
+`magic-mouth-voice.mod`): three rows, `g1572864` the inventory icon (a `TEX ` texture),
+`g1572865` the VoIP clip (`.vop`, 6.18 s) and `g1572866` the plan (rev `0x21803f9`). It isn't a
+retail item, so there's no retail GUID to override: the default overrides that demo mouth.
+
+**How the mouth references its clip.** The plan holds one Thing (plan g31769, the retail
+Magic Mouth) whose `PScript` is an instance of the speech bubble script (g18420). Two of its
+fields matter:
+
+* `VoIPResource`: an object reference holding the clip **by SHA1 hash**
+  (`VOIP_RECORDING`), also listed in the plan's dependency table;
+* `DialogueLengthMs`: the clip's length in milliseconds (frames x 20 ms; 309 frames =
+  6180 in the demo).
+
+The rest (`VoiceType` 1, `Sound` "gibberish/no_voice", the gibberish list g430169, the
+editor bubble g20571, randoms g16361, trigger and display settings) is kept as saved.
+
+**What the template does.** Your audio is resampled to 8 kHz mono, optionally normalized
+and gained, and Speex-encoded at quality 8 (see [VOIP.md](VOIP.md)) into a `.vop` with the
+demo clip's revision and flags; it replaces row g1572865. cwlib can't write LBP3 script
+instances back byte for byte (re-serializing the Things shrinks them), so the plan's Thing
+data is **byte-patched**: the single 21-byte reference to the old clip hash is swapped
+for the new one, and the `DialogueLengthMs` value (found once, just before it) is rewritten.
+The patched plan is re-parsed and must read back the new hash and length, or the build
+stops. Title, description and author go into the plan's inventory details (the mouth's
+`PGroup` creator stays the original); the dependency table points at the new clip (and a
+new icon if you give one). Bundle rows are renamed after their new hashes, so nothing in the
+mod mentions the old clip. `--new-item` gives the plan and clip fresh GUIDs under
+`gamedata/custom/voice/`. Clips over 30 s get a warning (longer ones are untested).
+
 ## Materials
 
 | choice | what you get | how verified |
@@ -145,12 +187,20 @@ or pass `--templates <dir>`. An entry with the same `id` replaces a bundled one.
     "materials": ["copy", "base", "screw"], "defaultMaterial": "copy"
   }],
   "materials": [{ "id": "screw", "name": "...", "base": "screw-decoration.mod", "gmat": 206487, "verified": "..." }],
-  "stickers": [{ "id": "my-sticker", "name": "...", "base": "my-sticker.mod", "plan": 600701, "maxSize": 512 }]
+  "stickers": [{ "id": "my-sticker", "name": "...", "base": "my-sticker.mod", "plan": 600701, "maxSize": 512 }],
+  "voices": [{
+    "id": "my-mouth", "name": "...", "base": "my-mouth.mod",
+    "plan": 1572866, "voip": 1572865,     // the plan and the .vop row in the base
+    "lengthField": "DialogueLengthMs", "resourceField": "VoIPResource",
+    "warnSeconds": 30, "verified": "..."
+  }]
 }
 ```
 
 A base must be a mod ripped from the PS4 game with the item's plan, mesh (models), its
-material and textures; make sure `CheckModPlatform` reports only ORBIS gmats.
+material and textures; make sure `CheckModPlatform` reports only ORBIS gmats. A voice base
+is any PS4 mod whose plan has a script field holding a VoIP clip by hash, plus a length
+field in ms just before it (eg. export a Magic Mouth you recorded in game).
 
 ## Checking a result
 
@@ -169,5 +219,12 @@ row, checking every hash reference is in the mod.
 * Overriding a retail item changes it everywhere it's used; the profile may keep showing
   the item's cached name and icon.
 * `--new-item` needs installing into a profile; that path hasn't been tested on PS4.
+* Magic Mouth: the base is a user-made LBP3 PS4 plan (rev `0x21803f9`), not a retail one;
+  its scripts (g18420, g20571, g16361) and gibberish list (g430169) are retail LBP3 files
+  referenced by GUID, so they must be in your game (they are in LBP3). The icon is the
+  game's own `TEX ` texture. The clip format matches the game's recordings, but the 0x40
+  frame flag the game sets on some frames isn't understood and is never set. The longest
+  clip the game accepts is unknown. Checked structurally (re-parse, CheckModPlatform,
+  reload, decode), **not in game**.
 * Objects are rigid (no soft-body), and the collision outline is a convex hull: concave
   shapes (an L or a ring) collide as their hull.

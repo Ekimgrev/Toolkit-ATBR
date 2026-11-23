@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The templates "New Mod from Template" can use. The built-in ones are bundled in the jar
+ * The templates File > New > From Template can use. The built-in ones are bundled in the jar
  * (resources/templates/templates.json and the base mods beside it); more can be added without
  * rebuilding by putting a templates.json (same layout, base paths relative to it) in a
  * "templates" folder next to the jar or the working directory, or by passing a folder.
@@ -81,8 +81,33 @@ public final class TemplateCatalog
         @Override public String toString() { return name; }
     }
 
+    /**
+     * A voice clip template: a mod whose plan places an object that speaks a VoIP recording
+     * (eg. a Magic Mouth). The clip row is re-encoded from the user's audio, and the plan's
+     * reference to it and its length field are patched in place.
+     */
+    public static final class VoiceTemplate
+    {
+        public String id, name;
+        public String base;
+        /** GUIDs of the item's plan and of the VoIP recording row in the base mod. */
+        public long plan, voip;
+        /** Script fields on the speaking Thing: the clip length in ms, and the clip resource. */
+        public String lengthField = "DialogueLengthMs", resourceField = "VoIPResource";
+        /** Clips longer than this (seconds) get a warning: longer ones are untested in game. */
+        public double warnSeconds = 30;
+        public String verified;
+
+        transient TemplateCatalog catalog;
+
+        public File baseFile() throws IOException { return catalog.resolve(base, catalog.origin.get(this)); }
+
+        @Override public String toString() { return name; }
+    }
+
     private static final class Data
     {
+        VoiceTemplate[] voices = new VoiceTemplate[0];
         ModelTemplate[] models = new ModelTemplate[0];
         MaterialPreset[] materials = new MaterialPreset[0];
         StickerTemplate[] stickers = new StickerTemplate[0];
@@ -91,6 +116,7 @@ public final class TemplateCatalog
     public final List<ModelTemplate> models = new ArrayList<>();
     public final List<MaterialPreset> materials = new ArrayList<>();
     public final List<StickerTemplate> stickers = new ArrayList<>();
+    public final List<VoiceTemplate> voices = new ArrayList<>();
     /** Folders the catalogs came from ("jar:" for the bundled one). */
     public final List<String> sources = new ArrayList<>();
 
@@ -141,6 +167,7 @@ public final class TemplateCatalog
         if (data.models != null) for (ModelTemplate t : data.models) { t.catalog = this; origin.put(t, folder); replace(models, t, t.id); }
         if (data.materials != null) for (MaterialPreset m : data.materials) { m.catalog = this; origin.put(m, folder); replace(materials, m, m.id); }
         if (data.stickers != null) for (StickerTemplate s : data.stickers) { s.catalog = this; origin.put(s, folder); replace(stickers, s, s.id); }
+        if (data.voices != null) for (VoiceTemplate v : data.voices) { v.catalog = this; origin.put(v, folder); replace(voices, v, v.id); }
     }
 
     /** Later catalogs override earlier entries with the same id. */
@@ -150,7 +177,8 @@ public final class TemplateCatalog
         for (int i = 0; i < list.size(); ++i)
         {
             String other = list.get(i) instanceof ModelTemplate m ? m.id :
-                list.get(i) instanceof MaterialPreset p ? p.id : ((StickerTemplate) list.get(i)).id;
+                list.get(i) instanceof MaterialPreset p ? p.id :
+                list.get(i) instanceof VoiceTemplate v ? v.id : ((StickerTemplate) list.get(i)).id;
             if (id.equals(other)) { list.set(i, item); return; }
         }
         list.add(item);
@@ -200,6 +228,12 @@ public final class TemplateCatalog
     public MaterialPreset material(String id)
     {
         for (MaterialPreset m : materials) if (m.id.equalsIgnoreCase(id)) return m;
+        return null;
+    }
+
+    public VoiceTemplate voice(String id)
+    {
+        for (VoiceTemplate v : voices) if (v.id.equalsIgnoreCase(id)) return v;
         return null;
     }
 

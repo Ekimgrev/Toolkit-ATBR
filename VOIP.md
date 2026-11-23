@@ -81,6 +81,12 @@ java -cp toolkit-linux-amd64.jar executables.VoipTool replace in.mod [row] voice
 * WAV is read directly: 8/16/24/32-bit PCM or float, any rate, any channel count. It's mixed to mono and resampled to 8 kHz with an anti-aliasing filter.
 * Other formats (mp3, ogg, flac, …) need `ffmpeg` on the PATH.
 
+### Magic Mouth template
+**File > New > From Template > Magic Mouth...** (or `NewModFromTemplate mouth <audio> -o out.mod`) builds a whole
+Magic Mouth mod speaking your clip: the clip is encoded as here (quality 8, normalized by default), and the mouth's
+plan is patched to point at it by hash (`VoIPResource`) with the new length (`DialogueLengthMs` = frames x 20 ms).
+See [TEMPLATES.md](TEMPLATES.md#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-mouth-g1572866).
+
 ## Getting a good result within the limit
 * 8 kHz means nothing above about 3.8 kHz survives, so it's telephone quality. Clear, close speech works best. Music and sibilance suffer.
 * Avoid clipping. Your sample is recorded too hot. `--normalize` (peak −1 dBFS) or a negative `--gain` helps.

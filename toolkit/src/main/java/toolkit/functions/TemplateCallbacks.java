@@ -17,32 +17,115 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * File &gt; New Mod from Template: asks for a sticker image or a model (plus texture, material,
- * decoration or object) and the title, description and author, then builds the mod with
- * {@link ModTemplates} and offers to open it.
+ * File &gt; New &gt; From Template: asks for a sticker image, a model (plus texture, material,
+ * decoration or object) or a Magic Mouth voice clip, and the title, description and author,
+ * then builds the mod with {@link ModTemplates} and offers to open it.
  */
 public final class TemplateCallbacks
 {
-    private static final String TITLE = "New Mod from Template";
+    private static final String TITLE = "New from Template";
 
     private TemplateCallbacks() { }
 
-    public static void newModFromTemplate()
+    /** File &gt; New &gt; From Template &gt; Sticker. */
+    public static void sticker()
     {
-        TemplateCatalog catalog;
-        try { catalog = TemplateCatalog.load(); }
+        TemplateCatalog catalog = catalog();
+        if (catalog != null) sticker(catalog);
+    }
+
+    /** File &gt; New &gt; From Template &gt; Model. */
+    public static void model()
+    {
+        TemplateCatalog catalog = catalog();
+        if (catalog != null) model(catalog);
+    }
+
+    /** File &gt; New &gt; From Template &gt; Magic Mouth. */
+    public static void magicMouth()
+    {
+        TemplateCatalog catalog = catalog();
+        if (catalog != null) magicMouth(catalog);
+    }
+
+    private static TemplateCatalog catalog()
+    {
+        try { return TemplateCatalog.load(); }
         catch (Exception ex)
         {
             error("Couldn't load the templates: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    // --------------------------------------------------------------- magic mouth
+
+    private static void magicMouth(TemplateCatalog catalog)
+    {
+        if (catalog.voices.isEmpty())
+        {
+            error("No voice clip templates.");
             return;
         }
-        Object[] kinds = { "Sticker", "Model", "Cancel" };
-        int kind = JOptionPane.showOptionDialog(Toolkit.INSTANCE,
-            "What kind of mod?\n\nSticker: an image becomes a PS4 LBP3 sticker.\n" +
-            "Model: an OBJ/glTF model and its texture become a decoration or a placeable object.",
-            TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, kinds, kinds[1]);
-        if (kind == 0) sticker(catalog);
-        else if (kind == 1) model(catalog);
+        File audioFile = FileChooser.openFile("clip.wav", "wav,mp3,ogg,flac,m4a,aac,opus", false);
+        if (audioFile == null) return;
+        String name = audioFile.getName().replaceFirst("\\.[^.]*$", "");
+
+        Form form = new Form();
+        JComboBox<TemplateCatalog.VoiceTemplate> template =
+            new JComboBox<>(catalog.voices.toArray(TemplateCatalog.VoiceTemplate[]::new));
+        if (catalog.voices.size() > 1) form.add("Template", template);
+        JTextField title = form.text("Title", name);
+        JTextArea description = form.area("Description", "");
+        JTextField author = form.text("Author (PSN-style ID)", "");
+        JComboBox<Integer> quality = new JComboBox<>(new Integer[] { 8, 7, 6, 5, 4, 3, 2, 1, 0 });
+        form.add("Speex quality", quality);
+        JCheckBox normalize = new JCheckBox("Normalize the clip's peak to -1 dBFS", true);
+        form.add("", normalize);
+        JTextField gain = form.text("Gain (dB, after normalizing)", "0");
+        JTextField icon = form.text("Icon image (optional, PNG/JPG)", "");
+        JButton browse = new JButton("Browse...");
+        browse.addActionListener(e ->
+        {
+            File file = FileChooser.openFile("icon.png", "png,jpg,jpeg", false);
+            if (file != null) icon.setText(file.getAbsolutePath());
+        });
+        form.add("", browse);
+        JCheckBox newItem = new JCheckBox("New Magic Mouth with its own GUID (install into a profile) instead of " +
+                                          "replacing the template's demo mouth", false);
+        form.add("", newItem);
+        form.note("Your audio becomes the Magic Mouth's voice clip: 8 kHz mono Speex like the game's own\n" +
+                  "recordings (that low quality is the game's format). The mouth's settings, triggers\n" +
+                  "and scripts are kept; only the clip, its length and the item details change.");
+        if (!form.show("New Magic Mouth")) return;
+
+        ModTemplates.VoiceRequest request = new ModTemplates.VoiceRequest();
+        request.template = (TemplateCatalog.VoiceTemplate) template.getSelectedItem();
+        request.audio = audioFile;
+        request.details = new ModTemplates.Details(title.getText(), description.getText(), author.getText());
+        request.quality = (Integer) quality.getSelectedItem();
+        request.normalize = normalize.isSelected();
+        request.newItem = newItem.isSelected();
+        try { request.gainDb = Float.parseFloat(gain.getText().trim().isEmpty() ? "0" : gain.getText().trim()); }
+        catch (NumberFormatException ex)
+        {
+            error("\"" + gain.getText() + "\" isn't a number of dB.");
+            return;
+        }
+        String iconPath = icon.getText().trim();
+        if (!iconPath.isEmpty())
+        {
+            try { request.icon = ImageIO.read(new File(iconPath)); }
+            catch (Exception ex) { request.icon = null; }
+            if (request.icon == null)
+            {
+                error("Couldn't read the icon image " + iconPath);
+                return;
+            }
+        }
+        File output = askOutput(request.details.title);
+        if (output == null) return;
+        run(() -> ModTemplates.buildVoice(request), output);
     }
 
     // ------------------------------------------------------------------ sticker

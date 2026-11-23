@@ -103,12 +103,23 @@ public class Toolkit extends javax.swing.JFrame
 
         this.initComponents(); 
 
-        // File > New Mod from Template (see TemplateCallbacks / TEMPLATES.md).
-        JMenuItem newModFromTemplate = new JMenuItem("New Mod from Template...");
-        newModFromTemplate.setToolTipText("Make a sticker or a model mod (decoration or object) for LBP3 PS4 " +
-                                          "from an image or a model");
-        newModFromTemplate.addActionListener(e -> TemplateCallbacks.newModFromTemplate());
-        this.fileMenu.insert(newModFromTemplate, this.fileMenu.getPopupMenu().getComponentIndex(this.menuFileMenu) + 1);
+        // File > New > From Template (see TemplateCallbacks / TEMPLATES.md).
+        JMenu fromTemplate = new JMenu("From Template");
+        fromTemplate.setToolTipText("Make an LBP3 PS4 mod from a built-in template");
+        JMenuItem templateSticker = new JMenuItem("Sticker...");
+        templateSticker.setToolTipText("An image becomes a sticker");
+        templateSticker.addActionListener(e -> TemplateCallbacks.sticker());
+        JMenuItem templateModel = new JMenuItem("Model...");
+        templateModel.setToolTipText("An OBJ/glTF model and its texture become a decoration or a placeable object");
+        templateModel.addActionListener(e -> TemplateCallbacks.model());
+        JMenuItem templateMouth = new JMenuItem("Magic Mouth...");
+        templateMouth.setToolTipText("An audio clip becomes a Magic Mouth's voice clip");
+        templateMouth.addActionListener(e -> TemplateCallbacks.magicMouth());
+        fromTemplate.add(templateSticker);
+        fromTemplate.add(templateModel);
+        fromTemplate.add(templateMouth);
+        this.menuFileMenu.addSeparator();
+        this.menuFileMenu.add(fromTemplate);
         this.setIconImage(new ImageIcon(getClass().getResource("/icon.png")).getImage());
 
         EasterEgg.initialize(this);

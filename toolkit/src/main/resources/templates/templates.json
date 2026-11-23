@@ -1,5 +1,5 @@
 {
-  "_comment": "Mod templates. Each base is a retail PS4 LBP3 mod; see TEMPLATES.md for the fields and how to add one.",
+  "_comment": "Mod templates. Bases are PS4 LBP3 mods (retail items, except the Magic Mouth, a user-made LBP3 PS4 item); see TEMPLATES.md for the fields and how to add one.",
   "models": [
     {
       "id": "decoration",
@@ -13,7 +13,11 @@
       "fitSize": 100.0,
       "center": true,
       "sit": "-y",
-      "materials": ["copy", "base", "sandwich"],
+      "materials": [
+        "copy",
+        "base",
+        "sandwich"
+      ],
       "defaultMaterial": "copy"
     },
     {
@@ -24,11 +28,17 @@
       "mesh": 274124,
       "plan": 597915,
       "shape": "fit",
-      "drop": [65631],
+      "drop": [
+        65631
+      ],
       "fitSize": 200.0,
       "center": true,
       "sit": "z",
-      "materials": ["copy", "base", "screw"],
+      "materials": [
+        "copy",
+        "base",
+        "screw"
+      ],
       "defaultMaterial": "copy"
     }
   ],
@@ -61,6 +71,19 @@
       "name": "Sticker built from scratch (no retail base; fallback, less safe)",
       "base": null,
       "maxSize": 512
+    }
+  ],
+  "voices": [
+    {
+      "id": "magic-mouth",
+      "name": "Magic Mouth (VoIP voice clip, LBP3 PS4 user-made demo mouth)",
+      "base": "magic-mouth-voice.mod",
+      "plan": 1572866,
+      "voip": 1572865,
+      "lengthField": "DialogueLengthMs",
+      "resourceField": "VoIPResource",
+      "warnSeconds": 30,
+      "verified": "Base is a Magic Mouth saved from LBP3 on PS4 (plan rev 0x21803f9, retail scripts g18420/g20571/g16361, gibberish list g430169). Generated clips/plans are checked structurally (re-parse, CheckModPlatform), not in game."
     }
   ]
 }

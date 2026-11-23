@@ -1,0 +1,111 @@
+# Craftworld Foolkit — local model-import build changelog
+
+Changes since upstream Craftworld Foolkit `7dc4cfa`, on the local `model-import` branch only (nothing pushed to the main project). Target: **LittleBigPlanet 3 on PS4**.
+
+Current tip: see the commit history below.
+
+---
+
+## Model import (OBJ / glTF / JSON → mesh)
+
+- **Replace > Model** and CLI `executables.ImportModel` / `ImportModelToMod`.
+- Imports Wavefront OBJ, glTF 2.0 (`.glb` / `.gltf`), or a toolkit MESH JSON export into an LBP mesh (`.mol`).
+- Uses a template mesh (normally the one you're replacing) for skeleton, materials, costume flags and revision.
+- PS4-safe output: retail-like vertex padding, edge list, tangent / smooth-normal layout, and `gamedata_orbis` paths.
+- Options for scale, fit-size, rotate, center, sit, UV generation, material remaps, skeleton, and bone binding.
+- **Textures:** one diffuse texture per model (GUI prompt or `--texture`). Written as PS4 GTF (DXT1 / DXT5) with mipmaps; the template material is copied and its diffuse slot repointed.
+- **Material names:** only whole tokens `g<digits>` or `h<40hex>` count as GUID/SHA1 references (fixes the crash from names like `g0m0`).
+- Helpers: `InspectMesh`, `CheckModPlatform`.
+- Docs: `MODEL_IMPORT.md`.
+
+Known limits: max 65,534 vertices; no morphs / softbody; one texture per model for now; morph / adjacency not generated.
+
+---
+
+## Mod templates
+
+- **File > New > From Template** submenu (Sticker…, Model…, Magic Mouth…), plus CLI `executables.NewModFromTemplate` (`sticker`, `model`, `mouth`). The old standalone File > New Mod from Template… item is gone.
+- **Sticker template:** image + title, description, author → PS4 sticker mod, based on the retail egg sticker (`stick_egg` / g600701).
+- **Model template:** model + texture + material choice + title / description / author.
+  - **Use as a decoration** (default): based on the retail screw decoration.
+  - Unticked: placeable **object**, based on the retail sandwich (rigid; softbody dropped; collision outline regenerated).
+- Material choices: keep base, copy template gmat with your texture, screw / sandwich gmats, or a custom `g<guid>`.
+- Default overrides the retail item GUID (same pattern as working ripped mods); `--new-item` makes fresh GUIDs for profile install.
+- Templates are data-driven (`resources/templates/templates.json`); extra templates can sit beside the jar.
+- **Magic Mouth template:** audio file + title / description / author → a Magic Mouth speaking the clip (Speex q8, 8 kHz like the game's recordings), based on a user-made LBP3 PS4 Magic Mouth. The plan's clip reference (`VoIPResource`, by hash) and `DialogueLengthMs` are byte-patched and re-parsed to check; overrides the demo mouth by default, `--new-item` for fresh GUIDs; optional icon.
+- Docs: `TEMPLATES.md`.
+
+---
+
+## VoIP recordings (`.vop`)
+
+- `cwlib.io.audio.VoipRecording` / `AudioIO`: parse, inspect, decode (Speex NB 8 kHz) and encode `.vop` clips; WAV I/O with ffmpeg fallback.
+- `executables.VoipTool` (info / decode / encode / wrap / unwrap / replace) and GUI Export / Replace actions for VoIP resources.
+- Docs: `VOIP.md`.
+
+---
+
+## Dependencies tab
+
+- Right-click a dependency for the **full asset-browser menu**: Replace (including Model / Image / JSON / Decompressed / Dependencies), Export, Extract, Edit, Change Revision, Duplicate, Zero, Delete (where applicable).
+- After a replace, hash references update in a chain (e.g. texture → material → mesh → plan) and the tab refreshes.
+
+---
+
+## Little profile (littlefart / `.toot`) editor
+
+- **File > Open Little Profile…** (also under Load → Savedata). Opens `.toot`, `LITTLEFART`, or any little-profile save.
+- Shows readable fields and the four player colours (LBP2+).
+- Edit colours with swatches, hex fields and a colour picker; **Save** (keeps `.bak`) or **Save As…**.
+- Only colour bytes are rewritten; the rest of the file is left alone.
+- CLI: `executables.LittleProfileTool info|set …`.
+- Labels (from in-game testing):
+  - **Primary — Popit accents** (labels, selection, page dots, arrows)
+  - **Secondary — Popit gradient top**
+  - **Tertiary — Popit background / gradient bottom**
+  - **Emphasis — emphasised text (unconfirmed)** (wiki: `<em></em>` text; not confirmed in-game)
+- Also fixed a synced-profile save bug (`creatureToPodAs` was written from the wrong field).
+- Docs: `LITTLE_PROFILE.md`.
+
+Note: encrypted PS4 saves still need decrypt / re-encrypt with Apollo outside the toolkit.
+
+---
+
+## Supporting fixes and tools
+
+- Signed varint (`s32`) round-trips correctly.
+- Bone skin poses in JSON keep full precision.
+- Compressed matrices keep `-0.0`; LBP3 Things write parts revision `0x3f` like retail.
+- `CheckModPlatform` no longer crashes on text resources; only Cg gmats count as PS3.
+- Sample / validation helpers used during development (PS4 test mods, texture / material name tests).
+
+---
+
+## Deliverables in `/workspace/out/final/`
+
+| File | What it is |
+| --- | --- |
+| `toolkit-windows-amd64.jar` | Windows toolkit build |
+| `toolkit-linux-amd64.jar` | Linux toolkit build |
+| `craftworld-foolkit-model-import-src.zip` | Source snapshot |
+| `model-import.patch` | Diff against upstream `7dc4cfa` |
+| `MODEL_IMPORT.md` | Model import guide |
+| `TEMPLATES.md` | Templates guide |
+| `LITTLE_PROFILE.md` | Little profile guide |
+| `VOIP.md` | VoIP clip guide |
+| `templates-samples/` | Template sample mods (incl. `magic-mouth-*.mod`) and validation logs |
+| `CHANGELOG.md` | This file |
+
+Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, and an LBP1→LBP3 Popit colour-picker port attempt that can't work because LBP3 removed `SetPlayerColour3` (see `/workspace/out/popit-color-lbp3/`).
+
+---
+
+## Commit history (newest first)
+
+1. *(this commit)* — Magic Mouth voice clip template; File > New > From Template submenu
+2. `d92fe36` — VoIP recordings: decode, encode, replace
+3. `1335843` — Little profile: tidy code, labelled player colours
+4. `94742a8` — Little profile viewer and colour editor
+5. `06f46d8` — Mod templates + Dependencies-tab full menu
+6. `f2d7623` — Material-name crash fix, per-model textures, ImportModelToMod
+7. `42b131b` — Model import (OBJ / glTF / JSON → RMesh), PS4-safe

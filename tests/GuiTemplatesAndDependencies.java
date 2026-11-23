@@ -18,8 +18,10 @@ import java.util.function.Predicate;
 
 /**
  * GUI test, run under xvfb from a scratch folder:
- *   java -cp toolkit.jar GuiTemplatesAndDependencies.java <model.obj> <texture.png> <replacement.tex> <outdir>
- * 1. File > New Mod from Template > Model (object), fills the form, saves, opens the mod.
+ *   java -cp toolkit.jar GuiTemplatesAndDependencies.java <model.obj> <texture.png> <replacement.tex> <outdir> [audio.wav]
+ * 0. File > New > From Template has Sticker, Model and Magic Mouth (and no standalone File item);
+ *    with an audio file, Magic Mouth fills the form, saves, opens the mod and checks the clip.
+ * 1. File > New > From Template > Model (object), fills the form, saves, opens the mod.
  * 2. Selects the plan, right-clicks its mesh in the Dependencies tab, checks the menu has the
  *    asset browser's actions, runs Replace > Model there, and checks the plan was repointed and
  *    the tab refreshed; then Replace > Replace on the diffuse texture, checking the cascade.
@@ -59,14 +61,51 @@ public class GuiTemplatesAndDependencies
         }
         else
         {
-        // ---- 1. New Mod from Template > Model
-            JMenuItem item = null;
+        // ---- 0. File > New > From Template
+            boolean standalone = false;
             for (Component c : tk.fileMenu.getMenuComponents())
-                if (c instanceof JMenuItem m && "New Mod from Template...".equals(m.getText())) item = m;
-            check(item != null, "File menu has New Mod from Template...");
-            JMenuItem start = item;
+                if (c instanceof JMenuItem m && String.valueOf(m.getText()).contains("from Template")) standalone = true;
+            check(!standalone, "No standalone File > New Mod from Template item");
+            JMenu newMenu = null, fromTemplate = null;
+            for (Component c : tk.fileMenu.getMenuComponents())
+                if (c instanceof JMenu m && "New".equals(m.getText())) newMenu = m;
+            if (newMenu != null) for (Component c : newMenu.getMenuComponents())
+                if (c instanceof JMenu m && "From Template".equals(m.getText())) fromTemplate = m;
+            check(fromTemplate != null, "File > New has a From Template submenu");
+            Map<String, JMenuItem> templates = new LinkedHashMap<>();
+            for (Component c : fromTemplate.getMenuComponents())
+                if (c instanceof JMenuItem m) templates.put(m.getText(), m);
+            OUT.println("  From Template: " + templates.keySet());
+            check(templates.keySet().equals(new LinkedHashSet<>(List.of("Sticker...", "Model...", "Magic Mouth..."))),
+                "From Template has Sticker, Model and Magic Mouth");
+
+            if (args.length > 4)
+            {
+                File audio = new File(args[4]).getAbsoluteFile();
+                EventQueue.invokeLater(templates.get("Magic Mouth...")::doClick);
+                chooseFile(audio);
+                JDialog mouthForm = waitDialog(d -> d.getTitle().equals("New Magic Mouth"));
+                onEdt(() ->
+                {
+                    List<JTextField> fields = find(mouthForm, JTextField.class);
+                    fields.get(0).setText("GUI Mouth");            // title
+                    fields.get(1).setText("grevlar");              // author
+                });
+                clickButton(mouthForm, "OK");
+                chooseFile(new File(out, "gui-mouth.mod"));
+                JDialog mouthResult = waitDialog(d -> d.getTitle().equals("New from Template"));
+                onEdt(() -> check(find(mouthResult, JTextArea.class).get(0).getText().contains("DialogueLengthMs"),
+                    "Magic Mouth result lists the patched clip length"));
+                clickButton(mouthResult, "Yes");
+                waitFor(() -> ResourceSystem.getSelectedDatabase() instanceof Mod m &&
+                              "GUI Mouth".equals(m.getConfig().title), "the Magic Mouth mod tab");
+                Mod mouth = ResourceSystem.getSelectedDatabase();
+                check(mouth.getConfig().author.equals("grevlar"), "Opened Magic Mouth mod has the author");
+            }
+
+        // ---- 1. New > From Template > Model
+            JMenuItem start = templates.get("Model...");
             EventQueue.invokeLater(start::doClick);
-            clickButton(waitDialog(d -> d.getTitle().equals("New Mod from Template")), "Model");
             chooseFile(model);
             JDialog form = waitDialog(d -> d.getTitle().equals("New Model Mod"));
             onEdt(() ->
@@ -83,11 +122,12 @@ public class GuiTemplatesAndDependencies
                 .startsWith("Object")), "Unticking decoration picks the object template"));
             clickButton(form, "OK");
             chooseFile(new File(out, "gui-object.mod"));
-            JDialog result = waitDialog(d -> d.getTitle().equals("New Mod from Template"));
+            JDialog result = waitDialog(d -> d.getTitle().equals("New from Template"));
             onEdt(() -> check(find(result, JTextArea.class).get(0).getText().contains("Collision shape fitted"),
                 "Result lists the fitted collision shape"));
             clickButton(result, "Yes");
-            waitFor(() -> ResourceSystem.getSelectedDatabase() instanceof Mod, "the new mod tab");
+            waitFor(() -> ResourceSystem.getSelectedDatabase() instanceof Mod m && "GUI Object".equals(m.getConfig().title),
+                "the new mod tab");
         }
         Mod mod = ResourceSystem.getSelectedDatabase();
         if (System.getProperty("depsOnly") == null)
