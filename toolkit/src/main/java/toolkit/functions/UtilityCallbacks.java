@@ -206,6 +206,14 @@ public class UtilityCallbacks
             Mod mod = ModCallbacks.loadMod(files[i]);
             if (mod == null) continue;
 
+            if (database instanceof cwlib.types.save.BigSave bigSave)
+            {
+                // Restores items/slots with their profile metadata when the mod carries an
+                // inventory.json; otherwise behaves as before.
+                cwlib.types.mods.ModInstaller.install(bigSave, mod);
+                continue;
+            }
+
             if (database.getType().containsData())
             {
                 for (FileDBRow row : mod)

@@ -1,6 +1,5 @@
 package cwlib.structs.things.parts;
 
-import cwlib.ex.SerializationException;
 import cwlib.io.Serializable;
 import cwlib.io.gson.GsonRevision;
 import cwlib.io.serializer.Serializer;
@@ -18,15 +17,24 @@ public class PQuest implements Serializable
     @GsonRevision(lbp3 = true, min = 0x141)
     public int questKey, objectiveKey;
 
+    /**
+     * Type-specific data. Type 1: two strings and one or two flags; type 2: one string;
+     * types 3 and 4 (eg. a quest goal): an int and three names, which LBP3 PS4 objects
+     * store as "Unnamed Goal", "Unnamed Page", "Unnamed Quest" by default.
+     */
+    @GsonRevision(lbp3 = true, min = 0x47)
+    public String text1, text2, text3;
+    @GsonRevision(lbp3 = true, min = 0x47)
+    public int value;
+    @GsonRevision(lbp3 = true, min = 0x47)
+    public boolean flag1, flag2;
+
     @Override
     public void serialize(Serializer serializer)
     {
         int subVersion = serializer.getRevision().getSubVersion();
 
         type = serializer.i32(type);
-
-        if (type != 5)
-            throw new SerializationException("Unsupported quest type!");
 
         if (subVersion > 0x9c)
         {
@@ -43,36 +51,33 @@ public class PQuest implements Serializable
         if (subVersion < 0x52)
             serializer.u8(0);
 
-        // These fields are supposed to be serialized based on quest type
-        // and some field not being null, but this field is never serialized so?
-        // It's probably just a legacy thing, might be a problem?
-
+        // Older builds only threw on anything but type 5 (quest objectives); other types
+        // (eg. type 3 goals in user objects) carry these extra fields.
         if (subVersion >= 0x47)
         {
             switch (type)
             {
                 case 1:
                 {
-                    serializer.wstr(null);
-                    serializer.wstr(null);
-                    serializer.u8(0);
+                    text1 = serializer.wstr(text1);
+                    text2 = serializer.wstr(text2);
+                    flag1 = serializer.bool(flag1);
                     if (subVersion >= 0x5e && subVersion < 0x127)
-                        serializer.u8(0);
+                        flag2 = serializer.bool(flag2);
                     break;
                 }
-
                 case 2:
                 {
-                    serializer.wstr(null);
+                    text1 = serializer.wstr(text1);
                     break;
                 }
                 case 3:
                 case 4:
                 {
-                    serializer.i32(0);
-                    serializer.wstr(null);
-                    serializer.wstr(null);
-                    serializer.wstr(null);
+                    value = serializer.i32(value);
+                    text1 = serializer.wstr(text1);
+                    text2 = serializer.wstr(text2);
+                    text3 = serializer.wstr(text3);
                     break;
                 }
                 default:
@@ -89,6 +94,8 @@ public class PQuest implements Serializable
             size += (this.questID.length() * 0x2);
         if (this.objectiveID != null)
             size += (this.objectiveID.length() * 0x2);
+        for (String text : new String[] { text1, text2, text3 })
+            if (text != null) size += (text.length() * 0x2) + 0x8;
         return size;
     }
 }

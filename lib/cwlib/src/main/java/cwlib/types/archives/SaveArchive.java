@@ -493,6 +493,20 @@ public class SaveArchive extends Fart
         return this.hashinate;
     }
 
+    public int getLocalUserID()
+    {
+        return this.localUserID;
+    }
+
+    /**
+     * On FAR4 (PS3/PS4) a non-zero local user ID is also how a little endian (PS4) archive
+     * is recognised when it's read back, so copy it from the source save.
+     */
+    public void setLocalUserID(int value)
+    {
+        this.localUserID = value;
+    }
+
     public int getArchiveRevision()
     {
         return this.archiveRevision;

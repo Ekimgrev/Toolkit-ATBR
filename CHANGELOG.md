@@ -71,6 +71,18 @@ Note: encrypted PS4 saves still need decrypt / re-encrypt with Apollo outside th
 
 ---
 
+## Big Profile → restore mods
+
+- CLI `executables.ProfileToMods`: every user-created inventory item and moon level/adventure in a Big Profile becomes `Category/Type/<category>-<type>-NN.mod` (10 per mod by default), with `index.csv`, `mods.csv` and `README.txt`. Only data the profile stores is bundled; GUID (base game / DLC) references and hashes the profile doesn't have stay references.
+- Mods can carry `inventory.json` (`ModInventory`): the original profile item / slot entries and their category and creator strings.
+- **Install Mod(s)** into a Big Profile now goes through `ModInstaller`: with `inventory.json`, items and slots come back exactly as they were (no extra items for dependency plans, no duplicates); without it, plan category/location keys are mapped into the profile's string table.
+- `BigSave.addData / installItem / installSlot`; `SaveArchive.get/setLocalUserID` (a new PS4 archive needs it to be read back as little endian).
+- CLI `executables.CheckRestoreMods`: reload + parse every row, byte-compare with the profile, and a full install round trip into an empty profile.
+- Parser fixes found on a real LBP3 PS4 profile: `PQuest` types 1–4 (eg. quest goals in user objects) no longer throw "Unsupported quest type"; `PSwitch` live streaming choice switches read their 4/5 choice names instead of throwing "UNSUPPORTED!"; array errors keep their cause.
+- Docs: `PROFILE_RESTORE.md`.
+
+---
+
 ## Supporting fixes and tools
 
 - Signed varint (`s32`) round-trips correctly.
@@ -93,6 +105,7 @@ Note: encrypted PS4 saves still need decrypt / re-encrypt with Apollo outside th
 | `TEMPLATES.md` | Templates guide |
 | `LITTLE_PROFILE.md` | Little profile guide |
 | `VOIP.md` | VoIP clip guide |
+| `PROFILE_RESTORE.md` | Big Profile → restore mods guide |
 | `templates-samples/` | Template sample mods (incl. `magic-mouth-*.mod`) and validation logs |
 | `CHANGELOG.md` | This file |
 

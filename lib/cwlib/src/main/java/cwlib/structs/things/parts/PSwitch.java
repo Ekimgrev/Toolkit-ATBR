@@ -1,7 +1,6 @@
 package cwlib.structs.things.parts;
 
 import cwlib.enums.*;
-import cwlib.ex.SerializationException;
 import cwlib.io.Serializable;
 import cwlib.io.gson.GsonRevision;
 import cwlib.io.serializer.Serializer;
@@ -20,6 +19,12 @@ import org.joml.Vector4f;
 
 public class PSwitch implements Serializable
 {
+    /**
+     * Names of the choices on a live streaming choice switch (LBP3).
+     */
+    @GsonRevision(lbp3 = true, min = 0x166)
+    public String[] liveStreamingChoices;
+
     public static final int BASE_ALLOCATION_SIZE = 0x200;
 
     public boolean inverted;
@@ -295,8 +300,19 @@ public class PSwitch implements Serializable
 
         if (subVersion > 0x165 && type == SwitchType.GAME_LIVE_STREAMING_CHOICE)
         {
-            throw new SerializationException("UNSUPPORTED!");
-            // wstr[4], wstr[5] if subVersion >= 0x187?
+            // The choice names (LBP3 PS4 defaults: Red, Blue, Green, Black, White); the
+            // fifth was added in a later build.
+            int count = subVersion >= 0x187 ? 5 : 4;
+            if (liveStreamingChoices == null || liveStreamingChoices.length != count)
+            {
+                String[] choices = new String[count];
+                if (liveStreamingChoices != null)
+                    System.arraycopy(liveStreamingChoices, 0, choices, 0,
+                        Math.min(count, liveStreamingChoices.length));
+                liveStreamingChoices = choices;
+            }
+            for (int i = 0; i < count; ++i)
+                liveStreamingChoices[i] = serializer.wstr(liveStreamingChoices[i]);
         }
 
         if (version > 0x243) bulletsRequired = serializer.s32(bulletsRequired);

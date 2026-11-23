@@ -1248,7 +1248,7 @@ public class Serializer
         }
         catch (Exception ex)
         {
-            throw new SerializationException("There was an error (de)serializing an array!");
+            throw new SerializationException("There was an error (de)serializing an array!", ex);
         }
         return output;
     }

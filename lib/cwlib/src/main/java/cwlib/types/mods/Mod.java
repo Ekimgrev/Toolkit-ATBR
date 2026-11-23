@@ -45,6 +45,7 @@ public class Mod extends FileDB
 
     private ModInfo config = new ModInfo();
     private ArrayList<ModPatch> patches = new ArrayList<>();
+    private ModInventory inventory = null;
 
     private ImageIcon icon = null;
 
@@ -125,6 +126,11 @@ public class Mod extends FileDB
                     this.archive.add(fileData);
                 }
             }
+
+            Path inventoryPath = fileSystem.getPath(ModInventory.FILE_NAME);
+            if (Files.exists(inventoryPath))
+                this.inventory = GsonUtils.fromJSON(FileIO.readString(inventoryPath),
+                    ModInventory.class);
 
             Path patchesPath = fileSystem.getPath("patches.json");
             if (Files.exists(patchesPath))
@@ -291,6 +297,19 @@ public class Mod extends FileDB
         return this.config;
     }
 
+    /**
+     * Profile metadata for the items/slots in this mod (inventory.json), or null.
+     */
+    public ModInventory getInventory()
+    {
+        return this.inventory;
+    }
+
+    public void setInventory(ModInventory inventory)
+    {
+        this.inventory = inventory;
+    }
+
     public ArrayList<ModPatch> getPatches()
     {
         return this.patches;
@@ -389,6 +408,9 @@ public class Mod extends FileDB
                 Files.write(filesystem.getPath("icon.png"), image);
             if (patches != null)
                 Files.write(filesystem.getPath("patches.json"), patches);
+            if (this.inventory != null)
+                Files.write(filesystem.getPath(ModInventory.FILE_NAME),
+                    GsonUtils.toJSON(this.inventory).getBytes(StandardCharsets.UTF_8));
             Files.write(filesystem.getPath("data.map"), serializedDatabase);
             Files.write(filesystem.getPath("data.farc"), serializedArchive);
         }

@@ -320,6 +320,17 @@ public class BigSave extends FileData
                         plan.inventoryData
                     );
 
+                    // The plan's details carry LAMS keys for its category/location, not
+                    // indices into this profile's string table; map what we can.
+                    item.details.categoryIndex =
+                        (short) this.profile.stringTable.find((int) item.details.category);
+                    item.details.locationIndex =
+                        (short) this.profile.stringTable.find((int) item.details.location);
+                    item.details.translatedCategory =
+                        this.profile.stringTable.get(item.details.categoryIndex);
+                    item.details.translatedLocation =
+                        this.profile.stringTable.get(item.details.locationIndex);
+
                     this.profile.inventory.add(item);
                     entry = new SaveEntry(this, item, this.generatePath(item),
                         data.length, sha1);
@@ -341,6 +352,104 @@ public class BigSave extends FileData
 
         this.lookup.put(sha1, entry);
         this.entries.add(entry);
+    }
+
+    /**
+     * Adds a resource to the archive as plain data (no inventory item or slot is made).
+     *
+     * @param data Resource data
+     * @return SHA1 of the data
+     */
+    public SHA1 addData(byte[] data)
+    {
+        SHA1 sha1 = this.archive.add(data);
+        this.setHasChanges();
+        if (!this.lookup.containsKey(sha1))
+        {
+            SaveEntry entry = new SaveEntry(this, this.generatePath(data, sha1), data.length, sha1);
+            this.lookup.put(sha1, entry);
+            this.entries.add(entry);
+        }
+        return sha1;
+    }
+
+    private short internString(String string, int key)
+    {
+        if (string == null && key == 0) return -1;
+        return (short) this.profile.stringTable.add(string == null ? "" : string, key);
+    }
+
+    /**
+     * Restores an inventory item exactly as it was in another profile: same details, flags
+     * and (when free) UID, with its category/location strings re-added to this profile's
+     * string table.
+     */
+    public InventoryItem installItem(byte[] plan, InventoryItem source, String category,
+                                     int categoryKey, String location, int locationKey)
+    {
+        SHA1 sha1 = this.archive.add(plan);
+        this.setHasChanges();
+
+        InventoryItem item = source;
+        item.plan = new ResourceDescriptor(sha1, ResourceType.PLAN);
+        boolean uidTaken = false;
+        for (InventoryItem other : this.profile.inventory)
+        {
+            if (other.UID == item.UID) uidTaken = true;
+            if (other.plan != null && other.plan.equals(item.plan))
+                return other; // Already in the inventory.
+        }
+        if (uidTaken || item.UID == 0) item.UID = this.profile.getNextUID();
+
+        item.details.categoryIndex = this.internString(category, categoryKey);
+        item.details.locationIndex = this.internString(location, locationKey);
+        item.details.translatedCategory = category == null ? "" : category;
+        item.details.translatedLocation = location == null ? "" : location;
+
+        this.profile.inventory.add(item);
+        SaveEntry entry = new SaveEntry(this, item, this.generatePath(item), plan.length, sha1);
+        this.lookup.put(sha1, entry);
+        this.entries.add(entry);
+        return item;
+    }
+
+    /**
+     * Restores a moon slot (level or adventure) from another profile, keeping its slot ID
+     * when it is free.
+     */
+    public Slot installSlot(byte[] root, Slot source)
+    {
+        SHA1 sha1 = this.archive.add(root);
+        this.setHasChanges();
+
+        Slot slot = source;
+        boolean adventure = slot.isAdventure();
+        ResourceDescriptor descriptor = new ResourceDescriptor(sha1, adventure ?
+            ResourceType.ADVENTURE_CREATE_PROFILE : ResourceType.LEVEL);
+        if (adventure) slot.adventure = descriptor;
+        else slot.root = descriptor;
+
+        for (Slot other : this.profile.myMoonSlots.values())
+        {
+            ResourceDescriptor otherRoot = other.isAdventure() ? other.adventure : other.root;
+            if (descriptor.equals(otherRoot)) return other;
+        }
+
+        if (this.profile.myMoonSlots.containsKey(slot.id))
+        {
+            SlotID id = new SlotID(slot.id.slotType, 0);
+            while (this.profile.myMoonSlots.containsKey(id)) id.slotNumber++;
+            slot.id = id;
+        }
+        this.profile.myMoonSlots.put(slot.id, slot);
+
+        String name = (slot.name == null || slot.name.isEmpty()) ? (adventure ?
+            "Unnamed Adventure" : "Unnamed Level") : slot.name;
+        SaveEntry entry = new SaveEntry(this, slot, (adventure ? "adventures/" : "levels/") +
+            name.replaceAll("/", "&#x2f;"), root.length, sha1);
+        this.lookup.put(sha1, entry);
+        this.entries.add(entry);
+        return slot;
     }
 
     @Override
