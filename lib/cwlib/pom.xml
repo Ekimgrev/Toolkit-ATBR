@@ -105,6 +105,12 @@
             <version>bf213f0</version>
         </dependency>
         <dependency>
+            <!-- Pure-Java Speex (JSpeex fork, Xiph BSD licence), for VoIP recordings (.vop) -->
+            <groupId>com.tianscar.javasound</groupId>
+            <artifactId>javasound-speex</artifactId>
+            <version>0.9.8</version>
+        </dependency>
+        <dependency>
             <groupId>org.joml</groupId>
             <artifactId>joml</artifactId>
             <version>${joml.version}</version>

@@ -416,6 +416,8 @@ public class Toolkit extends javax.swing.JFrame
         modMenu.setVisible(ResourceSystem.getDatabaseType() == DatabaseType.MOD);
     }
 
+    private JMenuItem replaceVoipContext;
+
     public void generateEntryContext2(JTree tree)
     {
         this.entryContext.removeAll();
@@ -642,6 +644,15 @@ public class Toolkit extends javax.swing.JFrame
                         this.exportGroup.add(this.exportBackupGroup);
                         break;
                     }
+                    case VOIP_RECORDING:
+                    {
+                        Swing.createMenuItem(
+                            "WAV",
+                            "Decode this VoIP recording (Speex, 8 kHz mono) to a WAV file",
+                            e -> toolkit.functions.VoipCallbacks.exportWav(),
+                            this.exportGroup);
+                        break;
+                    }
                     default:
                         break;
                 }
@@ -712,6 +723,15 @@ public class Toolkit extends javax.swing.JFrame
                 this.replaceImageContext.setVisible(type == ResourceType.TEXTURE || type == ResourceType.GTF_TEXTURE);
                 this.replaceDecompressedContext.setVisible(isCompressed && type != ResourceType.STATIC_MESH);
                 this.replaceModelContext.setVisible(type == ResourceType.MESH && isLoadedResource);
+                if (this.replaceVoipContext == null)
+                {
+                    this.replaceVoipContext = new JMenuItem("VoIP from audio (WAV/...)");
+                    this.replaceVoipContext.setToolTipText("Re-encodes an audio file as this VoIP clip " +
+                        "(Speex 8 kHz, quality 8) and updates references to it in a mod");
+                    this.replaceVoipContext.addActionListener(e -> toolkit.functions.VoipCallbacks.replaceFromAudio());
+                    this.replaceGroup.add(this.replaceVoipContext);
+                }
+                this.replaceVoipContext.setVisible(type == ResourceType.VOIP_RECORDING);
                 this.replaceJSONContext.setVisible(type == ResourceType.TRANSLATION || (type != ResourceType.INVALID
                                                                                         && info.getMethod() == SerializationType.BINARY && info.getResource() != null));
                 boolean hasDependencies =
@@ -2101,6 +2121,10 @@ public class Toolkit extends javax.swing.JFrame
             }
         });
         toolsMenu.add(openGfxCompiler);
+        javax.swing.JMenuItem voipConverter = new javax.swing.JMenuItem("VoIP Clip Converter...");
+        voipConverter.setToolTipText("Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop");
+        voipConverter.addActionListener(evt -> toolkit.functions.VoipCallbacks.convert());
+        toolsMenu.add(voipConverter);
         toolsMenu.add(dumpSep);
 
         jMenu1.setText("Archive Utilities");
