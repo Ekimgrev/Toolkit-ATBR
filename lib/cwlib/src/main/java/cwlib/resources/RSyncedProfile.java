@@ -59,8 +59,6 @@ public class RSyncedProfile implements Resource
      * profile was read, so editors can patch just those bytes. -1 when not read from data.
      */
     public transient int colourOffset = -1, colourEnd = -1;
-    /** How many payload bytes the last read consumed. */
-    public transient int bytesRead = -1;
 
     @Override
     public void serialize(Serializer serializer)
@@ -109,7 +107,6 @@ public class RSyncedProfile implements Resource
             creatureToPodAs = serializer.adventureCreatureReference(creatureToPodAs);
             podAsAlternateForm = serializer.bool(podAsAlternateForm);
         }
-        if (!serializer.isWriting()) bytesRead = serializer.getInput().getOffset();
     }
 
     @Override

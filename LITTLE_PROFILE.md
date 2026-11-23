@@ -13,6 +13,21 @@ emphasis). It edits profile files only.
 | `Psyncer` | `toolkit/.../executables/Psyncer.java` | CLI that dumps or replaces a littlefart's synced profile as JSON. |
 | Savedata menu | `Toolkit.java` | Big Profile, Profile Backup, Vita Profile, and *Swap FAR4 Endianness (PS3/PS4)*. There was no little-profile viewer. |
 
+## What each colour does (LBP3, PS4)
+Confirmed in-game: the user tested the editor and checked screenshots (test palette: primary #FFEC1300 red, secondary #FF000000
+black, tertiary #FF15FF00 neon green, emphasis #FFE6D71E yellow):
+
+| Field | Editor label | What it colours |
+|---|---|---|
+| `primary` | **Primary — Popit accents** | Popit accents: section labels, selection box, page dots, arrows. The wiki also lists tooltips, adaptive costume pieces and player ownership. |
+| `secondary` | **Secondary — Popit gradient top** | The **top** of the Popit background gradient. The wiki calls LBP3 secondary "menu backgrounds". |
+| `tertiary` | **Tertiary — Popit background / gradient bottom** | The lower, main part of the Popit panel / background gradient. |
+| `emphasis` | **Emphasis — emphasised text (unconfirmed)** | Not visible on the Popit. The [Imagisphere wiki](https://wiki.imagisphere.me/Player_Color) says LBP2/LBP3 use it for emphasised text (strings wrapped in `<em></em>`). This isn't confirmed in-game, and neither CWLIB nor the PlayerColour script (g43458) says more. It only defines it as the 4th palette colour. |
+
+Hover a colour name in the editor to see these notes. The CLI's usage text lists them too.
+These labels differ from the wiki's LBP3 list (primary = highlights, secondary = backgrounds,
+tertiary = accents). The table above follows what the user saw in-game.
+
 ## Format notes
 * A little profile is a **FAR4 save archive**, with its table and a key at the **end** of the file ("FAR4" trailer).
   * PS3 writes the key big-endian.
@@ -70,6 +85,7 @@ java -cp toolkit-linux-amd64.jar executables.LittleProfileTool set   profile.too
 * If a save has a non-empty hashinate, it's recomputed on save. The PS4 sample has none, so that path is untested.
 * Colours are written as-is. Whether the game or server accepts off-palette values is up to the game. Your hand edits suggest it does.
 * Other fields are read-only for now.
+* LBP1 profiles (resource version 0x3a6 or lower) have no emphasis colour, so the editor hides that row.
 * Some LBP3 resources, such as one image entry in the sample, aren't serialized resources. They're passed through untouched.
 
 ## Files
