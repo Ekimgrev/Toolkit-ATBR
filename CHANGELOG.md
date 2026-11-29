@@ -6,6 +6,16 @@ Current tip: see the commit history below.
 
 ---
 
+## Little profile save safety
+
+- A little profile's original bytes are kept in memory at load. Saving without colour changes writes those bytes and never re-reads the source, so a missing `.toot` / littlefart can no longer truncate the destination to 0 bytes (the bug that wiped a friend's `littlefart14` after `littlefart14_edited.toot` disappeared).
+- `FileIO.write` rejects null data without creating or truncating the target, writes to a temp file in the same directory, then atomically replaces the destination (try-with-resources).
+- The editor copies an existing non-empty target to a timestamped `name.yyyyMMdd-HHmmss.bak` and will not overwrite an existing backup with a smaller or empty file, or back up a 0-byte target.
+- Failed saves show a clear error dialog instead of a raw NPE. After a save, the output is checked to be non-empty and to re-parse as a little profile (GUI and `LittleProfileTool`).
+- Colour edits were not the cause of this incident (the first Save As correctly took the modified path). The editor now applies only the colours the profile actually stores before saving.
+
+---
+
 ## Model import (OBJ / glTF / JSON → mesh)
 
 - **Replace > Model** and CLI `executables.ImportModel` / `ImportModelToMod`.

@@ -3,6 +3,7 @@ package toolkit.windows.utilities;
 import cwlib.types.data.SHA1;
 import cwlib.types.save.LittleProfile;
 import cwlib.types.save.LittleProfile.Colour;
+import cwlib.util.FileIO;
 import toolkit.utilities.FileChooser;
 
 import javax.swing.*;
@@ -11,8 +12,6 @@ import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.Map;
 
 /**
@@ -189,27 +188,43 @@ public class LittleProfileEditor extends JDialog
         }
     }
 
-    /** Saves over the source ({@code overwrite}) or to a chosen file; an existing target is backed up to .bak. */
+    /** Saves over the source ({@code overwrite}) or to a chosen file; an existing non-empty
+     *  target is copied to a timestamped {@code name.yyyyMMdd-HHmmss.bak}. */
     private void save(boolean overwrite)
     {
-        for (ColourRow row : rows) if (!row.applyHex()) return;
+        for (Colour colour : profile.storedColours())
+            if (!rows[colour.ordinal()].applyHex()) return;
         File target = overwrite ? profile.getFile() : chooseSaveTarget();
         if (target == null) return;
         try
         {
-            if (target.exists())
-                Files.copy(target.toPath(), new File(target.getAbsolutePath() + ".bak").toPath(),
-                    StandardCopyOption.REPLACE_EXISTING);
+            FileIO.timestampedBackup(target);
             SHA1 hash = profile.save(target);
+            LittleProfile.verifySaved(target);
             reload(target);
             status.setText("Saved " + target.getName() + " (synced profile " + hash.toString().substring(0, 12) + "...)");
         }
         catch (Exception ex)
         {
             ex.printStackTrace();
-            JOptionPane.showMessageDialog(this, String.valueOf(ex.getMessage()), "Couldn't save little profile",
-                JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, saveErrorMessage(target, ex),
+                "Couldn't save little profile", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    /** A clear, user-facing reason — never a bare "null" or raw NPE wording. */
+    static String saveErrorMessage(File target, Exception ex)
+    {
+        String name = target != null ? target.getName() : "the file";
+        String detail = ex.getMessage();
+        if (detail == null || detail.isBlank() || ex instanceof NullPointerException)
+        {
+            String kind = ex.getClass().getSimpleName();
+            detail = "The save failed (" + kind +
+                (detail != null && !detail.isBlank() ? ": " + detail : "") +
+                "). The destination was not overwritten with empty data.";
+        }
+        return "Couldn't save " + name + ":\n" + detail;
     }
 
     /** Save As dialog, suggesting {@code <name>_edited.<ext>} next to the source. */

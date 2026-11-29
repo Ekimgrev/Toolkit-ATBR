@@ -50,7 +50,7 @@ public class LittleProfileTool
             profile.setColour(colourForOption(args[i]), LittleProfile.parseHex(args[i + 1]));
 
         System.out.println("Synced profile now " + profile.save(output));
-        LittleProfile written = new LittleProfile(output);
+        LittleProfile written = LittleProfile.verifySaved(output);
         for (Colour colour : written.storedColours())
             System.out.printf("%-10s #%s%n", colour.name, LittleProfile.hex(written.getColour(colour)));
     }

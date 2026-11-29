@@ -6,8 +6,12 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.stream.Collectors;
 
 public class FileIO
@@ -37,24 +41,99 @@ public class FileIO
         catch (Exception ex) { return null; }
     }
 
+    /**
+     * Writes {@code data} to {@code path} via a temp file in the same directory, then
+     * replaces the target. Null data is rejected without creating or truncating the file.
+     */
     public static boolean write(byte[] data, String path)
     {
-        File file = new File(path);
+        if (data == null)
+        {
+            ResourceSystem.println("FileIO", "Refusing to write null data to " + path);
+            return false;
+        }
+
+        File file = new File(path).getAbsoluteFile();
         if (file.getParentFile() != null)
             file.getParentFile().mkdirs();
+
+        Path target = file.toPath();
+        Path parent = target.getParent();
+        if (parent == null) parent = Path.of(".").toAbsolutePath();
+        Path temp = null;
         try
         {
             ResourceSystem.println("FileIO", "Writing file to " + path);
-            FileOutputStream stream = new FileOutputStream(path);
-            stream.write(data);
-            stream.close();
+            temp = Files.createTempFile(parent, file.getName() + ".", ".tmp");
+            try (FileOutputStream stream = new FileOutputStream(temp.toFile()))
+            {
+                stream.write(data);
+                stream.flush();
+            }
+            try
+            {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+            }
+            catch (AtomicMoveNotSupportedException ex)
+            {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            temp = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ResourceSystem.println("FileIO", "Failed to write file to " + path + ": " + ex);
+            return false;
+        }
+        finally
+        {
+            if (temp != null)
+            {
+                try { Files.deleteIfExists(temp); }
+                catch (IOException ignored) { }
+            }
+        }
+    }
+
+    private static final DateTimeFormatter BACKUP_STAMP =
+        DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
+    /**
+     * Copies {@code target} to a unique {@code name.yyyyMMdd-HHmmss.bak} next to it.
+     * Skips missing or 0-byte files, and never overwrites an existing backup with a
+     * smaller or empty file. Returns the backup, or null if none was made.
+     */
+    public static File timestampedBackup(File target)
+    {
+        if (target == null || !target.isFile() || target.length() == 0)
+            return null;
+
+        File dir = target.getAbsoluteFile().getParentFile();
+        if (dir == null) dir = new File(".");
+        String stamp = LocalDateTime.now().format(BACKUP_STAMP);
+        File backup = new File(dir, target.getName() + "." + stamp + ".bak");
+        int n = 2;
+        // Never replace an existing backup (including a smaller or empty one); pick a
+        // unique name instead, e.g. name.yyyyMMdd-HHmmss-2.bak.
+        while (backup.exists())
+        {
+            backup = new File(dir, target.getName() + "." + stamp + "-" + n + ".bak");
+            n++;
+        }
+
+        try
+        {
+            Files.copy(target.toPath(), backup.toPath());
+            ResourceSystem.println("FileIO", "Backed up " + target + " to " + backup);
+            return backup;
         }
         catch (IOException ex)
         {
-            ResourceSystem.println("FileIO", "Failed to write file to " + path);
-            return false;
+            throw new IllegalStateException("Couldn't create backup " + backup.getName() +
+                ": " + ex.getMessage(), ex);
         }
-        return true;
     }
 
     public static BufferedImage readBufferedImage(String path)

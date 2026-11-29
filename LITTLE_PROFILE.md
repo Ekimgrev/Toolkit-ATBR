@@ -49,7 +49,7 @@ tertiary = accents). The table above follows what the user saw in-game.
 1. Only the colour bytes in the synced profile's payload are patched. The rest of that payload is kept byte-for-byte.
 2. It's recompressed with the same revision and flags, and the original dependency table is kept.
 3. In the local profile, the one 20-byte reference to the old synced-profile hash is swapped for the new one. Nothing else is re-serialized.
-4. The archive is rebuilt with the same FAR4 key and endianness. Saving with unchanged colours just copies the file.
+4. The archive is rebuilt with the same FAR4 key and endianness. Saving with unchanged colours writes the original bytes kept in memory (the source file does not have to still be on disk).
 
 **Verified on the sample:**
 * After recolouring, every other resource is identical.
@@ -69,7 +69,8 @@ tertiary = accents). The table above follows what the user saw in-game.
    * or use **Pick...**, which keeps the existing alpha byte.
 5. Save:
    * **Save As...** suggests `<name>_edited.toot`.
-   * **Save (keeps .bak)** overwrites the file after copying it to `<file>.bak`.
+   * **Save (keeps .bak)** overwrites the file after copying a non-empty target to a timestamped `<file>.yyyyMMdd-HHmmss.bak` (empty targets are not backed up, and an existing backup is never replaced with a smaller or empty file).
+   * The original file is kept in memory, so a save does not re-read the source from disk. After writing, the toolkit checks that the output is non-empty and still opens as a little profile. Writes go to a temp file first, then replace the destination, so a failed write cannot truncate it to 0 bytes.
 6. **Revert** reloads the file from disk.
 
 ### CLI

@@ -74,6 +74,7 @@ public class LittleProfile
     private static final int DEPENDENCY_TABLE_OFFSET_FIELD = 8;
 
     private final File file;
+    private final byte[] originalBytes;
     private final SaveArchive archive;
     private final SerializedResource localResource, syncedResource;
     private final SHA1 syncedHash;
@@ -86,7 +87,11 @@ public class LittleProfile
     public LittleProfile(File file)
     {
         this.file = file;
-        this.archive = new SaveArchive(file);
+        byte[] data = FileIO.read(file.getAbsolutePath());
+        if (data == null || data.length == 0)
+            throw new IllegalArgumentException("Couldn't read little profile: " + file);
+        this.originalBytes = data;
+        this.archive = new SaveArchive(data);
         if (archive.getKey().getRootType() != ResourceType.LOCAL_PROFILE)
             throw new IllegalArgumentException("Not a little profile: the save's root is " +
                 archive.getKey().getRootType() + ", not LOCAL_PROFILE (is this a bigfart?)");
@@ -153,7 +158,7 @@ public class LittleProfile
     public LinkedHashMap<String, String> describe()
     {
         LinkedHashMap<String, String> info = new LinkedHashMap<>();
-        info.put("File", file.getName() + " (" + file.length() + " bytes)");
+        info.put("File", file.getName() + " (" + originalBytes.length + " bytes)");
         info.put("Archive", String.format("FAR%d, %s, %d resources, hashinate %s",
             archive.getArchiveRevision(),
             archive.isLittleEndian() ? "little-endian key (PS4)" : "big-endian key (PS3)",
@@ -265,27 +270,56 @@ public class LittleProfile
 
     /**
      * Writes the save with the current colours to {@code output} (which may be the source file).
-     * An unmodified profile is copied as-is. Returns the synced-profile hash in the output.
+     * An unmodified profile is written from the bytes loaded into memory, so the source file
+     * does not need to still exist. Returns the synced-profile hash in the output.
      */
     public SHA1 save(File output)
     {
+        if (output == null)
+            throw new IllegalArgumentException("No output file");
+
+        byte[] data;
+        SHA1 hash;
         if (!isModified())
         {
-            if (!FileIO.write(FileIO.read(file.getAbsolutePath()), output.getAbsolutePath()))
-                throw new IllegalStateException("Couldn't write " + output);
-            return syncedHash;
+            data = originalBytes;
+            hash = syncedHash;
+        }
+        else
+        {
+            SHA1 newSynced = archive.add(buildSynced());
+            SHA1 newRoot = archive.add(buildLocal(newSynced));
+            SHA1 oldRoot = archive.getKey().getRootHash();
+            archive.getKey().setRootHash(newRoot);
+            try { data = archive.build(isHashinated()); }
+            finally { archive.getKey().setRootHash(oldRoot); } // keep this object reusable for another save
+            hash = newSynced;
         }
 
-        SHA1 newSynced = archive.add(buildSynced());
-        SHA1 newRoot = archive.add(buildLocal(newSynced));
-        SHA1 oldRoot = archive.getKey().getRootHash();
-        byte[] built;
-        archive.getKey().setRootHash(newRoot);
-        try { built = archive.build(isHashinated()); }
-        finally { archive.getKey().setRootHash(oldRoot); } // keep this object reusable for another save
-        if (!FileIO.write(built, output.getAbsolutePath()))
+        if (data == null || data.length == 0)
+            throw new IllegalStateException("Refusing to write an empty little profile to " + output);
+        if (!FileIO.write(data, output.getAbsolutePath()))
             throw new IllegalStateException("Couldn't write " + output);
-        return newSynced;
+        return hash;
+    }
+
+    /**
+     * Checks that {@code file} exists, is non-empty, and re-parses as a little profile.
+     * Used after a save to make sure the output is usable.
+     */
+    public static LittleProfile verifySaved(File file)
+    {
+        if (file == null || !file.isFile() || file.length() == 0)
+            throw new IllegalStateException("The saved file is missing or empty: " + file);
+        try
+        {
+            return new LittleProfile(file);
+        }
+        catch (Exception ex)
+        {
+            throw new IllegalStateException("The saved file could not be re-opened as a little profile: " +
+                ex.getMessage(), ex);
+        }
     }
 
     /** AARRGGBB, upper case, no prefix. */
