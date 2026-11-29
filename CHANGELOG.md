@@ -124,6 +124,7 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
+1. `ce121c5` — QOL: Quick Hash Folder, `.dec` exports, read-only FARCs/profiles
 1. `00da97e` — ProfileToMods: sort categories/types
 1. `dc8183b` — Big Profile → restore mods (ProfileToMods, CheckRestoreMods, inventory.json install), PQuest/PSwitch parser fixes
 1. `ad4447b` — Magic Mouth voice clip template; File > New > From Template submenu
