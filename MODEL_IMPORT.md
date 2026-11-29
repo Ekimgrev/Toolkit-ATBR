@@ -1,6 +1,6 @@
 # Model importing (OBJ / glTF / JSON -> .mol)
 
-This fork of Craftworld Foolkit adds a model importer. It turns Wavefront OBJ, glTF 2.0
+Toolkit: Alternate Branch (Toolkit-ATBR), an alternate branch of craftworld-foolkit by LBPHaxMods, adds a model importer. It turns Wavefront OBJ, glTF 2.0
 (`.glb`/`.gltf`) or a toolkit JSON export back into a LittleBigPlanet mesh resource
 (`.mol`, RMesh), either from the Toolkit window or from the command line.
 
@@ -67,7 +67,7 @@ rotated, centred and sat on the surface, which the command line does (see
 java -cp toolkit.jar executables.ImportModel <input> [options]
 ```
 
-`toolkit.jar` is the toolkit jar for your platform (eg. `toolkit-windows-amd64.jar`).
+`toolkit.jar` is the toolkit jar for your platform (eg. `toolkit-atbr-windows-amd64.jar`).
 Running it with no arguments prints the option list.
 
 | Option | Meaning |

@@ -1,4 +1,4 @@
-# QOL: Quick Hash Folder, `.dec` exports, and read-only files (LBP3 PS4)
+# QOL: Quick Hash Folder, `.dec` exports, and read-only files (Toolkit-ATBR, LBP3 PS4)
 
 These three quality-of-life features live on the local `model-import` branch only.
 

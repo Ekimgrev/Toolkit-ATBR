@@ -496,7 +496,7 @@ public class ProfileToMods
             w.println("UGC restore mods for " + input.getName());
             w.println("=".repeat(40));
             w.println();
-            w.println("Made by Craftworld Toolkit executables.ProfileToMods. " + all.size() +
+            w.println("Made by Toolkit: Alternate Branch (Toolkit-ATBR) executables.ProfileToMods. " + all.size() +
                 " items/levels in " + modCount + " mods, at most " + perMod + " per mod.");
             w.println();
             w.println("Folder layout: <Category>/<Type>/<category>-<type>-NN.mod");

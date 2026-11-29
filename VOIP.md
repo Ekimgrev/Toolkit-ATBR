@@ -1,4 +1,4 @@
-# VoIP recordings (`.vop`): decoding, encoding and replacing custom voice clips
+# VoIP recordings (`.vop`): decoding, encoding and replacing custom voice clips (Toolkit-ATBR)
 
 LBP's recorded voice clips (microphone recordings, recorded sackbot voices) are **VoIP
 recordings**. This fork can decode them to WAV, encode audio into them, and swap one for
@@ -59,11 +59,11 @@ repeat (one packet per 20 ms):
 
 ### CLI
 ```
-java -cp toolkit-linux-amd64.jar executables.VoipTool info    clip.vop
-java -cp toolkit-linux-amd64.jar executables.VoipTool decode  clip.vop out.wav
-java -cp toolkit-linux-amd64.jar executables.VoipTool encode  voice.wav new.vop [--like clip.vop] [--match-length]
-java -cp toolkit-linux-amd64.jar executables.VoipTool wrap    bare.vop resource.vop   (or unwrap)
-java -cp toolkit-linux-amd64.jar executables.VoipTool replace in.mod [row] voice.wav -o out.mod
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool info    clip.vop
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool decode  clip.vop out.wav
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool encode  voice.wav new.vop [--like clip.vop] [--match-length]
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool wrap    bare.vop resource.vop   (or unwrap)
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool replace in.mod [row] voice.wav -o out.mod
 ```
 
 **Options:**

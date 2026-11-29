@@ -1,8 +1,16 @@
-# Craftworld Foolkit — local model-import build changelog
+# Toolkit: Alternate Branch (Toolkit-ATBR) — changelog
 
-Changes since upstream Craftworld Foolkit `7dc4cfa`, on the local `model-import` branch only (nothing pushed to the main project). Target: **LittleBigPlanet 3 on PS4**.
+Changes since upstream [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) `7dc4cfa`, on the `model-import` branch. This is a private alternate branch and is not pushed to the LBPHaxMods project. Target: **LittleBigPlanet 3 on PS4**.
 
 Current tip: see the commit history below.
+
+---
+
+## Rebrand as Toolkit: Alternate Branch
+
+- The user-facing name is now **Toolkit: Alternate Branch** (Toolkit-ATBR). This is a private alternate branch of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) by LBPHaxMods. The LICENSE file and upstream credit are unchanged. Java packages and class names were not renamed.
+- The main window title is **Toolkit: Alternate Branch**.
+- Build artifacts are named `toolkit-atbr-windows-amd64.jar` and `toolkit-atbr-linux-amd64.jar`.
 
 ---
 
@@ -116,8 +124,8 @@ Note: encrypted PS4 saves still need decrypt / re-encrypt with Apollo outside th
 
 | File | What it is |
 | --- | --- |
-| `toolkit-windows-amd64.jar` | Windows toolkit build |
-| `toolkit-linux-amd64.jar` | Linux toolkit build |
+| `toolkit-atbr-windows-amd64.jar` | Windows toolkit build |
+| `toolkit-atbr-linux-amd64.jar` | Linux toolkit build |
 | `craftworld-foolkit-model-import-src.zip` | Source snapshot |
 | `model-import.patch` | Diff against upstream `7dc4cfa` |
 | `MODEL_IMPORT.md` | Model import guide |

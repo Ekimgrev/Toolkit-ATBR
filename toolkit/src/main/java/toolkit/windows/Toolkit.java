@@ -1535,7 +1535,7 @@ public class Toolkit extends javax.swing.JFrame
         metadataButtonGroup.add(StringMetadata);
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setTitle("Craftworld Toolkit");
+        setTitle("Toolkit: Alternate Branch");
         setMinimumSize(new java.awt.Dimension(698, 296));
 
         workspace.setDividerLocation(275);

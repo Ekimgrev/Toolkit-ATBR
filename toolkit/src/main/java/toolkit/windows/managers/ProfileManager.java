@@ -227,7 +227,7 @@ public class ProfileManager extends javax.swing.JDialog
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Profile Manager");
 
-        infoLabel1.setText("Profiles can control various settings in Craftworld Toolkit. ");
+        infoLabel1.setText("Profiles can control various settings in Toolkit: Alternate Branch. ");
 
         infoLabel2.setText("They also allow you to auto-open archives, as well as pre-loading" +
                            " " +

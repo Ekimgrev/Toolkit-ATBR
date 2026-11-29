@@ -1,4 +1,4 @@
-# New from Template (LBP3 PS4)
+# New from Template (Toolkit-ATBR, LBP3 PS4)
 
 Templates turn an image, a model or an audio clip into a finished `.mod` for **LittleBigPlanet 3 on PS4**
 in one step. Each template is a retail PS4 item mod (bundled in the jar) whose

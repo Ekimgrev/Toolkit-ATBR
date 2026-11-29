@@ -1,10 +1,17 @@
-# Craftworld Toolkit
+# Toolkit: Alternate Branch (Toolkit-ATBR)
 
 ![Application](https://github.com/ennuo/toolkit/assets/67672427/b24a1bb0-eefc-4c5d-bc38-173e949e3154)
 
 # About
 
-Craftworld Toolkit is an extended version of [farctool2](https://github.com/philosophofee/farctool2)
+**Toolkit: Alternate Branch** (Toolkit-ATBR) is an alternate branch of
+[craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) by
+[LBPHaxMods](https://github.com/LBPHaxMods). It is a private, independent fork aimed at
+LittleBigPlanet 3 on PS4. It is not the upstream project, and work here is not submitted
+back to LBPHaxMods.
+
+Craftworld Toolkit, which this branch is based on, is an extended version of
+[farctool2](https://github.com/philosophofee/farctool2)
 by [philosophofee](https://github.com/philosophofee/) designed to mod the mainline LittleBigPlanet
 series.
 

@@ -1095,7 +1095,7 @@
   </NonVisualComponents>
   <Properties>
     <Property name="defaultCloseOperation" type="int" value="3"/>
-    <Property name="title" type="java.lang.String" value="Craftworld Toolkit"/>
+    <Property name="title" type="java.lang.String" value="Toolkit: Alternate Branch"/>
     <Property name="minimumSize" type="java.awt.Dimension" editor="org.netbeans.beaninfo.editors.DimensionEditor">
       <Dimension value="[698, 296]"/>
     </Property>

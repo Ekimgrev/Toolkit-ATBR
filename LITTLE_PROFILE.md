@@ -1,4 +1,4 @@
-# Little profiles (littlefart / `.toot`): viewing and recolouring
+# Little profiles (littlefart / `.toot`): viewing and recolouring (Toolkit-ATBR)
 
 This fork can open a **little profile** (the "littlefart" save, which you also keep as `.toot`), show
 what's in it, and edit the **player colours** other players see (primary, secondary, tertiary,
@@ -58,7 +58,7 @@ tertiary = accents). The table above follows what the user saw in-game.
 
 ## Using it
 ### GUI
-1. Run `java -jar toolkit-linux-amd64.jar`, or `toolkit-windows-amd64.jar` on Windows.
+1. Run `java -jar toolkit-atbr-linux-amd64.jar`, or `toolkit-atbr-windows-amd64.jar` on Windows.
 2. Open **File → Open Little Profile...** (also under *File → Load → Savedata → Little Profile*). Any file name is accepted (`.toot`, `LITTLEFART`, ...).
 3. The table shows the readable fields:
    * archive and platform, game revision, local and synced hashes;
@@ -75,8 +75,8 @@ tertiary = accents). The table above follows what the user saw in-game.
 
 ### CLI
 ```
-java -cp toolkit-linux-amd64.jar executables.LittleProfileTool info  profile.toot
-java -cp toolkit-linux-amd64.jar executables.LittleProfileTool set   profile.toot out.toot \
+java -cp toolkit-atbr-linux-amd64.jar executables.LittleProfileTool info  profile.toot
+java -cp toolkit-atbr-linux-amd64.jar executables.LittleProfileTool set   profile.toot out.toot \
      --primary FFBE3C96 --secondary FF000000 --tertiary FF683DBF --emphasis FFE6D71E
 ```
 

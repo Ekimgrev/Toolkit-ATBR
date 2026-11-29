@@ -105,7 +105,7 @@
   <SubComponents>
     <Component class="javax.swing.JLabel" name="infoLabel1">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Profiles can control various settings in Craftworld Toolkit. "/>
+        <Property name="text" type="java.lang.String" value="Profiles can control various settings in Toolkit: Alternate Branch. "/>
       </Properties>
     </Component>
     <Component class="javax.swing.JLabel" name="infoLabel2">

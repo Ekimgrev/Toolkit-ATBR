@@ -1,4 +1,4 @@
-# Big Profile → restore mods (LBP3 PS4)
+# Big Profile → restore mods (Toolkit-ATBR, LBP3 PS4)
 
 `executables.ProfileToMods` splits every user-created item and moon slot in a Big Profile
 (`bigfart` / Garlic `.bin`) into small `.mod` files you can install back into any working
