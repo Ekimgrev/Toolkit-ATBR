@@ -1,5 +1,8 @@
 package toolkit.functions;
 
+import configurations.ReadOnlyFiles;
+import cwlib.types.mods.HashFolderExport;
+
 import cwlib.enums.DatabaseType;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;
@@ -11,6 +14,7 @@ import cwlib.types.databases.FileDB;
 import cwlib.types.databases.FileDBRow;
 import cwlib.types.mods.Mod;
 import cwlib.types.swing.FileData;
+import cwlib.util.ExportNames;
 import cwlib.util.FileIO;
 import toolkit.utilities.FileChooser;
 import toolkit.utilities.SlowOp;
@@ -64,7 +68,7 @@ public class UtilityCallbacks
             return;
         }
 
-        File out = FileChooser.openFile(file.getName() + ".dec", null, true);
+        File out = FileChooser.openFile(ExportNames.decompressed(file.getName()), null, true);
         if (out != null)
             FileIO.write(resource.getStream().getBuffer(), out.getAbsolutePath());
     }
@@ -194,11 +198,26 @@ public class UtilityCallbacks
         if (files == null || files.length == 0) return;
 
         FileData database = ResourceSystem.getSelectedDatabase();
+        if (database != null && ReadOnlyFiles.isReadOnly(database.getFile()))
+        {
+            cwlib.util.FileProtection.notify.accept(
+                cwlib.util.FileProtection.message(database.getFile()));
+            return;
+        }
         Fart[] archives = null;
         if (database.getType().equals(DatabaseType.FILE_DATABASE))
         {
             archives = Toolkit.INSTANCE.getSelectedArchives();
             if (archives == null) return;
+            for (Fart archive : archives)
+            {
+                if (ReadOnlyFiles.isReadOnly(archive.getFile()))
+                {
+                    cwlib.util.FileProtection.notify.accept(
+                        cwlib.util.FileProtection.message(archive.getFile()));
+                    return;
+                }
+            }
         }
 
         for (int i = 0; i < files.length; ++i)
@@ -241,5 +260,76 @@ public class UtilityCallbacks
 
         database.setHasChanges();
         ResourceSystem.reloadModel(database);
+    }
+
+    public static void quickHashFolder()
+    {
+        String directory = FileChooser.openDirectory();
+        if (directory == null || directory.isEmpty()) return;
+        File folder = new File(directory);
+        if (!folder.isDirectory())
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "That isn't a folder.",
+                "Quick Hash Folder", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        HashFolderExport.Result preview = HashFolderExport.build(folder,
+            new HashFolderExport.Options());
+        if (preview.plans.isEmpty())
+        {
+            String extra = preview.skipped.isEmpty() ? "" :
+                "\nSkipped: " + String.join(", ", preview.skipped);
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE,
+                "No plan files in this folder (plans are detected by their PLN header, not " +
+                "the file extension)." + extra,
+                "Quick Hash Folder", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (preview.plans.size() > HashFolderExport.PLAN_WARN_LIMIT)
+        {
+            int result = JOptionPane.showConfirmDialog(Toolkit.INSTANCE,
+                "This folder has " + preview.plans.size() + " plans (more than " +
+                    HashFolderExport.PLAN_WARN_LIMIT + "). Pack them all into one mod anyway?",
+                "More than " + HashFolderExport.PLAN_WARN_LIMIT + " plans",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+            if (result != JOptionPane.YES_OPTION) return;
+        }
+
+        File output = FileChooser.openFile(folder.getName() + ".mod", "mod", true);
+        if (output == null) return;
+        if (!Toolkit.INSTANCE.confirmOverwrite(output)) return;
+
+        HashFolderExport.Options options = new HashFolderExport.Options();
+        options.title = folder.getName();
+        HashFolderExport.Result result = HashFolderExport.build(folder, options);
+        if (result.mod == null || !result.mod.save(output))
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Failed to write " +
+                output.getAbsolutePath(), "Quick Hash Folder", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        StringBuilder message = new StringBuilder();
+        message.append("Wrote ").append(result.plans.size()).append(" plan(s) to ")
+            .append(output.getName()).append(" (").append(result.rows).append(" files).");
+        if (!result.skipped.isEmpty())
+        {
+            message.append("\n\nSkipped ").append(result.skipped.size())
+                .append(" non-plan file(s):\n");
+            for (int i = 0; i < result.skipped.size() && i < 20; ++i)
+                message.append("  ").append(result.skipped.get(i)).append("\n");
+            if (result.skipped.size() > 20)
+                message.append("  …and ").append(result.skipped.size() - 20).append(" more");
+        }
+        if (!result.missing.isEmpty())
+        {
+            message.append("\n\n").append(result.missing.size())
+                .append(" hash reference(s) weren't in the folder or any loaded database.");
+        }
+        JOptionPane.showMessageDialog(Toolkit.INSTANCE, message.toString(),
+            "Quick Hash Folder", JOptionPane.INFORMATION_MESSAGE);
     }
 }

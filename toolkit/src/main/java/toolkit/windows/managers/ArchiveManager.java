@@ -1,5 +1,7 @@
 package toolkit.windows.managers;
 
+import configurations.ReadOnlyFiles;
+
 import cwlib.ex.SerializationException;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.archives.Fart;
@@ -8,6 +10,8 @@ import toolkit.utilities.FileChooser;
 import toolkit.windows.Toolkit;
 
 import javax.swing.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 
 public class ArchiveManager extends javax.swing.JDialog
@@ -21,9 +25,8 @@ public class ArchiveManager extends javax.swing.JDialog
         this.setResizable(false);
         this.initComponents();
 
-        for (Fart archive : ResourceSystem.getArchives())
-            archiveModel.addElement(archive.getFile().getAbsolutePath());
         this.archivesList.setModel(this.archiveModel);
+        this.refreshList(ResourceSystem.getArchives().isEmpty() ? -1 : 0);
 
         this.saveChangesButton.setEnabled(false);
         if (ResourceSystem.getArchives().size() == 0)
@@ -52,11 +55,10 @@ public class ArchiveManager extends javax.swing.JDialog
             }
 
             ResourceSystem.getArchives().add(archive);
-            this.archiveModel.addElement(file.getAbsolutePath());
-
             this.removeButton.setEnabled(true);
-
             Toolkit.INSTANCE.updateWorkspace();
+            ReadOnlyFiles.maybePrompt(file);
+            this.refreshList(ResourceSystem.getArchives().size() - 1);
         });
 
         this.removeButton.addActionListener(e ->
@@ -87,12 +89,10 @@ public class ArchiveManager extends javax.swing.JDialog
             }
 
             ResourceSystem.getArchives().remove(index);
-            this.archiveModel.removeElementAt(index);
-
             if (this.archiveModel.size() == 0)
                 this.removeButton.setEnabled(false);
-
             Toolkit.INSTANCE.updateWorkspace();
+            this.refreshList(Math.min(index, ResourceSystem.getArchives().size() - 1));
         });
 
         this.saveChangesButton.addActionListener(e ->
@@ -108,15 +108,69 @@ public class ArchiveManager extends javax.swing.JDialog
             this.saveChangesButton.setEnabled(false);
         });
 
-        this.archivesList.addListSelectionListener(e ->
-        {
-            int index = this.archivesList.getSelectedIndex();
-            if (index == -1) return;
-            Fart archive = ResourceSystem.getArchives().get(index);
-            this.saveChangesButton.setEnabled(archive.shouldSave());
-        });
+        this.archivesList.addListSelectionListener(e -> this.syncSaveButton());
 
         this.closeButton.addActionListener(e -> this.dispose());
+
+        this.archivesList.addMouseListener(new MouseAdapter()
+        {
+            public void mousePressed(MouseEvent e) { maybePopup(e); }
+            public void mouseReleased(MouseEvent e) { maybePopup(e); }
+        });
+    }
+
+    private String label(Fart archive)
+    {
+        return ReadOnlyFiles.lockPrefix(archive.getFile()) + archive.getFile().getAbsolutePath();
+    }
+
+    private void refreshList(int select)
+    {
+        int previous = this.archivesList.getSelectedIndex();
+        this.archiveModel.clear();
+        for (Fart archive : ResourceSystem.getArchives())
+            this.archiveModel.addElement(this.label(archive));
+        int index = select >= 0 ? select : previous;
+        if (index >= 0 && index < this.archiveModel.size())
+            this.archivesList.setSelectedIndex(index);
+        this.removeButton.setEnabled(this.archiveModel.size() != 0);
+        this.syncSaveButton();
+    }
+
+    private void syncSaveButton()
+    {
+        int index = this.archivesList.getSelectedIndex();
+        if (index == -1 || index >= ResourceSystem.getArchives().size())
+        {
+            this.saveChangesButton.setEnabled(false);
+            return;
+        }
+        Fart archive = ResourceSystem.getArchives().get(index);
+        boolean blocked = ReadOnlyFiles.isReadOnly(archive.getFile());
+        this.saveChangesButton.setEnabled(!blocked && archive.shouldSave());
+        this.saveChangesButton.setToolTipText(blocked ?
+            "This archive is read-only. Right-click it to turn that off, or leave it locked so you don't overwrite the game's files." :
+            "Save pending changes to this archive");
+    }
+
+    private void maybePopup(MouseEvent e)
+    {
+        if (!e.isPopupTrigger()) return;
+        int index = this.archivesList.locationToIndex(e.getPoint());
+        if (index < 0) return;
+        this.archivesList.setSelectedIndex(index);
+        Fart archive = ResourceSystem.getArchives().get(index);
+        JPopupMenu popup = new JPopupMenu();
+        JCheckBoxMenuItem item = new JCheckBoxMenuItem("Read Only");
+        item.setSelected(ReadOnlyFiles.isReadOnly(archive.getFile()));
+        item.addActionListener(ev ->
+        {
+            ReadOnlyFiles.setReadOnly(archive.getFile(), item.isSelected());
+            refreshList(index);
+            Toolkit.INSTANCE.updateWorkspace();
+        });
+        popup.add(item);
+        popup.show(this.archivesList, e.getX(), e.getY());
     }
 
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

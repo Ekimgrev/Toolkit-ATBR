@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 
 import javax.swing.JOptionPane;
+import cwlib.util.FileProtection;
 
 public class BigSave extends FileData
 {
@@ -558,6 +559,8 @@ public class BigSave extends FileData
     @Override
     public boolean save(File file)
     {
+        if (!FileProtection.allowWrite(file))
+            return false;
         if (this.archive.getArchiveRevision() == 5)
         {
             throw new UnsupportedOperationException("Saving Vita profiles isn't implemented" +

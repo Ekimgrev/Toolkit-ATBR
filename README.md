@@ -22,6 +22,7 @@ Keyword: Try. I scarcely know Java, do not expect anything because I promise you
 - Save editor, edit levels and items in your big profile
 - Pack/Slot editor for modifying story levels and extra content
 - Mod file install/export to both game and save data
+- Quick Hash Folder, `.dec` decompressed exports, and read-only FARCs/profiles (see [QOL.md](QOL.md))
 
 ## Plans, assuming I do them 
 First up, I want to understand what this thing is, mainly on account of me being new to Java.

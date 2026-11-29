@@ -1,5 +1,8 @@
 package toolkit.functions;
 
+import configurations.ReadOnlyFiles;
+import cwlib.util.ExportNames;
+
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;
 import cwlib.types.save.BigSave;
@@ -34,12 +37,13 @@ public class ProfileCallbacks
 
             Toolkit.INSTANCE.addTab(profile);
             Toolkit.INSTANCE.updateWorkspace();
+            ReadOnlyFiles.maybePrompt(file);
         }
     }
 
     public static void extractProfile()
     {
-        File file = FileChooser.openFile("profile.bpr", "bpr", true);
+        File file = FileChooser.openFile(ExportNames.decompressed("profile.bpr"), "bpr,dec", true);
         if (file == null) return;
         BigSave save = ResourceSystem.getSelectedDatabase();
         byte[] entry = save.getArchive().extract(save.getArchive().getKey().getRootHash());

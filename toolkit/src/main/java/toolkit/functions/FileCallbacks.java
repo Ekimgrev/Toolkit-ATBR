@@ -1,5 +1,8 @@
 package toolkit.functions;
 
+import configurations.ReadOnlyFiles;
+import cwlib.util.FileProtection;
+
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.archives.Fart;
 import cwlib.types.swing.FileData;
@@ -66,7 +69,15 @@ public class FileCallbacks
                     , database.getType(),
                     database.getFile().getAbsolutePath()), "Pending changes",
                 JOptionPane.YES_NO_OPTION);
-            if (result == JOptionPane.YES_OPTION) database.save(database.getFile());
+            if (result == JOptionPane.YES_OPTION)
+            {
+                if (ReadOnlyFiles.isReadOnly(database.getFile()))
+                {
+                    FileProtection.notify.accept(FileProtection.message(database.getFile()));
+                    return;
+                }
+                database.save(database.getFile());
+            }
         }
 
         ResourceSystem.getDatabases().remove(index);

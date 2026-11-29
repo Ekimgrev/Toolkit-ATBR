@@ -16,6 +16,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import cwlib.util.FileProtection;
 
 /**
  * The FileDB is a resource used by the game for assigning
@@ -454,6 +455,8 @@ public class FileDB extends FileData implements Iterable<FileDBRow>
     {
         if (file == null)
             throw new IllegalStateException("Can't save to non-existent file!");
+        if (!FileProtection.allowWrite(file))
+            return false;
         boolean success = FileIO.write(this.build(), file.getAbsolutePath());
         if (success) this.hasChanges = false;
         return success;

@@ -9,6 +9,7 @@ import cwlib.util.Bytes;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import cwlib.util.FileProtection;
 
 public class FileArchive extends Fart
 {
@@ -64,6 +65,8 @@ public class FileArchive extends Fart
     @Override
     public boolean save()
     {
+        if (!FileProtection.allowWrite(this.file))
+            return false;
         // The FARC is way too massive to build every time
         // you save, so we only ever save when there's
         // data that needs to be added.

@@ -26,6 +26,10 @@ public class Config
     public boolean displayWarningOnZeroEntry = true;
     public boolean addToArchiveOnCopy = true;
     public boolean enable3D = false;
+    /** Absolute paths of FARCs / profiles / FileDBs marked read-only. */
+    public List<String> readOnlyPaths = new ArrayList<>();
+    /** Paths we have already asked about auto-suggesting read-only. */
+    public List<String> readOnlyPromptedPaths = new ArrayList<>();
 
     public static Profile newProfile()
     {
@@ -74,6 +78,7 @@ public class Config
                 // Generate default profiles if they don't exist.
                 if (Config.instance.profiles == null || Config.instance.profiles.size() == 0)
                     Config.generate();
+                ReadOnlyFiles.install();
             }
             catch (Exception ex)
             {
@@ -82,5 +87,6 @@ public class Config
             }
         }
         else Config.generate();
+        ReadOnlyFiles.install();
     }
 }

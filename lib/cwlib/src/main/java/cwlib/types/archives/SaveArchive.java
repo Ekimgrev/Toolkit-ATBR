@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import cwlib.util.FileProtection;
 
 /**
  * The archive used for save files
@@ -465,6 +466,8 @@ public class SaveArchive extends Fart
     {
         if (path == null)
             throw new IllegalArgumentException("Can't save archive to null path!");
+        if (!FileProtection.allowWrite(new File(path)))
+            return false;
         byte[] archive = this.build(false);
         return FileIO.write(archive, path);
     }
@@ -474,6 +477,8 @@ public class SaveArchive extends Fart
     {
         if (this.file == null)
             throw new IllegalStateException("Can't save archive with no associated file!");
+        if (!FileProtection.allowWrite(this.file))
+            return false;
         byte[] archive = this.build(false);
         return FileIO.write(archive, this.file.getAbsolutePath());
     }

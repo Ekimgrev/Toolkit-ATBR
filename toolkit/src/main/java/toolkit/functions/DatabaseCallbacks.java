@@ -1,6 +1,7 @@
 package toolkit.functions;
 
 import configurations.Config;
+import configurations.ReadOnlyFiles;
 import cwlib.io.streams.MemoryOutputStream;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.archives.Fart;
@@ -62,6 +63,8 @@ public class DatabaseCallbacks
             else toolkit.addTab(database);
 
             toolkit.updateWorkspace();
+            final File loaded = file;
+            SwingUtilities.invokeLater(() -> ReadOnlyFiles.maybePrompt(loaded));
         });
     }
 

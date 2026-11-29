@@ -71,6 +71,15 @@ Note: encrypted PS4 saves still need decrypt / re-encrypt with Apollo outside th
 
 ---
 
+
+## QOL: Quick Hash Folder, `.dec` exports, and read-only files
+
+- **Tools > Quick Hash Folder…** and CLI `executables.QuickHashFolder`: pack every plan in a folder into one hash-referenced mod (custom SHA1 dependencies bundled from the folder or loaded databases; GUID references left as references; plans detected by the PLN header; skipped non-plan files listed; warns when there are more than ten plans). Each plan's title, description, icon and category go into `inventory.json` so **Install Mod(s)** restores them like the profile restore mods.
+- Decompressed exports append `.dec` after the original name (`foo.plan` → `foo.plan.dec`) in Extract > Decompress, Tools > File Utilities > Decompress Resource, and Profile > Extract Profile. Compressed / raw extract names are unchanged.
+- Per-file **Read Only** flag (File > Read Only, right-click a tab, or right-click an archive in Archive Manager), persisted in `config.json` by absolute path. Save / Save As over that file, Install Mod(s) into it, and other in-place writes are blocked; Save As to a different path is allowed. Tabs and the Archive Manager show a lock. Opening a file that looks like base game data (`data.farc`, `gamedata`) *suggests* read-only but does not force it.
+- Docs: `QOL.md`.
+
+---
 ## Big Profile → restore mods
 
 - CLI `executables.ProfileToMods`: every user-created inventory item and moon level/adventure in a Big Profile becomes `Category/Type/<category>-<type>-NN.mod` (10 per mod by default), with `index.csv`, `mods.csv` and `README.txt`. Only data the profile stores is bundled; GUID (base game / DLC) references and hashes the profile doesn't have stay references.

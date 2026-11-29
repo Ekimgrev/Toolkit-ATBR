@@ -1,5 +1,7 @@
 package toolkit.functions;
 
+import configurations.ReadOnlyFiles;
+
 import cwlib.enums.DatabaseType;
 import cwlib.enums.ResourceType;
 import cwlib.enums.SerializationType;
@@ -13,7 +15,9 @@ import cwlib.types.databases.FileEntry;
 import cwlib.types.swing.FileData;
 import cwlib.types.swing.FileNode;
 import cwlib.util.Compressor;
+import cwlib.util.ExportNames;
 import cwlib.util.FileIO;
+import cwlib.util.FileProtection;
 import toolkit.utilities.FileChooser;
 import toolkit.windows.Toolkit;
 
@@ -47,6 +51,7 @@ public class ArchiveCallbacks
         else ResourceSystem.getArchives().add(archive);
 
         Toolkit.INSTANCE.updateWorkspace();
+        ReadOnlyFiles.maybePrompt(file);
     }
 
     public static void newFileArchive()
@@ -55,6 +60,8 @@ public class ArchiveCallbacks
         if (file == null) return;
         if (Toolkit.INSTANCE.confirmOverwrite(file))
         {
+            if (!FileProtection.allowWrite(file))
+                return;
             FileIO.write(new byte[] {
                 0,
                 0,
@@ -217,8 +224,10 @@ public class ArchiveCallbacks
                         data = tryDecompress(node.getName(), data);
                         if (data == null) continue;
                     }
+                    String name = decompress ? ExportNames.decompressed(node.getName()) :
+                        node.getName();
                     String output =
-                        Paths.get(path, node.getFilePath(), node.getName()).toString();
+                        Paths.get(path, node.getFilePath(), name).toString();
                     File file = new File(output);
                     if (file.getParentFile() != null)
                         file.getParentFile().mkdirs();
@@ -249,7 +258,9 @@ public class ArchiveCallbacks
             }
         }
 
-        File file = FileChooser.openFile(node.getName(), null, true);
+        String exportName = decompress ? ExportNames.decompressed(node.getName()) :
+            node.getName();
+        File file = FileChooser.openFile(exportName, null, true);
         if (file == null) return;
         if (FileIO.write(data, file.getAbsolutePath()))
             ResourceSystem.println("Successfully extracted entry!");

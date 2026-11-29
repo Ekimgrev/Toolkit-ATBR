@@ -2,6 +2,7 @@ package toolkit.windows;
 
 // Load configs
 import configurations.ApplicationFlags;
+import configurations.ReadOnlyFiles;
 import configurations.Config;
 import configurations.Profile;
 // Import what looks to be... 90% of cwlib, I guess.
@@ -120,6 +121,54 @@ public class Toolkit extends javax.swing.JFrame
         fromTemplate.add(templateMouth);
         this.menuFileMenu.addSeparator();
         this.menuFileMenu.add(fromTemplate);
+
+        this.readOnlyMenuItem = new JCheckBoxMenuItem("Read Only");
+        this.readOnlyMenuItem.setToolTipText("Stop Save, Save As over this file, and Install Mod(s) from overwriting it. Use Save As to write a copy somewhere else.");
+        this.readOnlyMenuItem.addActionListener(e ->
+        {
+            FileData selected = ResourceSystem.getSelectedDatabase();
+            if (selected == null || selected.getFile() == null) return;
+            ReadOnlyFiles.setReadOnly(selected.getFile(), this.readOnlyMenuItem.isSelected());
+            this.updateWorkspace();
+        });
+        // After Save / Save As in the File menu (jSeparator4 is the divider under Save).
+        int saveAsIndex = -1;
+        for (int i = 0; i < this.fileMenu.getMenuComponentCount(); ++i)
+        {
+            if (this.fileMenu.getMenuComponent(i) == this.saveMenu)
+            {
+                saveAsIndex = i;
+                break;
+            }
+        }
+        if (saveAsIndex >= 0)
+            this.fileMenu.insert(this.readOnlyMenuItem, saveAsIndex + 1);
+        else
+            this.fileMenu.add(this.readOnlyMenuItem);
+
+        JMenuItem quickHashFolder = new JMenuItem("Quick Hash Folder...");
+        quickHashFolder.setToolTipText("Pack every plan in a folder into one hash-referenced mod");
+        quickHashFolder.addActionListener(e -> toolkit.functions.UtilityCallbacks.quickHashFolder());
+        int installIndex = -1;
+        for (int i = 0; i < this.toolsMenu.getMenuComponentCount(); ++i)
+        {
+            if (this.toolsMenu.getMenuComponent(i) == this.installProfileMod)
+            {
+                installIndex = i;
+                break;
+            }
+        }
+        if (installIndex >= 0)
+            this.toolsMenu.insert(quickHashFolder, installIndex);
+        else
+            this.toolsMenu.add(quickHashFolder);
+
+        this.fileDataTabs.addMouseListener(new MouseAdapter()
+        {
+            public void mousePressed(MouseEvent e) { maybeTabPopup(e); }
+            public void mouseReleased(MouseEvent e) { maybeTabPopup(e); }
+        });
+
         this.setIconImage(new ImageIcon(getClass().getResource("/icon.png")).getImage());
 
         EasterEgg.initialize(this);
@@ -342,6 +391,29 @@ public class Toolkit extends javax.swing.JFrame
         }
     }
 
+
+    private void maybeTabPopup(MouseEvent e)
+    {
+        if (!e.isPopupTrigger()) return;
+        int index = this.fileDataTabs.indexAtLocation(e.getX(), e.getY());
+        if (index < 0) return;
+        this.fileDataTabs.setSelectedIndex(index);
+        ResourceSystem.setSelectedDatabase(index);
+        this.updateWorkspace();
+        FileData data = ResourceSystem.getSelectedDatabase();
+        if (data == null || data.getFile() == null) return;
+        JPopupMenu popup = new JPopupMenu();
+        JCheckBoxMenuItem item = new JCheckBoxMenuItem("Read Only");
+        item.setSelected(ReadOnlyFiles.isReadOnly(data.getFile()));
+        item.addActionListener(ev ->
+        {
+            ReadOnlyFiles.setReadOnly(data.getFile(), item.isSelected());
+            updateWorkspace();
+        });
+        popup.add(item);
+        popup.show(this.fileDataTabs, e.getX(), e.getY());
+    }
+
     public void updateWorkspace()
     {
         closeTab.setVisible(fileDataTabs.getTabCount() != 0);
@@ -353,10 +425,8 @@ public class Toolkit extends javax.swing.JFrame
         for (int i = 0; i < databases.size(); ++i)
         {
             FileData database = databases.get(i);
-            if (database.getHasChanges())
-                fileDataTabs.setTitleAt(i, database.getName() + " *");
-            else
-                fileDataTabs.setTitleAt(i, database.getName());
+            fileDataTabs.setTitleAt(i, ReadOnlyFiles.tabTitle(database.getName(),
+                database.getFile(), database.getHasChanges()));
         }
 
         FileData database = ResourceSystem.getSelectedDatabase();
@@ -425,6 +495,14 @@ public class Toolkit extends javax.swing.JFrame
             profileMenu.setVisible(false);
 
         modMenu.setVisible(ResourceSystem.getDatabaseType() == DatabaseType.MOD);
+
+        if (this.readOnlyMenuItem != null)
+        {
+            FileData selected = database;
+            boolean hasFile = selected != null && selected.getFile() != null;
+            this.readOnlyMenuItem.setEnabled(hasFile);
+            this.readOnlyMenuItem.setSelected(hasFile && ReadOnlyFiles.isReadOnly(selected.getFile()));
+        }
     }
 
     private JMenuItem replaceVoipContext;
@@ -3908,6 +3986,7 @@ public class Toolkit extends javax.swing.JFrame
     private javax.swing.JPanel infoCardPanel;
     private javax.swing.JPanel inspectorPane;
     private javax.swing.JMenuItem installProfileMod;
+    private JCheckBoxMenuItem readOnlyMenuItem;
     private javax.swing.JPanel itemMetadata;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
