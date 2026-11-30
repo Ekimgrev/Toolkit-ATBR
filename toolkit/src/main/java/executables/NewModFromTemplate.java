@@ -26,6 +26,7 @@ public class NewModFromTemplate
               java -cp toolkit.jar executables.NewModFromTemplate sticker <image> -o <out.mod> [options]
               java -cp toolkit.jar executables.NewModFromTemplate model <model> -o <out.mod> [options]
               java -cp toolkit.jar executables.NewModFromTemplate mouth <audio> -o <out.mod> [options]
+              java -cp toolkit.jar executables.NewModFromTemplate moon <audio> -o <out.mod> [options]
 
             Common options:
               --title <text>  --description <text>  --author <text>
@@ -59,6 +60,12 @@ public class NewModFromTemplate
               --new-item               Fresh GUIDs for the plan and clip (install into a profile)
                                        instead of overriding the template's demo mouth
 
+            Moon Song options ("moon" or "moon-song": the Pod Sackbot glitch moon, see MOON_SONG.md;
+            --title defaults to "Moon Song"; --quality, --gain, --no-normalize as above):
+              --keep-details           Keep the base moon's name, description and creator exactly
+              --base <mod>             Another glitch moon mod to use as the base
+            Clips over 180.3 s (the base's) get a warning; over 600 s are refused.
+
             Every ImportModel option that shapes the mesh works too (--fit-size, --rotate,
             --center, --sit, --scale, ...); without any, the template's sizing is used.
             """);
@@ -77,6 +84,40 @@ public class NewModFromTemplate
             System.err.println("Error: " + ex.getMessage());
             System.exit(1);
         }
+    }
+
+    private static void moon(String[] args) throws Exception
+    {
+        toolkit.templates.MoonSong.Request request = new toolkit.templates.MoonSong.Request();
+        request.audio = new File(args[1]);
+        File output = null;
+        String title = "Moon Song", description = request.details.description, author = "";
+        for (int i = 2; i < args.length; ++i)
+        {
+            switch (args[i])
+            {
+                case "-o", "--output" -> output = new File(args[++i]);
+                case "--title" -> title = args[++i];
+                case "--description" -> description = args[++i];
+                case "--author" -> author = args[++i];
+                case "--quality" -> request.quality = Integer.parseInt(args[++i]);
+                case "--gain" -> request.gainDb = Float.parseFloat(args[++i]);
+                case "--no-normalize" -> request.normalize = false;
+                case "--keep-details" -> request.keepDetails = true;
+                case "--base" -> request.base = new File(args[++i]);
+                case "--templates" -> ++i;
+                default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
+            }
+        }
+        if (output == null) throw new IllegalArgumentException("-o <out.mod> is required");
+        if (!request.audio.isFile()) throw new IllegalArgumentException("No such file: " + request.audio);
+        if (request.quality > cwlib.io.audio.VoipRecording.MAX_QUALITY) throw new IllegalArgumentException("--quality must be 0-8");
+        request.details = new ModTemplates.Details(title, description, author);
+        toolkit.templates.MoonSong.Result result = toolkit.templates.MoonSong.build(request);
+        java.nio.file.Files.write(output.toPath(), result.mod());
+        System.out.println("Wrote " + output);
+        for (String line : result.log()) System.out.println("  " + line);
+        for (String warning : result.warnings()) System.out.println("  WARNING: " + warning);
     }
 
     private static void run(String[] args) throws Exception
@@ -103,12 +144,16 @@ public class NewModFromTemplate
             System.out.println("Voice clip templates:");
             for (TemplateCatalog.VoiceTemplate v : catalog.voices)
                 System.out.printf("  %-12s %s%n      %s%n", v.id, v.name, v.verified);
+            System.out.println("Moon Song (kind \"moon\"):");
+            System.out.printf("  %-12s %s%n      %s%n", "moon-song", "Moon Song (Pod Sackbot Glitch)",
+                "community glitch moon (LBP2 format, plays in LBP3); a Sackbot's Act recording holds the clip");
             return;
         }
         if (args.length < 2) throw new IllegalArgumentException("Missing input file");
         if (kind.equals("voice")) kind = "mouth";
+        if (kind.equals("moon") || kind.equals("moon-song")) { moon(args); return; }
         if (!kind.equals("sticker") && !kind.equals("model") && !kind.equals("mouth"))
-            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model, mouth or list)");
+            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model, mouth, moon or list)");
 
         File input = new File(args[1]);
         File output = null, texture = null, iconImage = null;

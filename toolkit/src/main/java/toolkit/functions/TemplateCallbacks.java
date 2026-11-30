@@ -48,6 +48,79 @@ public final class TemplateCallbacks
         if (catalog != null) magicMouth(catalog);
     }
 
+    /** File &gt; New &gt; From Template &gt; Moon Song (Pod Sackbot Glitch). */
+    public static void moonSong()
+    {
+        File audioFile = FileChooser.openFile("song.wav", "wav,mp3,ogg,flac,m4a,aac,opus,vop", false);
+        if (audioFile == null) return;
+
+        Form form = new Form();
+        JTextField title = form.text("Title", "Moon Song");
+        JTextArea description = form.area("Description", "A custom moon whose Sackbot plays a song in your Pod.");
+        JTextField author = form.text("Author (PSN-style ID)", "");
+        JComboBox<Integer> quality = new JComboBox<>(new Integer[] { 8, 7, 6, 5, 4, 3, 2, 1, 0 });
+        form.add("Speex quality", quality);
+        JCheckBox normalize = new JCheckBox("Normalize the clip's peak to -1 dBFS", true);
+        form.add("", normalize);
+        JTextField gain = form.text("Gain (dB, after normalizing)", "0");
+        JCheckBox keep = new JCheckBox("Keep the base moon's name, description and creator exactly", false);
+        form.add("", keep);
+        form.note(String.format(java.util.Locale.ROOT,
+                  "The community moon glitch: a moon (Pod planet item) with a Sackbot glued on whose\n" +
+                  "Act behaviour holds a recording. Your audio becomes that recording's voice clip\n" +
+                  "(8 kHz Speex, the game's format) and the recording is stretched to match; nothing\n" +
+                  "else changes. Up to %.0f s is proven (the base clip); longer warns, over %.0f s is refused.",
+            toolkit.templates.MoonSong.PROVEN_SECONDS, toolkit.templates.MoonSong.MAX_SECONDS));
+        if (!form.show("New Moon Song")) return;
+
+        toolkit.templates.MoonSong.Request request = new toolkit.templates.MoonSong.Request();
+        request.audio = audioFile;
+        request.details = new ModTemplates.Details(title.getText(), description.getText(), author.getText());
+        request.keepDetails = keep.isSelected();
+        request.quality = (Integer) quality.getSelectedItem();
+        request.normalize = normalize.isSelected();
+        try { request.gainDb = Float.parseFloat(gain.getText().trim().isEmpty() ? "0" : gain.getText().trim()); }
+        catch (NumberFormatException ex)
+        {
+            error("\"" + gain.getText() + "\" isn't a number of dB.");
+            return;
+        }
+        File output = askOutput(request.details.title);
+        if (output == null) return;
+
+        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        toolkit.templates.MoonSong.Result result;
+        try
+        {
+            result = toolkit.templates.MoonSong.build(request);
+            java.nio.file.Files.write(output.toPath(), result.mod());
+        }
+        catch (Exception ex)
+        {
+            ex.printStackTrace();
+            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+            error("Couldn't make the mod:\n\n" + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            return;
+        }
+        Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+        StringBuilder message = new StringBuilder("Wrote " + output.getName() + ".\n\n");
+        for (String line : result.log()) message.append("- ").append(line).append("\n");
+        if (!result.warnings().isEmpty())
+        {
+            message.append("\nWarnings:\n");
+            for (String warning : result.warnings()) message.append("- ").append(warning).append("\n");
+        }
+        message.append("\nInstall it, then put the moon on your Pod from the Popit's Pod/planet " +
+                       "customisation (see MOON_SONG.md). The mod keeps the base's hash-only clip row, which " +
+                       "the Toolkit's mod editor can't open, so it isn't opened here.");
+        JTextArea text = new JTextArea(message.toString(), 16, 70);
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        JOptionPane.showMessageDialog(Toolkit.INSTANCE, new JScrollPane(text), TITLE,
+            result.warnings().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+    }
+
     private static TemplateCatalog catalog()
     {
         try { return TemplateCatalog.load(); }

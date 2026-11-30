@@ -116,9 +116,13 @@ public class Toolkit extends javax.swing.JFrame
         JMenuItem templateMouth = new JMenuItem("Magic Mouth...");
         templateMouth.setToolTipText("An audio clip becomes a Magic Mouth's voice clip");
         templateMouth.addActionListener(e -> TemplateCallbacks.magicMouth());
+        JMenuItem templateMoon = new JMenuItem("Moon Song (Pod Sackbot Glitch)...");
+        templateMoon.setToolTipText("An audio clip becomes the song a Sackbot plays on your Pod's moon");
+        templateMoon.addActionListener(e -> TemplateCallbacks.moonSong());
         fromTemplate.add(templateSticker);
         fromTemplate.add(templateModel);
         fromTemplate.add(templateMouth);
+        fromTemplate.add(templateMoon);
         this.menuFileMenu.addSeparator();
         this.menuFileMenu.add(fromTemplate);
 

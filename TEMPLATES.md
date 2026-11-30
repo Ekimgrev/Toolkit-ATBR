@@ -251,3 +251,17 @@ row, checking every hash reference is in the mod.
   reload, decode), **not in game**.
 * Objects are rigid (no soft-body), and the collision outline is a convex hull: concave
   shapes (an L or a ring) collide as their hull.
+
+## Moon Song (Pod Sackbot Glitch)
+
+`File > New > From Template > Moon Song (Pod Sackbot Glitch)...` or
+
+    java -cp toolkit.jar executables.NewModFromTemplate moon song.mp3 -o moon.mod \
+        [--title "Moon Song"] [--description ...] [--author <PSN id>] [--keep-details] \
+        [--quality 0-8] [--gain dB] [--no-normalize] [--base other-glitch-moon.mod]
+
+The base is the community glitch moon, bundled as `templates/moon-song-sackbot.mod`. Your audio
+(WAV/OGG/MP3/anything ffmpeg reads, or a `.vop` used as-is) replaces the voice clip of the Sackbot's
+Act recording, and the recording's length (`offsetBuffer`, `ceil(frames x 0.6)`) follows it. Nothing
+else changes. Clips over 180.3 s warn, and clips over 600 s are refused. How the glitch works and
+how to test it: [MOON_SONG.md](MOON_SONG.md). Test mods are in `templates-samples/moon-song/`.

@@ -133,6 +133,10 @@ public class FileDB extends FileData implements Iterable<FileDBRow>
             long size = stream.u32();
             SHA1 sha1 = stream.sha1();
             GUID guid = stream.guid();
+            if (guid == null)
+                throw new cwlib.ex.SerializationException("Row " + path + " has no GUID (a hash-only row, eg. the " +
+                    "clip in the Moon Song glitch mod); this database can't be opened for editing. Moon Song mods " +
+                    "are made with File > New > From Template > Moon Song.");
 
             // If a GUID is duplicated, skip it
             if (this.lookup.containsKey(guid))

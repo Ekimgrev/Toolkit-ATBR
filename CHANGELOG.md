@@ -6,6 +6,25 @@ Current tip: see the commit history below.
 
 ---
 
+## Moon Song (Pod Sackbot Glitch) template
+
+PS4 confirmed: mod 2, bisect-4 and bisect-5 work. The Speex terminator padding was the Magic Mouth crash, and Magic Mouth plus VoIP Replace are verified.
+
+- Reverse-engineered the community glitch moon (see MOON_SONG.md):
+  - The item is a `USER_PLANET`/`MOON` with a Sackbot glued on.
+  - The Sackbot's Act behaviour (`sackbotBehavior.type 4`) holds a fake recording: one input byte replayed for `ceil(clip frames x 0.6)` 1/30 s frames, plus the VoIP clip.
+  - An always-on music object rides along.
+  - The "Minions immortal music extended Sackbot" item in grevlar's profile has the same shape.
+- New template, `File > New > From Template > Moon Song (Pod Sackbot Glitch)...` / `NewModFromTemplate moon`:
+  - It swaps the clip (fixed encoder) and sets the recording length. Only two places in the Thing data change, and the dependency order and creator are kept.
+  - The mod is edited at the file level, because its clip row has no GUID: map rows are kept, and the FAR4 is rebuilt with the same save key and hashinate.
+  - With the base's own clip, the result is byte-identical to the base.
+  - Clips over 180.3 s warn; clips over 600 s are refused.
+- Opening a mod or database with a GUID-0 row now gives a clear message instead of a NullPointerException.
+- Tests: `tests/MoonSongIdentity.java`, `tests/GuiMoonSong.java`. Test mods: `templates-samples/moon-song/`.
+
+---
+
 ## Magic Mouth crash, round 2: encoder padding, creator ID, dependency order
 
 PS4 result: the profile's own mouth (mod 1) works; template mods 3 and 4 still crashed when placed. A byte diff of every resource found three differences beyond the clip hash and length:
@@ -168,6 +187,8 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
+1. *(this commit)* — Moon Song (Pod Sackbot Glitch) template, MOON_SONG.md, tests
+1. `758c23c` — CHANGELOG: list 92795de
 1. `92795de` — Magic Mouth crash round 2: Speex terminator padding, creator NpId kept, dependency order kept; bisect mods
 1. `e83cf96` — CHANGELOG: list 88d4633
 1. `88d4633` — Magic Mouth crash fix (hashinate nulled base-game refs), VoIP Export / Replace in the original's format
