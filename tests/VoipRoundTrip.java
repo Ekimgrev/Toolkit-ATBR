@@ -51,6 +51,8 @@ public class VoipRoundTrip
         VoipReplace.Format newFormat = VoipReplace.formatOf(after);
         float[] second = VoipRecording.decode(VoipRecording.payloadOf(after));
 
+        check(VoipRecording.isTerminated(VoipRecording.payloadOf(after)),
+            "Every frame ends with Speex terminator padding like the game's (0 then 1s)");
         check(newFormat.frames() == format.frames() && second.length == first.length,
             "Same length after the round trip (" + format.frames() + " frames)");
         check(newFormat.resource() == format.resource() && newFormat.revision().getHead() == format.revision().getHead() &&

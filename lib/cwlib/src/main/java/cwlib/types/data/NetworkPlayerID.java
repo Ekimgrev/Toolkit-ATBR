@@ -35,6 +35,17 @@ public class NetworkPlayerID implements Serializable
         reserved = serializer.bytes(reserved, 8);
     }
 
+    /**
+     * This ID with another online ID, keeping the platform/region data (opt, reserved; eg.
+     * "a0usps4" on a PS4 profile) that a bare {@code new NetworkPlayerID(psid)} leaves zeroed.
+     */
+    public NetworkPlayerID withHandle(String psid)
+    {
+        NetworkPlayerID id = this.clone();
+        id.handle = new NetworkOnlineID(psid);
+        return id;
+    }
+
     public NetworkOnlineID getHandle()
     {
         return this.handle;
@@ -51,7 +62,7 @@ public class NetworkPlayerID implements Serializable
     public NetworkPlayerID clone()
     {
         NetworkPlayerID id = new NetworkPlayerID();
-        id.handle = new NetworkOnlineID(id.handle.toString());
+        id.handle = new NetworkOnlineID(this.handle.toString());
         id.opt = this.opt.clone();
         id.reserved = this.reserved.clone();
         return id;

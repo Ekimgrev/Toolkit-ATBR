@@ -767,11 +767,20 @@ public final class ModTemplates
         {
             if (input.author.matches("[A-Za-z][A-Za-z0-9_\\-]{2,15}"))
             {
-                details.creator = new NetworkPlayerID(input.author);
+                // Same creator: leave the ID exactly as saved. Otherwise keep its platform/region
+                // bytes (a blank PS4 NpId was one of the differences in a mouth that crashed LBP3).
+                if (details.creator == null || !input.author.equals(details.creator.toString()))
+                    details.creator = details.creator != null ? details.creator.withHandle(input.author) :
+                        new NetworkPlayerID(input.author);
                 if (things != null)
                     for (Thing thing : things)
                         if (thing != null && thing.hasPart(Part.GROUP))
-                            ((PGroup) thing.getPart(Part.GROUP)).creator = new NetworkPlayerID(input.author);
+                        {
+                            PGroup group = thing.getPart(Part.GROUP);
+                            if (group.creator == null || !input.author.equals(group.creator.toString()))
+                                group.creator = group.creator != null ? group.creator.withHandle(input.author) :
+                                    new NetworkPlayerID(input.author);
+                        }
             }
             else warnings.add("Author \"" + input.author + "\" isn't a PSN-style ID (3-16 letters, digits, - or _), " +
                               "so it's only in the mod's info; the item keeps its creator.");

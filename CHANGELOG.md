@@ -6,6 +6,18 @@ Current tip: see the commit history below.
 
 ---
 
+## Magic Mouth crash, round 2: encoder padding, creator ID, dependency order
+
+PS4 result: the profile's own mouth (mod 1) works; template mods 3 and 4 still crashed when placed. A byte diff of every resource found three differences beyond the clip hash and length:
+
+- **Clip frames (leading cause):** every one of the 25,178 frames in his 72 game clips ends with libspeex terminator padding: `0111` after submode 5's 300 bits, and `0` after submode 8's 79 bits. JSpeex leaves the padding bits zero, and 100% of our frames had `0000`. The encoder now pads like libspeex. `VoipRecording.isTerminated` checks a clip, and `CheckModPlatform` flags old clips.
+- **Creator ID:** `--author` rebuilt the item's creator as a blank NpId, which zeroed its platform bytes (`a0usps4`, reserved `01`). The creator is now left as saved when the name matches, and otherwise keeps those bytes (`NetworkPlayerID.withHandle`; `clone()` also copied the wrong handle).
+- **Dependency order:** `SerializedResource` kept dependencies in a `HashSet`, so rebuilt plans wrote their table in hash order, not the game's. It now keeps file order (`LinkedHashSet`), and `replaceDependency` replaces in place.
+- No other differences: revision, branch, flags, descriptor types, Thing data (only the hash and `DialogueLengthMs`), icon, and the container header all match. The longest game clip in the profile is 141.8 s, so length isn't the issue.
+- Bisect mods: `templates-samples/magic-mouth-bisect/` (also `magic-mouth-bisect.zip`).
+
+---
+
 ## Magic Mouth crash fix, VoIP Export / Replace
 
 - **Crash:** `magic-mouth-beeps.mod` crashed LBP3 PS4 when the mouth was taken out of the Popit. Its plan came from the template base, which had been made with Export > Mod (hashinate) from the profile with no game data loaded: `Resources.hashinate` turned the base-game GUIDs it couldn't load into the empty hash, which serializes as a **null reference**. The mouth's `PRenderMesh` lost its mesh (g22542) and animation (g22545), and both left the dependency table. Reproduced byte for byte from the profile (`5b2e259c…`).
@@ -156,6 +168,8 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
+1. *(this commit)* — Magic Mouth crash round 2: Speex terminator padding, creator NpId kept, dependency order kept; bisect mods
+1. `e83cf96` — CHANGELOG: list 88d4633
 1. `88d4633` — Magic Mouth crash fix (hashinate nulled base-game refs), VoIP Export / Replace in the original's format
 1. `aa8008a` — Little profile save: in-memory bytes, atomic writes, timestamped backups
 1. `d1ad977` — CHANGELOG: list ce121c5

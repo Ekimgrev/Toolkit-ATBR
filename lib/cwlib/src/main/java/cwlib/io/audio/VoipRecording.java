@@ -155,10 +155,46 @@ public final class VoipRecording
             byte[] buffer = bits.getBuffer();
             if (bits.getBufferSize() > size)
                 throw new IllegalStateException("Speex frame larger than submode " + submode + " allows.");
+            byte[] packet = Arrays.copyOf(buffer, size);
+            terminate(packet, SUBMODE_BITS[submode]);
             packets.write(FLAG_SPEECH | submode);
-            packets.write(buffer, 0, size);
+            packets.write(packet, 0, size);
         }
         return withLength(packets.toByteArray());
+    }
+
+    /**
+     * Pads a frame's unused trailing bits the way libspeex's speex_bits_insert_terminator does
+     * (a 0, then 1s to the byte boundary). Every frame the game recorded is padded like this
+     * (25,178 frames in 72 clips: "0111" after submode 5's 300 bits, "0" after submode 8's 79);
+     * JSpeex leaves zeros, and LBP3 crashed placing Magic Mouths whose clips had them (suspected cause).
+     */
+    static void terminate(byte[] frame, int frameBits)
+    {
+        for (int bit = frameBits; bit < frame.length * 8; bit++)
+        {
+            int mask = 0x80 >> (bit & 7);
+            if (bit == frameBits) frame[bit >> 3] &= (byte) ~mask;
+            else frame[bit >> 3] |= (byte) mask;
+        }
+    }
+
+    /** True if every frame of a payload ends with the terminator padding the game writes. */
+    public static boolean isTerminated(byte[] payload)
+    {
+        int offset = packetStart(payload);
+        while (offset < payload.length)
+        {
+            int submode = Math.max(1, Math.min(8, payload[offset++] & SUBMODE_MASK));
+            int size = frameBytes(submode), bits = SUBMODE_BITS[submode];
+            for (int bit = bits; bit < size * 8; bit++)
+            {
+                int value = (payload[offset + (bit >> 3)] >> (7 - (bit & 7))) & 1;
+                if (value != (bit == bits ? 0 : 1)) return false;
+            }
+            offset += size;
+        }
+        return true;
     }
 
     private static byte[] withLength(byte[] packets)

@@ -98,6 +98,13 @@ Magic Mouth mod speaking your clip: the clip is encoded as here (quality 8, norm
 plan is patched to point at it by hash (`VoIPResource`) with the new length (`DialogueLengthMs` = frames x 20 ms).
 See [TEMPLATES.md](TEMPLATES.md#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-mouth-g1572866).
 
+### Frame padding (must match the game)
+A submode 5 frame is 300 bits in 38 bytes, so 4 bits are left over (a submode 8 frame has 1). The game's encoder (libspeex) fills them with the
+Speex terminator: a 0, then 1s. All 25,178 frames in the 72 clips of grevlar's profile end with `0111` (or `0`). JSpeex left zeros, and
+Magic Mouths with those clips crashed LBP3 PS4 when placed. The mouth with the game's own clip worked, so this is the suspected cause; the
+bisect mods test it. The encoder now writes the terminator; `VoipRecording.isTerminated(payload)` checks a clip, and `CheckModPlatform` reports
+clips without it.
+
 ### Round trip
 `tests/VoipRoundTrip.java <mouth.mod> [audio]` exports a real recording, replaces the clip with that export, exports
 again and compares. On the profile's demo clip: same 309 frames, same format (rev 0x21803f9, flags 7, quality 8),

@@ -168,8 +168,10 @@ data is **byte-patched**: the single 21-byte reference to the old clip hash is s
 for the new one, and the `DialogueLengthMs` value (found once, just before it) is rewritten.
 The patched plan is re-parsed and must read back the new hash and length, keep its mesh,
 and the Thing data must survive the rebuild unchanged, or the build stops. Only those two
-places in the Thing data differ from the profile's plan. Title, description and author go into the plan's inventory details (the mouth's
-`PGroup` creator stays the original); the dependency table points at the new clip (and a
+places in the Thing data differ from the profile's plan. Title, description and author go into the plan's inventory details. The creator ID is kept
+byte for byte when the author matches it; otherwise only the name changes, and the PS4
+platform bytes stay. The mouth's `PGroup` creator stays the original. The dependency table
+keeps the game's order; the dependency table points at the new clip (and a
 new icon if you give one). Bundle rows are renamed after their new hashes, so nothing in the
 mod mentions the old clip. `--new-item` gives the plan and clip fresh GUIDs under
 `gamedata/custom/voice/`. Clips over 30 s get a warning (longer ones are untested).
@@ -235,7 +237,10 @@ row, checking every hash reference is in the mod.
   the item's cached name and icon.
 * `--new-item` needs installing into a profile; that path hasn't been tested on PS4.
 * Magic Mouth: the first sample (`magic-mouth-beeps.mod`) crashed LBP3 when placed (see
-  above; fixed). Test the samples in `templates-samples/magic-mouth/` in order: 1 is the
+  above; fixed). With the intact base, the profile's own mouth worked but re-encoded mouths
+  still crashed. Three differences were found and fixed: Speex frames without the
+  terminator padding the game writes (leading suspect), a blanked creator ID, and dependency
+  tables in hash order. `templates-samples/magic-mouth-bisect/` isolates each of them. Test the samples in `templates-samples/magic-mouth/` in order: 1 is the
   profile's own mouth untouched, 2 the template with a game recording, 3 and 4 our encoder.
 * Magic Mouth: the base is a user-made LBP3 PS4 plan (rev `0x21803f9`), not a retail one;
   its scripts (g18420, g20571, g16361) and gibberish list (g430169) are retail LBP3 files

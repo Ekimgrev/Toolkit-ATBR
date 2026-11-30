@@ -73,7 +73,7 @@ public class SerializedResource
     /**
      * Resources this resource depends on.
      */
-    private HashSet<ResourceDescriptor> dependencies = new HashSet<>();
+    private HashSet<ResourceDescriptor> dependencies = new java.util.LinkedHashSet<>(); // file order
 
     /**
      * Constructs a new resource from path
@@ -221,7 +221,7 @@ public class SerializedResource
         stream.seek(dependencyTableOffset, SeekMode.Begin);
 
         int count = stream.i32();
-        this.dependencies = new HashSet<>(count);
+        this.dependencies = new java.util.LinkedHashSet<>(count);
         for (int i = 0; i < count; ++i)
         {
             ResourceDescriptor descriptor = null;
@@ -543,9 +543,14 @@ public class SerializedResource
                     primitive.gmat = newDescriptor;
         }
 
-        this.dependencies.remove(oldDescriptor);
-        if (newDescriptor != null)
-            this.dependencies.add(newDescriptor);
+        // Keep the table's order: the new descriptor takes the old one's place.
+        java.util.LinkedHashSet<ResourceDescriptor> replaced = new java.util.LinkedHashSet<>();
+        for (ResourceDescriptor dependency : this.dependencies)
+        {
+            if (!dependency.equals(oldDescriptor)) replaced.add(dependency);
+            else if (newDescriptor != null) replaced.add(newDescriptor);
+        }
+        this.dependencies = replaced;
     }
 
     public ResourceDescriptor[] getDependencies()

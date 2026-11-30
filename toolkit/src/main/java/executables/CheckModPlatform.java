@@ -79,6 +79,17 @@ public class CheckModPlatform
                             else
                                 verdict = String.format("%s rev 0x%x flags %d", resource.getResourceType(),
                                     resource.getRevision().getHead(), resource.getCompressionFlags());
+                            if (resource.getResourceType() == ResourceType.VOIP_RECORDING)
+                            {
+                                byte[] payload = cwlib.io.audio.VoipRecording.payloadOf(data);
+                                verdict += String.format(", %d frames", cwlib.io.audio.VoipRecording.inspect(payload).frames());
+                                if (!cwlib.io.audio.VoipRecording.isTerminated(payload))
+                                {
+                                    verdict += "\n      PROBLEM: frames aren't padded like the game's (Speex terminator); " +
+                                               "made by an old Toolkit-ATBR encoder; suspected of crashing LBP3 when a Magic Mouth is placed";
+                                    problems++;
+                                }
+                            }
                             if (resource.getResourceType() == ResourceType.PLAN)
                             {
                                 for (String problem : cwlib.util.PlanCheck.problems(
@@ -97,7 +108,7 @@ public class CheckModPlatform
                 System.out.println(String.format("  g%-8d %s  %s%s", row.getGUID().getValue(), row.getPath(), verdict, folder));
             }
             if (problems != 0)
-                System.out.println("  => " + problems + " plan problem(s) that crash the game: don't install this mod.");
+                System.out.println("  => " + problems + " problem(s) known or suspected to crash the game: don't install this mod.");
             if (ps3 != 0)
                 System.out.println("  => " + ps3 + " PS3 (Cg) material(s): they will not draw on LBP3 PS4.");
             else if (ps4 != 0)
