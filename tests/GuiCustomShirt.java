@@ -91,8 +91,8 @@ public class GuiCustomShirt
                 if ("shirtLogoTexture".equals(c.getName())) logoCombo = c;
             }
             check(baseCombo != null && String.valueOf(baseCombo.getSelectedItem()).contains("1024x1024"), "Base texture picker defaults to the 1024 diffuse: " + (baseCombo == null ? null : baseCombo.getSelectedItem()));
-            check(logoCombo != null && String.valueOf(logoCombo.getSelectedItem()).contains("256x256") && logoCombo.getItemCount() == 5,
-                "Logo picker defaults to the 256 print, with (leave as it is): " + (logoCombo == null ? null : logoCombo.getSelectedItem()));
+            check(logoCombo != null && logoCombo.getSelectedItem() != baseCombo.getSelectedItem() && logoCombo.getSelectedItem() instanceof toolkit.templates.ChileShirt.Texture && logoCombo.getItemCount() == 5,
+                "Logo picker defaults to the print, with (leave as it is): " + (logoCombo == null ? null : logoCombo.getSelectedItem()));
         });
         clickButton(form, "OK");
         chooseFile(output);

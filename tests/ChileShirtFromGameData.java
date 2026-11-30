@@ -79,8 +79,12 @@ public class ChileShirtFromGameData
         check(scan.plans().size() == 5, "found the 5 shirts (one per character), not the decoy costume: " + scan.plans().size());
         check(scan.shared().size() == 4, "4 textures shared by every shirt's materials: " + scan.shared().size());
         check(scan.base() != null && scan.base().width() == 1024, "base guess is the 1024 shirt diffuse: " + scan.base());
-        check(scan.logo() != null && scan.logo().width() == 256 && !scan.logo().guid().equals(scan.base().guid()),
-            "logo guess is the 256 print: " + scan.logo());
+        check(scan.logo() != null && scan.logo().width() <= 256 && !scan.logo().guid().equals(scan.base().guid()),
+            "logo guess is the small print: " + scan.logo());
+        if (scan.plans().stream().anyMatch(p -> p instanceof FileDBRow r && r.getGUID().getValue() == 953327))
+            check(scan.base().guid().getValue() == ChileShirt.KNOWN_BASE && scan.logo().guid().getValue() == ChileShirt.KNOWN_LOGO
+                  && scan.base().gtf() && scan.base().flags() == 0x6 && scan.logo().width() == 128,
+                "real shirts: base g990628 (GTF 1024, flags 0x6), logo g990629 (128)");
 
         // Bad requests.
         ChileShirt.Request same = new ChileShirt.Request();

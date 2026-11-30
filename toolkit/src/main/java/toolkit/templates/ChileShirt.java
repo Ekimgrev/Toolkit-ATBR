@@ -52,6 +52,16 @@ public final class ChileShirt
      */
     public static final long[] KNOWN_PLANS = { 953327, 953328, 953329, 953330, 953331 };
 
+    /**
+     * The shirts' shared textures in LBP3 PS4, verified from Export > Mod > Hash of all five shirts:
+     * the base g990628 chileshirt_shirt_to_diffuse.tex (GTF DXT1 1024x1024, flags 0x6, 11 mips, in
+     * chileshirt_shirt_to.gmat g953192 and _edges.gmat g954752) and the logo g990629
+     * chileshirt_print_to_diffuse.tex (GTF DXT5 128x128, flags 0x6, 8 mips, in chileshirt_print_to.gmat
+     * g953193). The other two shared ones are library textures (sack_1_bump g1631, hoze_normal
+     * g176820). Used as the defaults when present; otherwise the guesses below.
+     */
+    public static final long KNOWN_BASE = 990628, KNOWN_LOGO = 990629;
+
     /** Mean chroma below which a texture counts as plain grey. */
     static final double GREY = 6;
 
@@ -172,11 +182,25 @@ public final class ChileShirt
         Texture base = coloured.stream().filter(t -> !t.alpha())
             .max(Comparator.comparingInt((Texture t) -> t.width() * t.height()).thenComparingDouble(Texture::colour))
             .orElse(coloured.isEmpty() ? null : coloured.get(0));
-        Texture logo = coloured.stream().filter(t -> t != base).max(Comparator.comparingDouble(Texture::colour)).orElse(null);
+        Texture guessedLogo = coloured.stream().filter(t -> t != base).max(Comparator.comparingDouble(Texture::colour)).orElse(null);
+        Texture knownBase = textures.stream().filter(t -> t.guid().getValue() == KNOWN_BASE).findFirst().orElse(null);
+        Texture knownLogo = textures.stream().filter(t -> t.guid().getValue() == KNOWN_LOGO).findFirst().orElse(null);
+        if (knownBase != null && knownLogo != null)
+        {
+            log.add("Using the verified LBP3 shirt textures (base g" + KNOWN_BASE + ", logo g" + KNOWN_LOGO + ")");
+            return finish(plans, textures, knownBase, knownLogo, log);
+        }
+        return finish(plans, textures, base, guessedLogo, log);
+    }
+
+    private static Scan finish(List<FileEntry> plans, List<Texture> textures, Texture base, Texture logo, List<String> log)
+    {
         if (base == null) log.add("None of the shared textures has colour; pick the base yourself (CLI: --base-texture).");
         log.add("Shared shirt textures: " + textures.size());
+        boolean known = base != null && logo != null && base.guid().getValue() == KNOWN_BASE && logo.guid().getValue() == KNOWN_LOGO;
+        String how = known ? "" : " (guess)";
         for (Texture t : textures)
-            log.add("  " + t + (t == base ? "  <- base (guess)" : t == logo ? "  <- logo (guess)" : ""));
+            log.add("  " + t + (t == base ? "  <- base" + how : t == logo ? "  <- logo" + how : ""));
         return new Scan(plans, textures, base, logo, log);
     }
 

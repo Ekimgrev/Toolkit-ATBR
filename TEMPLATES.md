@@ -352,11 +352,14 @@ check the base/logo texture pickers (thumbnails), then review the plans and save
 | Shirt plans | g953327 `cos_chileshirt_shirt_torso.plan`, g953328 `_q_`, g953329 `_g_`, g953330 `_d_`, g953331 `_b_torso.plan` in `gamedata/lbp3/dlc/chileshirt/palettes/` | zhaxxy's LBP plan browser (LBP3 1.28 plan list); tried first |
 | Title key / category | 865125118 / 3929138272 (torso), type COSTUME, creator The_Station | plan browser and the five copies in a real LBP3 PS4 profile; used to search when the GUIDs above aren't there |
 | Outfits | `*_torso_outfit.plan` g990646-g990650 (category 4111572649) | plan browser; not used |
-| Shared textures | whatever every shirt's materials use (plan > mesh > gmat > texture) | from the profile copies: one 1024 diffuse, one 256 print (also the icon), two plain grey (1024 fabric detail with alpha, 256 fill); retail GUIDs found at run time |
+| Base texture | g990628 `gamedata_orbis/lbp3/dlc/chileshirt/costumes/shirt/chileshirt_shirt_to_diffuse.tex`: GTF DXT1 1024x1024, flags 0x6, 11 mips (gmats `chileshirt_shirt_to.gmat` g953192 and `chileshirt_shirt_to_edges.gmat` g954752) | Verified from Export > Mod > Hash of all five retail shirts; the default when present |
+| Logo texture | g990629 `.../chileshirt_print_to_diffuse.tex`: GTF DXT5 128x128, flags 0x6, 8 mips (`chileshirt_print_to.gmat` g953193) | Verified the same way |
+| Other shared | g1631 `sack_1_bump.tex` (DXT5 1024, flags 0x3), g176820 `hoze_normal.tex` (DXT5 256, flags 0x1): library textures, left alone | Verified |
+| Icons | one per shirt, 512x512 DXT5 (g996312, g990644, g990641, g990639, g990637): not shared, replaced by the new icon | Verified |
 
-Base guess: the biggest coloured opaque shared texture; logo guess: the most colourful of the
+With other game data (the verified GUIDs missing), base guess: the biggest coloured opaque shared texture; logo guess: the most colourful of the
 rest; plain grey textures aren't guessed. Your base is stretched to the original's size, the logo
-fitted (transparency kept, DXT5); both are PS4 GTF with the original's flags when it is GTF.
+fitted (transparency kept, DXT5; the retail print is only 128x128, so keep the logo simple); both are PS4 GTF with the original's flags when it is GTF.
 References are repointed by hash, every row gets a new GUID and a `custom/shirts/<title>/` path
 (so the game's shirts aren't overridden), and each plan gets your title, description, creator and
 a new icon (logo on base). Install the mod into your profile (Tools > Install Mod(s)).
