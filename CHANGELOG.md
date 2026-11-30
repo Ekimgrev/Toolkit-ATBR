@@ -156,7 +156,7 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Magic Mouth crash fix (hashinate nulled base-game refs), VoIP Export / Replace in the original's format
+1. `88d4633` — Magic Mouth crash fix (hashinate nulled base-game refs), VoIP Export / Replace in the original's format
 1. `aa8008a` — Little profile save: in-memory bytes, atomic writes, timestamped backups
 1. `d1ad977` — CHANGELOG: list ce121c5
 1. `ce121c5` — QOL: Quick Hash Folder, `.dec` exports, read-only FARCs/profiles
