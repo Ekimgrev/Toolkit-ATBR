@@ -168,7 +168,7 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Magic Mouth crash round 2: Speex terminator padding, creator NpId kept, dependency order kept; bisect mods
+1. `92795de` — Magic Mouth crash round 2: Speex terminator padding, creator NpId kept, dependency order kept; bisect mods
 1. `e83cf96` — CHANGELOG: list 88d4633
 1. `88d4633` — Magic Mouth crash fix (hashinate nulled base-game refs), VoIP Export / Replace in the original's format
 1. `aa8008a` — Little profile save: in-memory bytes, atomic writes, timestamped backups
