@@ -6,6 +6,20 @@ Current tip: see the commit history below.
 
 ---
 
+## Magic Mouth crash fix, VoIP Export / Replace
+
+- **Crash:** `magic-mouth-beeps.mod` crashed LBP3 PS4 when the mouth was taken out of the Popit. Its plan came from the template base, which had been made with Export > Mod (hashinate) from the profile with no game data loaded: `Resources.hashinate` turned the base-game GUIDs it couldn't load into the empty hash, which serializes as a **null reference**. The mouth's `PRenderMesh` lost its mesh (g22542) and animation (g22545), and both left the dependency table. Reproduced byte for byte from the profile (`5b2e259c…`).
+- `Resources.hashinate` keeps references it can't load (`tests/HashinateKeepsBaseGameRefs.java`).
+- The Magic Mouth base is the profile's intact plan (`30847b3f…`). The template refuses damaged bases, and checks the result parses, speaks the new clip with the right length, and keeps its mesh.
+- `cwlib.util.PlanCheck` flags a render mesh with no mesh. `CheckModPlatform` reports it as a plan problem.
+- **VoIP Replace** (GUI context menu and `VoipTool replace`) shares `cwlib.io.audio.VoipReplace`. It keeps the original's container, revision, flags and Speex quality, and repoints what speaks the clip (hash and `DialogueLengthMs`).
+- **VoIP Export:** context menu Export > WAV, and `VoipTool export` (a clip, or a clip inside a mod).
+- The encoder compensates Speex's 80-sample lookahead, so export → replace → export lines up (correlation 0.99). Tests: `tests/VoipRoundTrip.java`, `tests/GuiVoip.java`.
+- A `.vop` can feed the Magic Mouth template as-is (control mods built from your own recordings).
+- Test mods: `templates-samples/magic-mouth/1-original-control.mod` … `4-beeps.mod`.
+
+---
+
 ## Rebrand as Toolkit: Alternate Branch
 
 - The user-facing name is now **Toolkit: Alternate Branch** (Toolkit-ATBR). This is a private alternate branch of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) by LBPHaxMods. The LICENSE file and upstream credit are unchanged. Java packages and class names were not renamed.
@@ -142,6 +156,7 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
+1. *(this commit)* — Magic Mouth crash fix (hashinate nulled base-game refs), VoIP Export / Replace in the original's format
 1. `aa8008a` — Little profile save: in-memory bytes, atomic writes, timestamped backups
 1. `d1ad977` — CHANGELOG: list ce121c5
 1. `ce121c5` — QOL: Quick Hash Folder, `.dec` exports, read-only FARCs/profiles

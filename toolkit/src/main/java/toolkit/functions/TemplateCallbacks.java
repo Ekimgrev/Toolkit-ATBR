@@ -67,7 +67,7 @@ public final class TemplateCallbacks
             error("No voice clip templates.");
             return;
         }
-        File audioFile = FileChooser.openFile("clip.wav", "wav,mp3,ogg,flac,m4a,aac,opus", false);
+        File audioFile = FileChooser.openFile("clip.wav", "wav,mp3,ogg,flac,m4a,aac,opus,vop", false);
         if (audioFile == null) return;
         String name = audioFile.getName().replaceFirst("\\.[^.]*$", "");
 
@@ -96,7 +96,8 @@ public final class TemplateCallbacks
         form.add("", newItem);
         form.note("Your audio becomes the Magic Mouth's voice clip: 8 kHz mono Speex like the game's own\n" +
                   "recordings (that low quality is the game's format). The mouth's settings, triggers\n" +
-                  "and scripts are kept; only the clip, its length and the item details change.");
+                  "and scripts are kept; only the clip, its length and the item details change.\n" +
+                  "A .vop (a clip from your game) is used as-is, without re-encoding.");
         if (!form.show("New Magic Mouth")) return;
 
         ModTemplates.VoiceRequest request = new ModTemplates.VoiceRequest();

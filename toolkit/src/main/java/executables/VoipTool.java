@@ -3,6 +3,7 @@ package executables;
 import cwlib.enums.ResourceType;
 import cwlib.io.audio.AudioIO;
 import cwlib.io.audio.VoipRecording;
+import cwlib.io.audio.VoipReplace;
 import cwlib.io.imports.ReferenceUpdater;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.Revision;
@@ -25,12 +26,16 @@ public class VoipTool
         "usage:",
         "  VoipTool info    <clip.vop>",
         "  VoipTool decode  <clip.vop> <out.wav>",
+        "  VoipTool export  <clip.vop> <out.wav>  |  export <in.mod> [vop row] <out.wav>   (decode a clip to WAV)",
         "  VoipTool encode  <in.wav|audio> <out.vop> [options]",
         "  VoipTool wrap    <bare.vop> <out.vop>    bare payload -> VOPb resource (no re-encoding)",
         "  VoipTool unwrap  <clip.vop> <out.vop>    VOPb resource -> bare payload",
         "  VoipTool replace <in.mod> <vop row: path, g<guid> or sha1; optional if only one> <in.wav|audio> -o <out.mod> [options]",
+        "                   re-encodes in the original clip's format (container, revision, flags, Speex quality)",
+        "                   and repoints what speaks it (Magic Mouth plans, levels): hash and DialogueLengthMs",
         "options:",
-        "  --quality 0-8      Speex quality (default 8, what the game records; >8 crashes the game)",
+        "  --quality 0-8      Speex quality (default: replace keeps the original clip's, else 8,",
+        "                     what the game records; >8 crashes the game)",
         "  --complexity 1-10  encoder effort (default 10)",
         "  --gain <dB>        volume change before encoding (default 0)",
         "  --normalize        scale the clip so its peak is -1 dBFS",
@@ -43,7 +48,7 @@ public class VoipTool
         "  --branch <hex>     branch ID/revision as 0xIIIIRRRR (default 0)",
         "input .vop files may be full resources (VOPb...) or bare payloads (varint length + frames).");
 
-    private static int quality = VoipRecording.MAX_QUALITY, complexity = 10;
+    private static int quality = -1, complexity = 10;
     private static float gainDb = 0;
     private static boolean normalize, matchLength;
     private static String format;
@@ -86,6 +91,7 @@ public class VoipTool
             {
                 case "info" -> { need(positional, 1); info(new File(positional.get(0))); }
                 case "decode" -> { need(positional, 2); decode(new File(positional.get(0)), new File(positional.get(1))); }
+                case "export" -> export(positional);
                 case "encode" -> { need(positional, 2); encode(new File(positional.get(0)), new File(positional.get(1))); }
                 case "replace" -> replace(positional);
                 case "wrap", "unwrap" ->
@@ -180,7 +186,7 @@ public class VoipTool
                     length / (double) VoipRecording.SAMPLE_RATE);
             samples = java.util.Arrays.copyOf(samples, length);
         }
-        return VoipRecording.encode(samples, quality, complexity);
+        return VoipRecording.encode(samples, quality >= 0 ? quality : VoipRecording.MAX_QUALITY, complexity);
     }
 
     private static void encode(File audio, File out) throws Exception
@@ -213,19 +219,39 @@ public class VoipTool
         Mod mod = new Mod(input);
         FileDBRow row = findVoip(mod, args.size() == 3 ? args.get(1) : null);
         byte[] original = mod.extract(row.getSHA1());
-        byte[] payload = encodePayload(audio, matchLength
-            ? VoipRecording.inspect(VoipRecording.payloadOf(original)).frames() : 0);
-        byte[] data = VoipRecording.isResource(original)
-            ? VoipRecording.toResource(payload, original, null, (byte) 0)
-            : payload;
+        VoipReplace.Format like = VoipReplace.formatOf(original);
+        float[] samples = VoipReplace.readAudio(audio, normalize, gainDb);
+        System.out.printf("  input %s -> 8000 Hz mono, %.2f s%n", audio.getName(), samples.length / 8000.0);
+        System.out.printf("  original: %s, %d frames, Speex quality %d%n", like.resource() ? String.format(
+            "resource rev 0x%x flags %d", like.revision().getHead(), like.compressionFlags()) : "bare payload",
+            like.frames(), like.quality());
+        byte[] data = VoipReplace.encodeLike(original, samples, quality, matchLength ? like.frames() : 0);
         SHA1 oldSHA1 = row.getSHA1();
-        ReferenceUpdater.replaceRow(mod, row, data);
-        List<String> updated = ReferenceUpdater.update(mod, oldSHA1, row.getSHA1(), ResourceType.VOIP_RECORDING,
-            (r, bytes) -> ReferenceUpdater.replaceRow(mod, r, bytes));
+        ArrayList<String> log = new ArrayList<>();
+        List<String> updated = VoipReplace.replaceInDatabase(mod, row, data,
+            (r, bytes) -> ReferenceUpdater.replaceRow(mod, r, bytes), log);
+        for (String line : log) System.out.println("  " + line);
         for (String path : updated) System.out.println("  Updated reference in " + path);
         mod.save(output);
         System.out.println("Replaced " + row.getPath() + " (" + oldSHA1 + " -> " + row.getSHA1() + "), wrote " + output);
         System.out.println(describe(data));
+    }
+
+    private static void export(List<String> args) throws Exception
+    {
+        if (args.size() == 2 && !args.get(0).toLowerCase().endsWith(".mod"))
+        {
+            decode(new File(args.get(0)), new File(args.get(1)));
+            return;
+        }
+        if (args.size() != 2 && args.size() != 3) throw new IllegalArgumentException("export <in.mod> [vop row] <out.wav>");
+        Mod mod = new Mod(new File(args.get(0)));
+        FileDBRow row = findVoip(mod, args.size() == 3 ? args.get(1) : null);
+        File out = new File(args.get(args.size() - 1));
+        float[] samples = VoipRecording.decode(VoipRecording.payloadOf(mod.extract(row.getSHA1())));
+        Files.write(out.toPath(), AudioIO.writeWav(samples, VoipRecording.SAMPLE_RATE));
+        System.out.printf("Wrote %s from %s: %.2f s, 8 kHz mono 16-bit%n", out, row.getPath(),
+            samples.length / (double) VoipRecording.SAMPLE_RATE);
     }
 
     private static boolean isVoip(Mod mod, FileDBRow row)

@@ -83,7 +83,7 @@
       "lengthField": "DialogueLengthMs",
       "resourceField": "VoIPResource",
       "warnSeconds": 30,
-      "verified": "Base is a Magic Mouth saved from LBP3 on PS4 (plan rev 0x21803f9, retail scripts g18420/g20571/g16361, gibberish list g430169). Generated clips/plans are checked structurally (re-parse, CheckModPlatform), not in game."
+      "verified": "Base is grevlar's 'Test Voiceclip' Magic Mouth, byte for byte from his LBP3 PS4 Big Profile (plan 30847b3f, rev 0x21803f9; mouth mesh g22542, animation g22545, scripts g18420/g20571/g16361, gibberish list g430169). The first base (a hashinated export missing the mesh) crashed when placed. Generated plans are checked structurally (re-parse, mesh present, clip + DialogueLengthMs), not yet in game."
     }
   ]
 }

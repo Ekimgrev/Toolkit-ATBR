@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
  * object using it. GTF textures re-exported for PS4 have flag bit 1 set, but retail PS4 data
  * also has GTF textures without it (eg. the sandwich's normal map under gamedata/), so a
  * texture's flags are reported, not judged: only Cg materials make a mod "PS3".
+ * Plans are also checked with {@link cwlib.util.PlanCheck} (eg. a render mesh with no mesh).
  */
 public class CheckModPlatform
 {
@@ -32,7 +33,7 @@ public class CheckModPlatform
         for (String path : args)
         {
             Mod mod = new Mod(new File(path));
-            int ps3 = 0, ps4 = 0;
+            int ps3 = 0, ps4 = 0, problems = 0;
             System.out.println(path);
             for (FileDBRow row : mod)
             {
@@ -78,6 +79,15 @@ public class CheckModPlatform
                             else
                                 verdict = String.format("%s rev 0x%x flags %d", resource.getResourceType(),
                                     resource.getRevision().getHead(), resource.getCompressionFlags());
+                            if (resource.getResourceType() == ResourceType.PLAN)
+                            {
+                                for (String problem : cwlib.util.PlanCheck.problems(
+                                    resource.loadResource(cwlib.resources.RPlan.class)))
+                                {
+                                    verdict += "\n      PROBLEM: " + problem;
+                                    problems++;
+                                }
+                            }
                         }
                     }
                     catch (Exception ex) { verdict = magic + " (" + ex.getMessage() + ")"; }
@@ -86,6 +96,8 @@ public class CheckModPlatform
                     row.getPath().startsWith("gamedata/") ? "  [PS3/shared path]" : "";
                 System.out.println(String.format("  g%-8d %s  %s%s", row.getGUID().getValue(), row.getPath(), verdict, folder));
             }
+            if (problems != 0)
+                System.out.println("  => " + problems + " plan problem(s) that crash the game: don't install this mod.");
             if (ps3 != 0)
                 System.out.println("  => " + ps3 + " PS3 (Cg) material(s): they will not draw on LBP3 PS4.");
             else if (ps4 != 0)

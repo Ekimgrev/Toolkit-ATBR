@@ -134,10 +134,16 @@ public final class VoipRecording
         Encoder encoder = speex.getEncoder();
         encoder.setComplexity(Math.max(1, Math.min(10, complexity)));
 
+        // The decoder's output lags the encoder's input by the encoder's lookahead (80 samples,
+        // 10 ms): feed the input that much early so a decoded clip lines up with the audio it
+        // came from (export -> replace -> export doesn't drift), keeping the same frame count.
+        int delay = encoder.getLookAhead();
+        int frames = (samples.length + FRAME_SAMPLES - 1) / FRAME_SAMPLES;
         ByteArrayOutputStream packets = new ByteArrayOutputStream();
         float[] frame = new float[FRAME_SAMPLES];
-        for (int start = 0; start < samples.length; start += FRAME_SAMPLES)
+        for (int f = 0; f < frames; f++)
         {
+            int start = f * FRAME_SAMPLES + delay;
             Arrays.fill(frame, 0);
             for (int s = 0; s < FRAME_SAMPLES && start + s < samples.length; s++)
                 frame[s] = Math.max(-1f, Math.min(1f, samples[start + s])) * 32767f;

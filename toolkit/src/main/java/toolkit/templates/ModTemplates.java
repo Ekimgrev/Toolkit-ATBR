@@ -111,13 +111,13 @@ public final class ModTemplates
     public static final class VoiceRequest
     {
         public TemplateCatalog.VoiceTemplate template;
-        /** Any audio AudioIO reads (WAV, or anything ffmpeg reads). */
+        /** Any audio AudioIO reads (WAV, or anything ffmpeg reads), or a .vop clip to use as-is. */
         public File audio;
         public Details details = new Details();
         /** Optional inventory icon image; null keeps the template's. */
         public BufferedImage icon;
-        /** Speex quality, 0-8 (8 = what the game records). */
-        public int quality = cwlib.io.audio.VoipRecording.MAX_QUALITY;
+        /** Speex quality, 0-8, or -1 for the template clip's (8, what the game records at). */
+        public int quality = -1;
         /** Scale the clip's peak to -1 dBFS before encoding. */
         public boolean normalize = true;
         public float gainDb = 0;
@@ -540,53 +540,60 @@ public final class ModTemplates
             throw new IllegalStateException("The template's plan g" + template.plan + " or clip g" + template.voip +
                                             " isn't in " + template.base);
 
-        // The clip.
+        // The clip: a game recording (.vop) as-is, or audio encoded like the template's clip.
         byte[] oldClip = mod.extract(voipRow.getSHA1());
-        cwlib.io.audio.AudioIO.Clip clip = cwlib.io.audio.AudioIO.read(request.audio);
-        float[] samples = cwlib.io.audio.AudioIO.resample(clip.samples(), clip.sampleRate(),
-            cwlib.io.audio.VoipRecording.SAMPLE_RATE);
-        if (request.normalize) samples = cwlib.io.audio.AudioIO.normalize(samples, (float) Math.pow(10, -1 / 20.0));
-        if (request.gainDb != 0)
+        byte[] input = java.nio.file.Files.readAllBytes(request.audio.toPath());
+        byte[] clipData;
+        String source;
+        if (isVoipClip(input))
         {
-            float gain = (float) Math.pow(10, request.gainDb / 20.0);
-            for (int i = 0; i < samples.length; i++) samples[i] *= gain;
+            byte[] payload = cwlib.io.audio.VoipRecording.payloadOf(input);
+            clipData = cwlib.io.audio.VoipRecording.isResource(input) ? input :
+                cwlib.io.audio.VoipRecording.toResource(payload, oldClip, null, (byte) 0);
+            source = request.audio.getName() + " (a VoIP clip, used as-is: not re-encoded)";
         }
-        if (samples.length == 0) throw new IllegalArgumentException(request.audio.getName() + " has no audio.");
-        byte[] payload = cwlib.io.audio.VoipRecording.encode(samples, request.quality, 10);
-        cwlib.io.audio.VoipRecording.Info info = cwlib.io.audio.VoipRecording.inspect(payload);
-        int lengthMs = info.frames() * 1000 * cwlib.io.audio.VoipRecording.FRAME_SAMPLES /
-                       cwlib.io.audio.VoipRecording.SAMPLE_RATE;
+        else
+        {
+            float[] samples = cwlib.io.audio.VoipReplace.readAudio(request.audio, request.normalize, request.gainDb);
+            clipData = cwlib.io.audio.VoipReplace.encodeLike(oldClip, samples, request.quality, 0);
+            source = String.format(Locale.ROOT, "%s -> Speex NB 8 kHz quality %d", request.audio.getName(),
+                request.quality >= 0 ? request.quality : cwlib.io.audio.VoipReplace.formatOf(oldClip).quality());
+        }
+        cwlib.io.audio.VoipRecording.Info info =
+            cwlib.io.audio.VoipRecording.inspect(cwlib.io.audio.VoipRecording.payloadOf(clipData));
+        int lengthMs = info.frames() * 20;
         double seconds = lengthMs / 1000.0;
         if (seconds > template.warnSeconds)
             warnings.add(String.format(Locale.ROOT, "The clip is %.1f s; clips over %.0f s are untested in game.",
                 seconds, template.warnSeconds));
-        byte[] clipData = cwlib.io.audio.VoipRecording.toResource(payload, oldClip, null, (byte) 0);
         SHA1 oldClipHash = voipRow.getSHA1(), newClipHash = SHA1.fromBuffer(clipData);
-        log.add(String.format(Locale.ROOT, "Clip: %s, %d Hz %.2f s -> Speex NB 8 kHz quality %d, %.2f s (%d frames), %d bytes",
-            request.audio.getName(), clip.sampleRate(), clip.samples().length / (double) clip.sampleRate(),
-            request.quality, seconds, info.frames(), clipData.length));
+        log.add(String.format(Locale.ROOT, "Clip: %s, %.2f s (%d frames), %d bytes", source, seconds,
+            info.frames(), clipData.length));
 
-        // The plan: clip reference and length in the Thing data, then details and icon.
-        SerializedResource planResource = new SerializedResource(mod.extract(planRow.getSHA1()));
+        // The plan: clip reference and length patched in the Thing data (VoipReplace), then
+        // details and icon.
+        byte[] basePlan = mod.extract(planRow.getSHA1());
+        SerializedResource planResource = new SerializedResource(basePlan);
         Revision revision = planResource.getRevision();
         byte flags = planResource.getCompressionFlags();
         RPlan plan = planResource.loadResource(RPlan.class);
+        List<String> baseProblems = cwlib.util.PlanCheck.problems(plan);
+        if (!baseProblems.isEmpty())
+            throw new IllegalStateException("The template's plan is damaged, the mod would crash the game: " +
+                                            String.join("; ", baseProblems));
+        if (!java.util.Arrays.equals(plan.build(revision, flags).getBuffer(), planResource.getStream().getBuffer()))
+            throw new IllegalStateException("The template's plan doesn't rebuild byte for byte; can't edit it safely.");
         int oldLength = scriptInt(plan, template.lengthField);
-        byte[] oldRef = cwlib.util.Bytes.getResourceReference(
-            new ResourceDescriptor(oldClipHash, ResourceType.VOIP_RECORDING), revision, flags);
-        byte[] newRef = cwlib.util.Bytes.getResourceReference(
-            new ResourceDescriptor(newClipHash, ResourceType.VOIP_RECORDING), revision, flags);
-        int[] refs = cwlib.util.Matcher.indicesOf(plan.thingData, oldRef);
-        if (refs.length != 1)
-            throw new IllegalStateException("Expected one reference to the template clip in the plan, found " + refs.length);
-        byte[] thingData = plan.thingData.clone();
-        System.arraycopy(newRef, 0, thingData, refs[0], newRef.length);
-        thingData = patchIntBefore(thingData, refs[0], oldLength, lengthMs, flags, template.lengthField);
-        plan.thingData = thingData;
-        // Check the patched Thing data parses and says what it should.
+        ArrayList<String> patchLog = new ArrayList<>();
+        byte[] repointed = cwlib.io.audio.VoipReplace.repoint(basePlan, oldClipHash, newClipHash, oldLength, lengthMs,
+            patchLog);
+        if (repointed == null) throw new IllegalStateException("The template's plan doesn't reference its clip.");
+        for (String line : patchLog) if (line.startsWith("warning: ")) warnings.add(line.substring(9));
+        planResource = new SerializedResource(repointed);
+        plan = planResource.loadResource(RPlan.class);
         if (scriptInt(plan, template.lengthField) != lengthMs || !newClipHash.equals(scriptResource(plan, template.resourceField)))
             throw new IllegalStateException("The patched plan doesn't read back as expected.");
-        log.add(String.format("Plan: %s -> the new clip, %s %d -> %d ms (Thing data byte-patched; scripts, " +
+        log.add(String.format("Plan: %s -> the new clip, %s %d -> %d ms (Thing data byte-patched; mesh, scripts, " +
                               "triggers and settings untouched)", template.resourceField, template.lengthField,
             oldLength, lengthMs));
 
@@ -613,6 +620,12 @@ public final class ModTemplates
         byte[] planData = SerializedResource.compress(new cwlib.io.serializer.SerializationData(
             plan.build(revision, flags).getBuffer(), revision, flags, ResourceType.PLAN,
             cwlib.enums.SerializationType.BINARY, dependencies.toArray(ResourceDescriptor[]::new)));
+        RPlan built = new SerializedResource(planData).loadResource(RPlan.class);
+        cwlib.io.audio.VoipReplace.verify(built, newClipHash, lengthMs);
+        List<String> builtProblems = cwlib.util.PlanCheck.problems(built);
+        if (!builtProblems.isEmpty()) throw new IllegalStateException(String.join("; ", builtProblems));
+        if (!java.util.Arrays.equals(built.thingData, plan.thingData))
+            throw new IllegalStateException("The plan's Thing data changed while rebuilding it.");
 
         ReferenceUpdater.replaceRow(mod, voipRow, clipData);
         if (request.newItem)
@@ -680,27 +693,13 @@ public final class ModTemplates
         return null;
     }
 
-    /**
-     * Replaces the integer {@code oldValue} (as the plan's serializer writes it) in the bytes
-     * just before {@code before}; it must be there exactly once.
-     */
-    private static byte[] patchIntBefore(byte[] data, int before, int oldValue, int newValue, byte flags, String name)
+    /** A VoIP clip file (full VOPb resource or bare payload) rather than audio. */
+    private static boolean isVoipClip(byte[] data)
     {
-        byte[] from = cwlib.util.Bytes.getIntegerBuffer(oldValue, flags);
-        byte[] to = cwlib.util.Bytes.getIntegerBuffer(newValue, flags);
-        int start = Math.max(0, before - 48), found = -1;
-        for (int i = start; i + from.length <= before; i++)
-        {
-            if (!java.util.Arrays.equals(data, i, i + from.length, from, 0, from.length)) continue;
-            if (found >= 0) throw new IllegalStateException("Can't tell where " + name + " is in the plan.");
-            found = i;
-        }
-        if (found < 0) throw new IllegalStateException("Couldn't find " + name + " in the plan.");
-        byte[] out = new byte[data.length - from.length + to.length];
-        System.arraycopy(data, 0, out, 0, found);
-        System.arraycopy(to, 0, out, found, to.length);
-        System.arraycopy(data, found + from.length, out, found + to.length, data.length - found - from.length);
-        return out;
+        if (cwlib.io.audio.VoipRecording.isResource(data)) return true;
+        if (data.length >= 4 && (new String(data, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1).equals("RIFF"))) return false;
+        try { cwlib.io.audio.VoipRecording.inspect(data); return true; }
+        catch (RuntimeException ex) { return false; }
     }
 
     /**

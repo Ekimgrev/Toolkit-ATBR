@@ -3,6 +3,11 @@ package toolkit.functions;
 import cwlib.enums.ResourceType;
 import cwlib.io.audio.AudioIO;
 import cwlib.io.audio.VoipRecording;
+import cwlib.io.audio.VoipReplace;
+import cwlib.types.databases.FileDB;
+import cwlib.types.databases.FileDBRow;
+import java.util.ArrayList;
+import java.util.List;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.data.Revision;
 import cwlib.types.data.SHA1;
@@ -68,18 +73,26 @@ public final class VoipCallbacks
         try
         {
             byte[] original = ResourceSystem.extract(entry);
-            byte[] payload = encode(file);
-            byte[] data = VoipRecording.isResource(original)
-                ? VoipRecording.toResource(payload, original, null, (byte) 0)
-                : payload;
-            SHA1 oldSHA1 = entry.getSHA1();
-            ResourceSystem.replace(entry, data);
-            int updated = ImportCallbacks.updateReferences(entry.getSource(), oldSHA1, entry.getSHA1(),
-                ResourceType.VOIP_RECORDING);
-            VoipRecording.Info info = VoipRecording.inspect(payload);
+            VoipReplace.Format like = VoipReplace.formatOf(original);
+            float[] samples = VoipReplace.readAudio(file, true, 0);
+            byte[] data = VoipReplace.encodeLike(original, samples, -1, 0);
+            ArrayList<String> log = new ArrayList<>();
+            int updated = 0;
+            if (entry.getSource() instanceof FileDB database && entry instanceof FileDBRow row)
+            {
+                List<String> paths = VoipReplace.replaceInDatabase(database, row, data,
+                    (r, bytes) -> ResourceSystem.replace(r, bytes), log);
+                for (String path : paths) ResourceSystem.println(TITLE, "Updated reference in " + path);
+                updated = paths.size();
+            }
+            else ResourceSystem.replace(entry, data);
+            for (String line : log) ResourceSystem.println(TITLE, line);
+            VoipRecording.Info info = VoipRecording.inspect(VoipRecording.payloadOf(data));
             JOptionPane.showMessageDialog(Toolkit.INSTANCE, String.format(
-                "Replaced %s with %s (%.2f s, Speex 8 kHz).%s", entry.getName(), file.getName(), info.seconds(),
-                updated == 0 ? "" : "\nUpdated " + updated + " resource(s) that referenced the old clip."),
+                "Replaced %s with %s: %.2f s, Speex 8 kHz quality %d (the original's), normalized to -1 dBFS.%s",
+                entry.getName(), file.getName(), info.seconds(), like.quality(),
+                updated == 0 ? "" : "\nUpdated " + updated + " resource(s) that speak the clip (hash and " +
+                                    "DialogueLengthMs)."),
                 TITLE, JOptionPane.INFORMATION_MESSAGE);
         }
         catch (Exception ex) { fail("Couldn't replace " + entry.getName(), ex); }

@@ -53,21 +53,32 @@ repeat (one packet per 20 ms):
   * pick a `.vop` (resource or bare payload) to decode it to WAV;
   * or pick an audio file to encode it as a full LBP3 resource or as a bare payload.
 * On a VoIP entry in a mod or archive:
-  * **Export → WAV** decodes it.
-  * **Replace → VoIP from audio (WAV/...)** re-encodes an audio file into that entry, keeping the original's revision and flags.
-  * In a mod, this also repoints everything that referenced the old clip's SHA1, e.g. the plan or level, so it uses the new one.
+  * **Export → WAV** decodes it (8 kHz mono 16-bit).
+  * **Replace → VoIP from audio (WAV/OGG/MP3...)** re-encodes an audio file in **the original clip's format**: the
+    same container (full resource or bare payload), revision, compression flags and Speex quality (read from the
+    submode its frames use). The audio is normalized to -1 dBFS.
+  * In a mod, everything that speaks the clip is repointed: the hash reference and dependency entry, **and the
+    speech script's `DialogueLengthMs`** (frames x 20 ms) in Magic Mouth plans and levels, then anything that
+    referenced those by hash. Plans are checked afterwards (they must still parse, speak the new clip with the new
+    length, and keep their mesh).
 
 ### CLI
 ```
 java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool info    clip.vop
 java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool decode  clip.vop out.wav
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool export  clip.vop out.wav            (same as decode)
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool export  in.mod [row] out.wav         (a clip in a mod)
 java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool encode  voice.wav new.vop [--like clip.vop] [--match-length]
 java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool wrap    bare.vop resource.vop   (or unwrap)
-java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool replace in.mod [row] voice.wav -o out.mod
+java -cp toolkit-atbr-linux-amd64.jar executables.VoipTool replace in.mod [row] voice.wav|ogg|mp3 -o out.mod [--normalize]
 ```
 
+`replace` uses the same code as the GUI: the original's format (unless `--quality` is given), and what speaks the
+clip is repointed with its `DialogueLengthMs` updated. `[row]` is a path, `g<guid>` or SHA1, optional when the mod
+has one clip.
+
 **Options:**
-* `--quality 0-8`: default 8.
+* `--quality 0-8`: default: `replace` keeps the original's, otherwise 8.
 * `--complexity`: default 10.
 * `--gain <dB>`, `--normalize`.
 * `--format raw|resource`.
@@ -87,6 +98,14 @@ Magic Mouth mod speaking your clip: the clip is encoded as here (quality 8, norm
 plan is patched to point at it by hash (`VoIPResource`) with the new length (`DialogueLengthMs` = frames x 20 ms).
 See [TEMPLATES.md](TEMPLATES.md#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-mouth-g1572866).
 
+### Round trip
+`tests/VoipRoundTrip.java <mouth.mod> [audio]` exports a real recording, replaces the clip with that export, exports
+again and compares. On the profile's demo clip: same 309 frames, same format (rev 0x21803f9, flags 7, quality 8),
+aligned to the sample, correlation 0.990 (0.968 on a second recording); the plan speaks the new clip with the right
+length and keeps its mesh. The encoder feeds its input 80 samples early (the Speex NB encoder's lookahead) so the
+decoded clip lines up with the audio it came from; before that, each export → replace → export drifted 10 ms.
+`tests/GuiVoip.java` does the same through the context menu.
+
 ## Getting a good result within the limit
 * 8 kHz means nothing above about 3.8 kHz survives, so it's telephone quality. Clear, close speech works best. Music and sibilance suffer.
 * Avoid clipping. Your sample is recorded too hot. `--normalize` (peak −1 dBFS) or a negative `--gain` helps.
@@ -98,10 +117,15 @@ See [TEMPLATES.md](TEMPLATES.md#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-
   * For a bare payload you swap in yourself, use `--match-length` and put it back where it came from. The containing resource's references to the clip's hash still need updating if the clip is stored as a separate hashed resource.
 * Clips inside a level save or bigfart aren't edited in place yet. The mod path, or extract → replace → re-import, is the way for now.
 * The 0x40 flag (on 24 of 155 frames in your sample) isn't understood. The encoder never sets it, just like voiptool.
+  The game's own recordings also use submode 8 (flags 0x08/0x48, 10-byte frames) for near-silence; the encoder
+  always writes submode 5 (0x85), which the game also uses for most frames. All 72 clips in the profile parse.
 * No in-game test yet.
 
 ## Files
 * `lib/cwlib/src/main/java/cwlib/io/audio/VoipRecording.java`: payload parse, inspect, decode, encode, and resource wrap.
+* `lib/cwlib/src/main/java/cwlib/io/audio/VoipReplace.java`: the original's format, encode like it, repoint
+  plans/levels (hash + `DialogueLengthMs`), replace in a mod.
+* `lib/cwlib/src/main/java/cwlib/util/PlanCheck.java`: plan defects that crash the game (render mesh with no mesh).
 * `lib/cwlib/src/main/java/cwlib/io/audio/AudioIO.java`: WAV read/write, ffmpeg fallback, resampler, normalize.
 * `toolkit/src/main/java/executables/VoipTool.java`: the CLI.
 * `toolkit/src/main/java/toolkit/functions/VoipCallbacks.java`: the GUI actions, wired in `Toolkit.java` (Export / Replace context menu, Tools menu).

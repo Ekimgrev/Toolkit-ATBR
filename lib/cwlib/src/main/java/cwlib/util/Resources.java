@@ -221,11 +221,15 @@ public class Resources
                     if (dependency == null || dependency.getType() == ResourceType.SCRIPT)
                         continue;
 
-                    SHA1 sha1 = Resources.hashinate(
-                        entries,
-                        ResourceSystem.extract(dependency),
-                        dependency
-                    );
+                    // Data we don't have (base-game / DLC files when only a profile or
+                    // mod is loaded) stays referenced as it was. Hashinating it would give
+                    // the empty hash, which serializes as a null reference: eg. a Magic
+                    // Mouth exported from a profile lost its mesh (g22542) and animation
+                    // (g22545) that way and crashed LBP3 when placed.
+                    byte[] dependencyData = ResourceSystem.extract(dependency);
+                    if (dependencyData == null) continue;
+                    SHA1 sha1 = Resources.hashinate(entries, dependencyData, dependency);
+                    if (sha1 == null || sha1.equals(SHA1.EMPTY)) continue;
 
                     resource.replaceDependency(
                         dependency,

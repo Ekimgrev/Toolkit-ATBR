@@ -814,9 +814,9 @@ public class Toolkit extends javax.swing.JFrame
                 this.replaceModelContext.setVisible(type == ResourceType.MESH && isLoadedResource);
                 if (this.replaceVoipContext == null)
                 {
-                    this.replaceVoipContext = new JMenuItem("VoIP from audio (WAV/...)");
+                    this.replaceVoipContext = new JMenuItem("VoIP from audio (WAV/OGG/MP3...)");
                     this.replaceVoipContext.setToolTipText("Re-encodes an audio file as this VoIP clip " +
-                        "(Speex 8 kHz, quality 8) and updates references to it in a mod");
+                        "in the original clip's format (Speex 8 kHz) and updates what speaks it in a mod (hash and length)");
                     this.replaceVoipContext.addActionListener(e -> toolkit.functions.VoipCallbacks.replaceFromAudio());
                     this.replaceGroup.add(this.replaceVoipContext);
                 }

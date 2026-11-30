@@ -131,8 +131,19 @@ y in RGB, x in alpha, DXT5, flags 0x01 like the retail normal map).
 
 The base is a Magic Mouth saved from LBP3 on PS4 ("Test Voiceclip", bundled as
 `magic-mouth-voice.mod`): three rows, `g1572864` the inventory icon (a `TEX ` texture),
-`g1572865` the VoIP clip (`.vop`, 6.18 s) and `g1572866` the plan (rev `0x21803f9`). It isn't a
-retail item, so there's no retail GUID to override: the default overrides that demo mouth.
+`g1572865` the VoIP clip (`.vop`, 6.18 s) and `g1572866` the plan (rev `0x21803f9`). Since
+the crash fix, all three are **byte for byte the copies in grevlar's Big Profile** (plan
+`30847b3f…`, clip `8ebaabf7…`). It isn't a retail item, so there's no retail GUID to
+override: the default overrides that demo mouth.
+
+> **The first base crashed LBP3 when the mouth was taken out of the Popit.** It had been
+> exported with Export > Mod (hashinate) from the profile with no game data loaded, and
+> that export turned every base-game GUID it couldn't load into a null reference: the
+> mouth's `PRenderMesh` lost its mesh (g22542) and animation (g22545), and both left the
+> dependency table. A render mesh with no mesh crashes the game when the item is placed.
+> The export is fixed (it now keeps GUIDs it can't load), the base was replaced with the
+> profile's intact plan, and templates, `CheckModPlatform` and VoIP Replace now refuse or
+> flag plans with a render mesh that has no mesh (`cwlib.util.PlanCheck`).
 
 **How the mouth references its clip.** The plan holds one Thing (plan g31769, the retail
 Magic Mouth) whose `PScript` is an instance of the speech bubble script (g18420). Two of its
@@ -143,17 +154,21 @@ fields matter:
 * `DialogueLengthMs`: the clip's length in milliseconds (frames x 20 ms; 309 frames =
   6180 in the demo).
 
-The rest (`VoiceType` 1, `Sound` "gibberish/no_voice", the gibberish list g430169, the
-editor bubble g20571, randoms g16361, trigger and display settings) is kept as saved.
+The rest (the mouth mesh g22542 and its animation g22545, `VoiceType` 1, `Sound`
+"gibberish/no_voice", the gibberish list g430169, the editor bubble g20571, randoms g16361,
+trigger and display settings) is kept as saved. In all 67 voice-clip mouths in the profile,
+`DialogueLengthMs` is exactly frames x 20.
 
 **What the template does.** Your audio is resampled to 8 kHz mono, optionally normalized
-and gained, and Speex-encoded at quality 8 (see [VOIP.md](VOIP.md)) into a `.vop` with the
-demo clip's revision and flags; it replaces row g1572865. cwlib can't write LBP3 script
+and gained, and Speex-encoded in the demo clip's format (quality 8, its revision and flags;
+see [VOIP.md](VOIP.md)); it replaces row g1572865. A `.vop` input (eg. one of your own game
+recordings) is used as-is, without re-encoding. cwlib can't write LBP3 script
 instances back byte for byte (re-serializing the Things shrinks them), so the plan's Thing
 data is **byte-patched**: the single 21-byte reference to the old clip hash is swapped
 for the new one, and the `DialogueLengthMs` value (found once, just before it) is rewritten.
-The patched plan is re-parsed and must read back the new hash and length, or the build
-stops. Title, description and author go into the plan's inventory details (the mouth's
+The patched plan is re-parsed and must read back the new hash and length, keep its mesh,
+and the Thing data must survive the rebuild unchanged, or the build stops. Only those two
+places in the Thing data differ from the profile's plan. Title, description and author go into the plan's inventory details (the mouth's
 `PGroup` creator stays the original); the dependency table points at the new clip (and a
 new icon if you give one). Bundle rows are renamed after their new hashes, so nothing in the
 mod mentions the old clip. `--new-item` gives the plan and clip fresh GUIDs under
@@ -205,7 +220,7 @@ field in ms just before it (eg. export a Magic Mouth you recorded in game).
 ## Checking a result
 
 ```
-java -cp toolkit.jar executables.CheckModPlatform out.mod   # only ORBIS gmats, PS4 texture flags
+java -cp toolkit.jar executables.CheckModPlatform out.mod   # only ORBIS gmats, PS4 texture flags, plan problems
 java -cp toolkit.jar executables.InspectMesh mesh.mol       # mesh sanity
 ```
 
@@ -219,6 +234,9 @@ row, checking every hash reference is in the mod.
 * Overriding a retail item changes it everywhere it's used; the profile may keep showing
   the item's cached name and icon.
 * `--new-item` needs installing into a profile; that path hasn't been tested on PS4.
+* Magic Mouth: the first sample (`magic-mouth-beeps.mod`) crashed LBP3 when placed (see
+  above; fixed). Test the samples in `templates-samples/magic-mouth/` in order: 1 is the
+  profile's own mouth untouched, 2 the template with a game recording, 3 and 4 our encoder.
 * Magic Mouth: the base is a user-made LBP3 PS4 plan (rev `0x21803f9`), not a retail one;
   its scripts (g18420, g20571, g16361) and gibberish list (g430169) are retail LBP3 files
   referenced by GUID, so they must be in your game (they are in LBP3). The icon is the

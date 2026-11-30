@@ -50,7 +50,8 @@ public class NewModFromTemplate
               --texture-size <n>       Largest texture side (default 1024)
               --no-icon                Keep the template's inventory icon
               --keep-unused            Keep template rows the new item doesn't use
-            Magic Mouth options ("mouth" or "voice"; <audio> is WAV, or anything ffmpeg reads):
+            Magic Mouth options ("mouth" or "voice"; <audio> is WAV, anything ffmpeg reads, or a
+            .vop VoIP clip, eg. one of your own game recordings, used as-is without re-encoding):
               --quality <0-8>          Speex quality (default 8, what the game records at)
               --gain <dB>              Gain after normalizing (default 0)
               --no-normalize           Don't scale the clip's peak to -1 dBFS
