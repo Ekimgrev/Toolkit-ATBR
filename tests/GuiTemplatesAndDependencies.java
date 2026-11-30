@@ -48,6 +48,19 @@ public class GuiTemplatesAndDependencies
         File model = new File(args[0]).getAbsoluteFile(), texture = new File(args[1]).getAbsoluteFile(),
             replacement = new File(args[2]).getAbsoluteFile(), out = new File(args[3]).getAbsoluteFile();
         out.mkdirs();
+        // Retail bases aren't shipped: use the user's built ones, or the fixtures (old bases kept
+        // outside the repo) as the base cache; without either, skip.
+        String fixtures = System.getenv("TOOLKIT_ATBR_FIXTURES");
+        if (fixtures != null && new File(fixtures, "screw-decoration.mod").isFile())
+            System.setProperty(toolkit.templates.TemplateBases.PROPERTY, new File(fixtures).getAbsolutePath());
+        if (System.getProperty("depsOnly") == null)
+            for (toolkit.templates.TemplateBases.Spec spec : toolkit.templates.TemplateCatalog.load().retailBases)
+                if (toolkit.templates.TemplateBases.find(spec) == null)
+                {
+                    OUT.println("SKIP: retail template base " + spec.file + " isn't built (run BuildTemplateBases with your " +
+                                "game files, or set TOOLKIT_ATBR_FIXTURES)");
+                    System.exit(0);
+                }
         Config.initialize();
         Config.instance.useLegacyFileDialogue = true;
         ResourceSystem.GUI_MODE = true;
@@ -76,8 +89,9 @@ public class GuiTemplatesAndDependencies
             for (Component c : fromTemplate.getMenuComponents())
                 if (c instanceof JMenuItem m) templates.put(m.getText(), m);
             OUT.println("  From Template: " + templates.keySet());
-            check(templates.keySet().equals(new LinkedHashSet<>(List.of("Sticker...", "Model...", "Magic Mouth..."))),
-                "From Template has Sticker, Model and Magic Mouth");
+            check(templates.keySet().equals(new LinkedHashSet<>(List.of("Sticker...", "Model...", "Magic Mouth...",
+                    "Moon Song (Pod Sackbot Glitch)..."))),
+                "From Template has Sticker, Model, Magic Mouth and Moon Song");
 
             if (args.length > 4)
             {

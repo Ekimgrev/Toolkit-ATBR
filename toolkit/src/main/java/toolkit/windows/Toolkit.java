@@ -126,6 +126,15 @@ public class Toolkit extends javax.swing.JFrame
         this.menuFileMenu.addSeparator();
         this.menuFileMenu.add(fromTemplate);
 
+        // Tools > Templates: retail template bases are built from the user's own game files.
+        JMenu templateTools = new JMenu("Templates");
+        JMenuItem buildBases = new JMenuItem("Build Template Bases from My Game Files...");
+        buildBases.setToolTipText("Rip the retail template bases (screw, sandwich, egg sticker) from your loaded " +
+                                  "LBP3 PS4 .map and .farc files into your template cache");
+        buildBases.addActionListener(e -> TemplateCallbacks.buildBases());
+        templateTools.add(buildBases);
+        this.toolsMenu.add(templateTools);
+
         this.readOnlyMenuItem = new JCheckBoxMenuItem("Read Only");
         this.readOnlyMenuItem.setToolTipText("Stop Save, Save As over this file, and Install Mod(s) from overwriting it. Use Save As to write a copy somewhere else.");
         this.readOnlyMenuItem.addActionListener(e ->
@@ -3515,6 +3524,12 @@ public class Toolkit extends javax.swing.JFrame
             RAnimation animation = importer.getAnimation();
             resource = SerializedResource.compress(animation.build(new Revision(0x132),
                 CompressionFlags.USE_NO_COMPRESSION));
+        }
+        catch (IllegalStateException ex)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, ex.getMessage(), "Animation Importer",
+                JOptionPane.WARNING_MESSAGE);
+            return;
         }
         catch (Exception ex)
         {

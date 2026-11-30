@@ -32,8 +32,17 @@ import java.util.*;
 
 public class ModelImporter
 {
-    private static final RBoneSet SKELETONS =
-        new SerializedResource(FileIO.getResourceFile("/binary/characters.boneset")).loadResource(RBoneSet.class);
+    private static RBoneSet skeletons;
+
+    /** The Sackboy/Sackbot skeletons, loaded on first use (not shipped; see UserGameFiles). */
+    private static synchronized RBoneSet skeletons()
+    {
+        if (skeletons == null)
+            skeletons = new SerializedResource(cwlib.util.UserGameFiles.read("characters.boneset",
+                "the Sackboy skeletons for costume import",
+                "Or use a template mesh from your own game data (a costume .mol), which carries its skeleton.")).loadResource(RBoneSet.class);
+        return skeletons;
+    }
 
     public static class ModelImportConfig
     {
@@ -558,7 +567,7 @@ public class ModelImporter
         Skeleton skeleton = null;
         if (this.config.skeleton != null)
         {
-            skeleton = SKELETONS.getSkeletons().get(this.config.skeleton.getValue());
+            skeleton = skeletons().getSkeletons().get(this.config.skeleton.getValue());
             this.bones = skeleton.bones;
         }
         else this.getCustomSkeleton();

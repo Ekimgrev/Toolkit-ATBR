@@ -18,8 +18,17 @@ import java.util.List;
 
 public class AnimationImporter
 {
-    private static final RAnimation SACKBOY =
-        new SerializedResource(FileIO.getResourceFile("/binary/template.anim")).loadResource(RAnimation.class);
+    private static RAnimation sackboy;
+
+    /** The Sackboy animation template, loaded on first use (not shipped; see UserGameFiles). */
+    private static synchronized RAnimation sackboy()
+    {
+        if (sackboy == null)
+            sackboy = new SerializedResource(cwlib.util.UserGameFiles.read("template.anim",
+                "the Sackboy animation template for animation import",
+                "Any Sackboy animation (.anim) extracted from your own game data works as template.anim.")).loadResource(RAnimation.class);
+        return sackboy;
+    }
 
     private final GltfModel gltf;
     private AnimationModel animation;
@@ -39,7 +48,7 @@ public class AnimationImporter
 
     private void getSackboyAnimBones()
     {
-        AnimBone[] bones = SACKBOY.bones;
+        AnimBone[] bones = sackboy().bones;
         this.resource.bones = bones;
         for (NodeModel joint : this.skin.getJoints())
         {

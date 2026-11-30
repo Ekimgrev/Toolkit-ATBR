@@ -87,7 +87,7 @@ Running it with no arguments prints the option list.
 | `--default-material <ref>` | Material for faces that can't be resolved |
 | `--remap-material <old>=<new>` | Replace a material reference in the final output, repeatable |
 | `--bone <src>=<dst>` | Rename a source bone onto a skeleton bone, repeatable |
-| `--skeleton <type>` | Built-in skeleton with no template: `SACKBOY`, `GIANT`, `DWARF`, `BIRD`, `QUAD` |
+| `--skeleton <type>` | Built-in skeleton with no template: `SACKBOY`, `GIANT`, `DWARF`, `BIRD`, `QUAD`. Needs `characters.boneset` in `~/.toolkit-atbr/game-files/` (or `$TOOLKIT_ATBR_GAME_FILES`): it's derived from retail meshes, so it isn't shipped; a costume `.mol` from your game as `-t` works instead |
 | `--no-material-transfer` | Don't take materials from the nearest template triangle |
 | `--no-skin-transfer` | Don't copy weights from the nearest template vertex |
 | `--recalc-normals` | Ignore the file's normals and recompute them |

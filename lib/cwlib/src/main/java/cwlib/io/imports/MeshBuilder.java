@@ -388,9 +388,9 @@ public class MeshBuilder
         if (template != null) bones = template.getBones();
         else if (this.options.skeleton != null)
         {
-            RBoneSet set = new SerializedResource(FileIO.getResourceFile("/binary" +
-                                                                         "/characters" +
-                                                                         ".boneset")).loadResource(RBoneSet.class);
+            RBoneSet set = new SerializedResource(cwlib.util.UserGameFiles.read("characters.boneset",
+                "the built-in Sackboy skeletons (--skeleton)",
+                "Or skip --skeleton and give a template mesh from your own game data (-t <costume .mol>) to take the skeleton from.")).loadResource(RBoneSet.class);
             skeleton = set.getSkeletons().get(this.options.skeleton.getValue());
             bones = skeleton.bones;
         }

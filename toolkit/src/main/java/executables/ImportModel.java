@@ -86,7 +86,7 @@ public class ImportModel
     public static void main(String[] args) throws Exception
     {
         try { run(args); }
-        catch (IllegalArgumentException | IndexOutOfBoundsException ex)
+        catch (IllegalArgumentException | IllegalStateException | IndexOutOfBoundsException ex)
         {
             System.err.println("Error: " + ex.getMessage());
             System.exit(1);

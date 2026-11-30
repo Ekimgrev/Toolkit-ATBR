@@ -111,12 +111,15 @@ public final class TemplateCatalog
         ModelTemplate[] models = new ModelTemplate[0];
         MaterialPreset[] materials = new MaterialPreset[0];
         StickerTemplate[] stickers = new StickerTemplate[0];
+        TemplateBases.Spec[] retailBases = new TemplateBases.Spec[0];
     }
 
     public final List<ModelTemplate> models = new ArrayList<>();
     public final List<MaterialPreset> materials = new ArrayList<>();
     public final List<StickerTemplate> stickers = new ArrayList<>();
     public final List<VoiceTemplate> voices = new ArrayList<>();
+    /** Bases ripped from the user's game data at run time (retail items aren't shipped). */
+    public final List<TemplateBases.Spec> retailBases = new ArrayList<>();
     /** Folders the catalogs came from ("jar:" for the bundled one). */
     public final List<String> sources = new ArrayList<>();
 
@@ -168,6 +171,12 @@ public final class TemplateCatalog
         if (data.materials != null) for (MaterialPreset m : data.materials) { m.catalog = this; origin.put(m, folder); replace(materials, m, m.id); }
         if (data.stickers != null) for (StickerTemplate s : data.stickers) { s.catalog = this; origin.put(s, folder); replace(stickers, s, s.id); }
         if (data.voices != null) for (VoiceTemplate v : data.voices) { v.catalog = this; origin.put(v, folder); replace(voices, v, v.id); }
+        if (data.retailBases != null)
+            for (TemplateBases.Spec spec : data.retailBases)
+            {
+                retailBases.removeIf(other -> other.file.equals(spec.file));
+                retailBases.add(spec);
+            }
     }
 
     /** Later catalogs override earlier entries with the same id. */
@@ -184,10 +193,23 @@ public final class TemplateCatalog
         list.add(item);
     }
 
-    /** Finds a base file: next to its catalog, or extracted from the jar to a temporary folder. */
+    /** The retail base spec for a base file name, or null if it's shipped. */
+    public TemplateBases.Spec retailBase(String name)
+    {
+        for (TemplateBases.Spec spec : retailBases) if (spec.file.equals(name)) return spec;
+        return null;
+    }
+
+    /**
+     * Finds a base file: next to its catalog, extracted from the jar to a temporary folder, or
+     * (retail bases) built from the user's game data into the per-user cache.
+     */
     private File resolve(String name, Path folder) throws IOException
     {
         if (name == null) return null;
+        TemplateBases.Spec retail = retailBase(name);
+        if (retail != null && (folder == null || !folder.resolve(name).toFile().isFile()))
+            return TemplateBases.locate(retail);
         if (folder != null)
         {
             File file = folder.resolve(name).toFile();

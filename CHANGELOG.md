@@ -6,6 +6,24 @@ Current tip: see the commit history below.
 
 ---
 
+## No game files shipped: retail template bases built from your game data
+
+The repo and jars no longer contain files from the LittleBigPlanet games, so Toolkit-ATBR can be shared (code MIT, ennuo's notice kept).
+
+- Removed:
+  - the retail template bases `sandwich-object.mod`, `screw-decoration.mod` and `sticker-egg.mod`;
+  - `characters.boneset` (Sackboy skeletons from retail meshes) and `template.anim` (a retail Sackboy animation);
+  - the LBP logo/slot art in `images/slots/`, replaced with original placeholders.
+- Kept: `moon-song-sackbot.mod` (shared with qoreqore's permission) and `magic-mouth-voice.mod` (grevlar's own item).
+- Retail bases are built at runtime from the loaded `.map` + `.farc` by the GUIDs in `templates.json` (`retailBases`), into `~/.toolkit-atbr/template-bases` (`$TOOLKIT_ATBR_BASES`):
+  - GUI: **Tools > Templates > Build Template Bases from My Game Files...**; templates build their base on demand, and without game data they say what to load and offer the build.
+  - CLI: new `BuildTemplateBases`; `NewModFromTemplate --map/--farc/--bases`, exit code 3 when a base is missing, `list` shows built/not built.
+- The skeleton and animation importers read `characters.boneset` / `template.anim` from `~/.toolkit-atbr/game-files` (`$TOOLKIT_ATBR_GAME_FILES`) and explain how to supply them otherwise.
+- Tests: `TemplateBasesFromGameData` (vs the old bases kept outside the repo; every resource byte-identical), `GuiTemplateBases`; `GuiTemplatesAndDependencies` skips without bases.
+- Git history is unchanged, so earlier commits still contain the removed files.
+
+---
+
 ## Moon Song (Pod Sackbot Glitch) template
 
 PS4 confirmed: mod 2, bisect-4 and bisect-5 work. The Speex terminator padding was the Magic Mouth crash, and Magic Mouth plus VoIP Replace are verified.
@@ -187,6 +205,8 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
+1. *(this commit)* — No game files shipped; retail template bases built from your game data
+1. `29d85e3` — CHANGELOG for the Moon Song template
 1. `b00fa0e` — Moon Song (Pod Sackbot Glitch) template, MOON_SONG.md, tests
 1. `758c23c` — CHANGELOG: list 92795de
 1. `92795de` — Magic Mouth crash round 2: Speex terminator padding, creator NpId kept, dependency order kept; bisect mods

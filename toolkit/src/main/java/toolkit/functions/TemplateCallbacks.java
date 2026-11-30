@@ -121,6 +121,49 @@ public final class TemplateCallbacks
             result.warnings().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
     }
 
+    /** Tools &gt; Templates &gt; Build Template Bases from My Game Files. */
+    public static void buildBases()
+    {
+        TemplateCatalog catalog = catalog();
+        if (catalog == null) return;
+        if (!toolkit.templates.TemplateBases.gameDataLoaded())
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE,
+                "The screw, sandwich and egg sticker template bases are retail game items, so Toolkit-ATBR builds\n" +
+                "them from your own LBP3 PS4 game files instead of shipping them.\n\n" +
+                "Load your game data first: File > Load > Gamedata > FileDB (.MAP) (blurayguids.map), then\n" +
+                "File > Load > Gamedata > File Archive (.FARC) for your .farc archives. Then run this again.\n\n" +
+                "Bases are saved in " + toolkit.templates.TemplateBases.folder(), TITLE, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        List<String> log;
+        try { log = toolkit.templates.TemplateBases.buildAll(catalog); }
+        finally { Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor()); }
+        boolean failed = log.stream().anyMatch(line -> line.startsWith("FAILED"));
+        JTextArea text = new JTextArea(String.join("\n", log), 10, 70);
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        JOptionPane.showMessageDialog(Toolkit.INSTANCE, new JScrollPane(text), TITLE,
+            failed ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Explains a missing retail base and offers to build the bases. */
+    private static boolean missingBase(Throwable ex)
+    {
+        for (Throwable t = ex; t != null; t = t.getCause())
+            if (t instanceof toolkit.templates.TemplateBases.MissingBaseException missing)
+            {
+                Object[] options = { "Build Template Bases...", "Close" };
+                int choice = JOptionPane.showOptionDialog(Toolkit.INSTANCE, missing.getMessage(), TITLE,
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+                if (choice == 0) buildBases();
+                return true;
+            }
+        return false;
+    }
+
     private static TemplateCatalog catalog()
     {
         try { return TemplateCatalog.load(); }
@@ -446,6 +489,7 @@ public final class TemplateCallbacks
         {
             ex.printStackTrace();
             Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+            if (missingBase(ex)) return;
             StringBuilder message = new StringBuilder("Couldn't make the mod:\n");
             for (Throwable t = ex; t != null; t = t.getCause())
                 message.append("\n").append(t.getClass().getSimpleName()).append(": ").append(t.getMessage());

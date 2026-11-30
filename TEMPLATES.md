@@ -1,8 +1,12 @@
 # New from Template (Toolkit-ATBR, LBP3 PS4)
 
 Templates turn an image, a model or an audio clip into a finished `.mod` for **LittleBigPlanet 3 on PS4**
-in one step. Each template is a retail PS4 item mod (bundled in the jar) whose
-mesh/texture/plan gets swapped for yours. These PS4 rules are always followed:
+in one step. Each template is a PS4 item mod whose mesh/texture/plan gets swapped for yours.
+The retail bases (screw, sandwich, egg sticker) are **not shipped**: they're built from your own
+game data the first time (see [Retail bases](#retail-bases-built-from-your-game-files)). The
+Magic Mouth and Moon Song bases are user-made items bundled in the jar.
+
+These PS4 rules are always followed:
 
 * render assets (textures, materials) go under `gamedata_orbis/`; plans stay under
   `gamedata/` at the retail plan revision;
@@ -36,6 +40,47 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
   then fill in title, description, author, Speex quality (8, what the game records at),
   **Normalize** (peak to -1 dBFS, on by default), gain in dB, an optional icon image and
   **New Magic Mouth with its own GUID**. See [Magic Mouth](#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-mouth-g1572866).
+
+## Retail bases, built from your game files
+
+The Sticker and Model templates sit on three retail LBP3 PS4 items. Toolkit-ATBR doesn't
+ship them; it rips them from the game data you load, by the GUIDs in `templates.json`
+(`retailBases`):
+
+| Base | Plan | Also needs | Used by |
+|------|------|------------|---------|
+| `screw-decoration.mod` | g206492 `decor_screws.plan` | mesh g206489, gmat g206487 | Model (decoration), `screw` material |
+| `sandwich-object.mod` | g597915 `obj_sandwich.plan` | mesh g274124, gmat g274120 | Model (object), `sandwich` material |
+| `sticker-egg.mod` | g600701 `stick_egg.plan` | texture g199328 | Sticker |
+
+Each is built like **Export > Mod (hashinate)**: the plan and everything it references that's
+in your loaded data, with dependencies turned into hashes. Built from the same game data, the
+result has the same resources byte for byte as the bases older builds shipped.
+
+**In the Toolkit window:** File > Load > Gamedata > **FileDB (.MAP)** (`blurayguids.map`), then
+**File Archive (.FARC)** for your archives, then **Tools > Templates > Build Template Bases from
+My Game Files...**. Using a template with game data loaded builds its base on the spot. Without
+game data, the template says which files to load and offers to build the bases.
+
+**Command line:**
+
+```
+java -cp toolkit.jar executables.BuildTemplateBases --map blurayguids.map --farc data.farc [--farc more.farc] [--out <dir>]
+java -cp toolkit.jar executables.NewModFromTemplate sticker egg.png -o egg.mod --map blurayguids.map --farc data.farc
+```
+
+`NewModFromTemplate` exits with code 3 and the same instructions when a base isn't built and
+no game data is given. `NewModFromTemplate list` shows each base as `[built]` / `[not built]`.
+
+**Where they go:** `~/.toolkit-atbr/template-bases/`, or `--bases <dir>`, `$TOOLKIT_ATBR_BASES`,
+or `-Dtoolkit.bases=<dir>`. Never the repository.
+
+**Tests:** `tests/TemplateBasesFromGameData.java` checks a runtime build against the old bases
+kept outside the repo (`TOOLKIT_ATBR_FIXTURES=<dir>`); it uses your real game data when
+`TOOLKIT_ATBR_GAME_MAP` / `TOOLKIT_ATBR_GAME_FARC` are set, otherwise it rebuilds a stand-in map
+and FARC from the fixtures, and prints `SKIP` without fixtures. `tests/GuiTemplateBases.java`
+drives the Tools menu action. `tests/GuiTemplatesAndDependencies.java` skips unless the bases
+are built (or `TOOLKIT_ATBR_FIXTURES` is set).
 
 ## Command line
 
@@ -189,7 +234,8 @@ mod mentions the old clip. `--new-item` gives the plan and clip fresh GUIDs unde
 ## Adding templates
 
 Templates are data: `toolkit/src/main/resources/templates/templates.json` plus the base
-mods beside it. To add more without rebuilding, put a `templates.json` (same layout, base
+mods beside it (only user-made bases are bundled; a base listed in `retailBases` is found in
+the base cache instead). To add more without rebuilding, put a `templates.json` (same layout, base
 paths relative to it) in a `templates` folder next to the jar or in the working directory,
 or pass `--templates <dir>`. An entry with the same `id` replaces a bundled one.
 

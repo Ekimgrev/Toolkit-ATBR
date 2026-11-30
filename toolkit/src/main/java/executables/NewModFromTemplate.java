@@ -30,6 +30,11 @@ public class NewModFromTemplate
 
             Common options:
               --title <text>  --description <text>  --author <text>
+              --map <file> --farc <file>   Your LBP3 PS4 game data (repeatable): the retail bases
+                                       (screw, sandwich, egg sticker) are built from it if they
+                                       aren't in the base cache yet (they aren't shipped)
+              --bases <dir>            Base cache folder (default ~/.toolkit-atbr/template-bases,
+                                       or $TOOLKIT_ATBR_BASES); see BuildTemplateBases
               --template <id>          Template id (see "list"); default: the first of its kind
               --templates <dir>        Also load templates from <dir>/templates.json
 
@@ -84,6 +89,12 @@ public class NewModFromTemplate
             System.err.println("Error: " + ex.getMessage());
             System.exit(1);
         }
+        catch (toolkit.templates.TemplateBases.MissingBaseException ex)
+        {
+            System.err.println("Error: " + ex.getMessage().replace("Tools > Templates > Build Template Bases from My Game " +
+                "Files", "--map/--farc here, or Tools > Templates > Build Template Bases in the GUI"));
+            System.exit(3);
+        }
     }
 
     private static void moon(String[] args) throws Exception
@@ -124,6 +135,21 @@ public class NewModFromTemplate
     {
         String kind = args[0].toLowerCase();
         File templatesDir = null;
+        ArrayList<File> maps = new ArrayList<>(), farcs = new ArrayList<>();
+        ArrayList<String> rest = new ArrayList<>();
+        for (int i = 0; i < args.length; ++i)
+        {
+            if (i + 1 < args.length && args[i].equals("--map")) { maps.add(new File(args[++i])); continue; }
+            if (i + 1 < args.length && args[i].equals("--farc")) { farcs.add(new File(args[++i])); continue; }
+            if (i + 1 < args.length && args[i].equals("--bases"))
+            {
+                System.setProperty(toolkit.templates.TemplateBases.PROPERTY, new File(args[++i]).getAbsolutePath());
+                continue;
+            }
+            rest.add(args[i]);
+        }
+        args = rest.toArray(String[]::new);
+        BuildTemplateBases.loadGameData(maps, farcs);
         for (int i = 1; i < args.length - 1; ++i)
             if (args[i].equals("--templates")) templatesDir = new File(args[i + 1]);
         TemplateCatalog catalog = TemplateCatalog.load(templatesDir);
@@ -144,6 +170,10 @@ public class NewModFromTemplate
             System.out.println("Voice clip templates:");
             for (TemplateCatalog.VoiceTemplate v : catalog.voices)
                 System.out.printf("  %-12s %s%n      %s%n", v.id, v.name, v.verified);
+            System.out.println("Retail bases (built from your game files into " + toolkit.templates.TemplateBases.folder() + "):");
+            for (toolkit.templates.TemplateBases.Spec b : catalog.retailBases)
+                System.out.printf("  %-22s %s%s%n", b.file, b.name,
+                    toolkit.templates.TemplateBases.find(b) != null ? " [built]" : " [not built: --map/--farc or BuildTemplateBases]");
             System.out.println("Moon Song (kind \"moon\"):");
             System.out.printf("  %-12s %s%n      %s%n", "moon-song", "Moon Song (Pod Sackbot Glitch)",
                 "community glitch moon (LBP2 format, plays in LBP3); a Sackbot's Act recording holds the clip");

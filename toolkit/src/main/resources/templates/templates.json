@@ -1,9 +1,9 @@
 {
-  "_comment": "Mod templates. Bases are PS4 LBP3 mods (retail items, except the Magic Mouth, a user-made LBP3 PS4 item); see TEMPLATES.md for the fields and how to add one.",
+  "_comment": "Mod templates. Retail bases (the screw, sandwich and egg sticker) are NOT shipped: they're built at run time from the user's own LBP3 PS4 game data (retailBases, by GUID) into ~/.toolkit-atbr/template-bases. Shipped bases: magic-mouth-voice.mod (grevlar's own item) and moon-song-sackbot.mod (shared with creator qoreqore's permission). See TEMPLATES.md.",
   "models": [
     {
       "id": "decoration",
-      "name": "Decoration (retail PS4 screw, decor_screws.plan)",
+      "name": "Decoration (built from your game files: screw, decor_screws.plan)",
       "decoration": true,
       "base": "screw-decoration.mod",
       "mesh": 206489,
@@ -22,7 +22,7 @@
     },
     {
       "id": "object",
-      "name": "Object (retail PS4 sandwich, obj_sandwich.plan)",
+      "name": "Object (built from your game files: sandwich, obj_sandwich.plan)",
       "decoration": false,
       "base": "sandwich-object.mod",
       "mesh": 274124,
@@ -45,14 +45,14 @@
   "materials": [
     {
       "id": "screw",
-      "name": "Screw (retail PS4 screw.gmat: diffuse + aluminium reflection)",
+      "name": "Screw (from your game files: screw.gmat: diffuse + aluminium reflection)",
       "base": "screw-decoration.mod",
       "gmat": 206487,
       "verified": "Retail PS4 ORBIS gmat. Unchanged, it is what the PS4-tested 3b decoration used; the copy with a new diffuse texture is checked structurally, not in game."
     },
     {
       "id": "sandwich",
-      "name": "Sandwich (retail PS4 sandwich.gmat: diffuse + specular + normal)",
+      "name": "Sandwich (from your game files: sandwich.gmat: diffuse + specular + normal)",
       "base": "sandwich-object.mod",
       "gmat": 274120,
       "verified": "Retail PS4 ORBIS gmat; the copy (diffuse repointed, specular/normal flattened) is checked structurally, not in game."
@@ -61,7 +61,7 @@
   "stickers": [
     {
       "id": "sticker",
-      "name": "Sticker (retail PS4 egg sticker, stick_egg.plan)",
+      "name": "Sticker (built from your game files: egg sticker, stick_egg.plan)",
       "base": "sticker-egg.mod",
       "plan": 600701,
       "maxSize": 512
@@ -84,6 +84,37 @@
       "resourceField": "VoIPResource",
       "warnSeconds": 30,
       "verified": "Base is grevlar's 'Test Voiceclip' Magic Mouth, byte for byte from his LBP3 PS4 Big Profile (plan 30847b3f, rev 0x21803f9; mouth mesh g22542, animation g22545, scripts g18420/g20571/g16361, gibberish list g430169). The first base (a hashinated export missing the mesh) crashed when placed. Generated plans are checked structurally (re-parse, mesh present, clip + DialogueLengthMs), not yet in game."
+    }
+  ],
+  "retailBases": [
+    {
+      "file": "screw-decoration.mod",
+      "name": "Screw decoration (decor_screws.plan)",
+      "plan": 206492,
+      "title": "decor_screws",
+      "requires": [
+        206489,
+        206487
+      ]
+    },
+    {
+      "file": "sandwich-object.mod",
+      "name": "Sandwich object (obj_sandwich.plan)",
+      "plan": 597915,
+      "title": "obj_sandwich",
+      "requires": [
+        274124,
+        274120
+      ]
+    },
+    {
+      "file": "sticker-egg.mod",
+      "name": "Egg sticker (stick_egg.plan)",
+      "plan": 600701,
+      "title": "stick_egg",
+      "requires": [
+        199328
+      ]
     }
   ]
 }
