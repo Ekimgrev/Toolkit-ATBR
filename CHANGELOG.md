@@ -187,7 +187,7 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Moon Song (Pod Sackbot Glitch) template, MOON_SONG.md, tests
+1. `b00fa0e` — Moon Song (Pod Sackbot Glitch) template, MOON_SONG.md, tests
 1. `758c23c` — CHANGELOG: list 92795de
 1. `92795de` — Magic Mouth crash round 2: Speex terminator padding, creator NpId kept, dependency order kept; bisect mods
 1. `e83cf96` — CHANGELOG: list 88d4633
