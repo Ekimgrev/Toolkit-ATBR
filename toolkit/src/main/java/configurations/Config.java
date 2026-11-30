@@ -30,6 +30,8 @@ public class Config
     public List<String> readOnlyPaths = new ArrayList<>();
     /** Paths we have already asked about auto-suggesting read-only. */
     public List<String> readOnlyPromptedPaths = new ArrayList<>();
+    /** Show the welcome popup on launch (unticked with "Don't show this again"). */
+    public boolean showWelcome = true;
 
     public static Profile newProfile()
     {

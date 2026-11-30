@@ -176,6 +176,17 @@ public class Toolkit extends javax.swing.JFrame
         else
             this.toolsMenu.add(quickHashFolder);
 
+        // Help > Welcome / Quickstart (the first-run popup, see WelcomeDialog / QUICKSTART.md).
+        JMenu helpMenu = new JMenu("Help");
+        JMenuItem welcome = new JMenuItem("Welcome / Quickstart");
+        welcome.setToolTipText("First steps, and a link to the Quickstart guide");
+        welcome.addActionListener(e -> new WelcomeDialog(this).setVisible(true));
+        helpMenu.add(welcome);
+        JMenuBar bar = this.getJMenuBar();
+        int debugIndex = -1;
+        for (int i = 0; i < bar.getMenuCount(); i++) if (bar.getMenu(i) == this.debugMenu) debugIndex = i;
+        if (debugIndex >= 0) bar.add(helpMenu, debugIndex); else bar.add(helpMenu);
+
         this.fileDataTabs.addMouseListener(new MouseAdapter()
         {
             public void mousePressed(MouseEvent e) { maybeTabPopup(e); }

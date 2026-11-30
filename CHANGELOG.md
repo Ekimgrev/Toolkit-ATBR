@@ -6,6 +6,16 @@ Current tip: see the commit history below.
 
 ---
 
+## Quickstart guide and first-run welcome popup
+
+- New [QUICKSTART.md](QUICKSTART.md), linked at the top of the README. It covers Java, running the jar, which of your own game files the toolkit needs (`blurayguids.map`, `data.farc`), loading them, browsing, building the template bases, a first template mod, installing/exporting mods, Popit colours and VoIP replace. Every menu path was checked against the menu code.
+- First-run **Welcome** popup (`toolkit.windows.WelcomeDialog`) with five first steps, **Open Quickstart** (opens the GitHub page, or shows the URL and steps without a browser), **Close** and **Don't show this again** (saved as `showWelcome` in `config.json`).
+- New **Help > Welcome / Quickstart** menu reopens it.
+- It's shown only when the app starts through the Launcher: never in CLI tools, headless mode, with `-Dtoolkit.noWelcome` or `$TOOLKIT_ATBR_NO_WELCOME`, or in tests that build the window directly.
+- Test: `tests/GuiWelcome.java`.
+
+---
+
 ## No game files shipped: retail template bases built from your game data
 
 The repo and jars no longer contain files from the LittleBigPlanet games, so Toolkit-ATBR can be shared (code MIT, ennuo's notice kept).
@@ -205,7 +215,10 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — No game files shipped; retail template bases built from your game data
+1. *(this commit)* — Quickstart guide and first-run welcome popup
+1. `975e21a` — README: new main screenshot
+1. `2ee2a07` — README: features section
+1. `305a97c` — No game files shipped; retail template bases built from your game data (history rewritten to remove game files; the hashes below are from before the rewrite)
 1. `29d85e3` — CHANGELOG for the Moon Song template
 1. `b00fa0e` — Moon Song (Pod Sackbot Glitch) template, MOON_SONG.md, tests
 1. `758c23c` — CHANGELOG: list 92795de

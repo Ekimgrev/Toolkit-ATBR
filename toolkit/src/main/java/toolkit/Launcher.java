@@ -19,7 +19,9 @@ public class Launcher
         ResourceSystem.GUI_MODE = true;
         EventQueue.invokeLater(() ->
         {
-            new Toolkit().run(args).setVisible(true); // Tookit() is pulling from toolkit.windows.Toolkit. 
+            Toolkit window = new Toolkit().run(args); // Tookit() is pulling from toolkit.windows.Toolkit.
+            window.setVisible(true);
+            toolkit.windows.WelcomeDialog.maybeShowOnStartup(window);
             // Upon shallow inspection, you CAN copy this twice and there will be scarce problems.
             // Keyword: Scarce. 30 seconds of testing and apparently they... share a console?
             // Also note that the this seems to be designed to never open two Toolkit()s at once, so I think the program is only built like this so that they can do stuff like: The reboot function.

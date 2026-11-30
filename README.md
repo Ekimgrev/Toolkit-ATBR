@@ -2,6 +2,9 @@
 
 ![Toolkit: Alternate Branch](docs/images/toolkit-atbr.png)
 
+> **New here? Start with the [Quickstart guide](QUICKSTART.md)**: install Java, load your own
+> game files, build the template bases and make your first mod in a few minutes.
+
 # About
 
 **Toolkit: Alternate Branch** (Toolkit-ATBR) is an alternate branch of
