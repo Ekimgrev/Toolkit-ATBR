@@ -41,6 +41,24 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
   **Normalize** (peak to -1 dBFS, on by default), gain in dB, an optional icon image and
   **New Magic Mouth with its own GUID**. See [Magic Mouth](#magic-mouth-magic-mouth-base-lbp3-ps4-user-made-mouth-g1572866).
 
+### Review the plans before saving
+
+After a Sticker, Model or Magic Mouth template builds the mod, and before it's written, a
+**Review Plans Before Saving** window lists the plans in it (path, GUID, title, description,
+creator). Select one and use **Edit Details...** (or double-click) to change its item details in
+the plan editor: title, description, creator, icon, category / location keys and tags, item
+type, creation history and so on. **OK** keeps the changes, **Cancel** drops them.
+
+* **Continue** saves the mod with your edits; **Cancel** saves nothing.
+* Only plans you edited are re-saved. Their Thing data is checked to be byte for byte the same,
+  and the dependency table keeps its original order. Unedited plans keep their exact bytes.
+* **Don't ask again** turns the review off. **Tools > Templates > Review Plans Before Saving**
+  turns it back on (stored as `reviewTemplatePlans` in `config.json`).
+* The Moon Song template and the command line (`NewModFromTemplate`) don't show it. It's also
+  skipped headless or with `-Dtoolkit.noPlanReview`.
+* The editor's icon preview may say "No icon available" because the mod isn't open yet; the
+  icon reference itself is shown and kept.
+
 ## Retail bases, built from your game files
 
 The Sticker and Model templates sit on three retail LBP3 PS4 items. Toolkit-ATBR doesn't

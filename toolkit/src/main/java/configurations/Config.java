@@ -32,6 +32,8 @@ public class Config
     public List<String> readOnlyPromptedPaths = new ArrayList<>();
     /** Show the welcome popup on launch (unticked with "Don't show this again"). */
     public boolean showWelcome = true;
+    /** Review the plans in a template mod before it's saved (Tools > Templates > Review Plans Before Saving). */
+    public boolean reviewTemplatePlans = true;
 
     public static Profile newProfile()
     {

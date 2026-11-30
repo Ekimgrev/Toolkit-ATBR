@@ -147,10 +147,80 @@ public class ItemManager extends javax.swing.JFrame
         return newDetails;
     }
 
+    /** Set by {@link #editPlan}: the window the editor lives in, and whether details were saved. */
+    private JDialog modalDialog;
+    private boolean modalSaved;
+
+    /**
+     * Edits a plan's item details in a modal window (used by the template plan review). On close
+     * with changes, asks to keep them; if so they're stored in {@code plan.inventoryData}.
+     *
+     * @return Whether the details were changed
+     */
+    public static boolean editPlan(java.awt.Window owner, RPlan plan)
+    {
+        ItemManager manager = new ItemManager(null, plan);
+        JDialog dialog = new JDialog(owner, "Edit Plan Details", java.awt.Dialog.ModalityType.DOCUMENT_MODAL);
+        dialog.setName("editPlanDetails");
+        manager.modalDialog = dialog;
+        JButton ok = new JButton("OK"), cancel = new JButton("Cancel");
+        ok.setToolTipText("Keep these details for the plan");
+        cancel.setToolTipText("Discard changes to this plan");
+        ok.addActionListener(e ->
+        {
+            InventoryItemDetails details = manager.getNewDetails();
+            if (!details.generateHashCode(manager.revision).equals(manager.originalDetailsHash))
+            {
+                plan.inventoryData = details;
+                manager.modalSaved = true;
+            }
+            dialog.dispose();
+        });
+        cancel.addActionListener(e -> dialog.dispose());
+        JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
+        buttons.add(ok);
+        buttons.add(cancel);
+        JPanel content = new JPanel(new java.awt.BorderLayout());
+        content.add(manager.getContentPane(), java.awt.BorderLayout.CENTER);
+        content.add(buttons, java.awt.BorderLayout.SOUTH);
+        dialog.setContentPane(content);
+        dialog.getRootPane().setDefaultButton(ok);
+        dialog.pack();
+        java.awt.Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        dialog.setSize(Math.min(dialog.getWidth(), screen.width), Math.min(dialog.getHeight(), screen.height));
+        dialog.setLocationRelativeTo(owner);
+        dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+        dialog.addWindowListener(new WindowAdapter()
+        {
+            @Override
+            public void windowClosing(WindowEvent e) { manager.onClosePlan(); }
+        });
+        dialog.setVisible(true);
+        manager.dispose();
+        return manager.modalSaved;
+    }
+
     private void onClosePlan()
     {
         InventoryItemDetails newDetails = this.getNewDetails();
         SHA1 newHash = newDetails.generateHashCode(this.revision);
+
+        if (this.modalDialog != null)
+        {
+            if (!newHash.equals(this.originalDetailsHash))
+            {
+                int result = JOptionPane.showConfirmDialog(this.modalDialog, "Keep your changes to this plan?",
+                    "Pending changes", JOptionPane.YES_NO_CANCEL_OPTION);
+                if (result == JOptionPane.CANCEL_OPTION || result == JOptionPane.CLOSED_OPTION) return;
+                if (result == JOptionPane.YES_OPTION)
+                {
+                    plan.inventoryData = newDetails;
+                    this.modalSaved = true;
+                }
+            }
+            this.modalDialog.dispose();
+            return;
+        }
 
         if (!newHash.equals(this.originalDetailsHash))
         {

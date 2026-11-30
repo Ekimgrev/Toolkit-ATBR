@@ -1,4 +1,4 @@
-# QOL: Quick Hash Folder, `.dec` exports, and read-only files (Toolkit-ATBR, LBP3 PS4)
+# QOL: Quick Hash Folder, Find by GUID, `.dec` exports, and read-only files (Toolkit-ATBR, LBP3 PS4)
 
 These three quality-of-life features live on the local `model-import` branch only.
 
@@ -24,6 +24,20 @@ How it behaves:
 * If the folder has **more than ten plans**, you get a warning. In the GUI you can continue or cancel; the CLI stops unless you pass `--yes`.
 
 This is not the older single-plan **Export as Mod (hashinate)** path: that can rewrite GUID dependencies into hashes if the game files are loaded. Quick Hash Folder never does that.
+
+## Find by GUID
+
+**Edit > Find by GUID...** (**Ctrl+G**) selects an entry in the open FileDB and mod tabs by its
+GUID and scrolls it into view, so the inspector shows it. It looks in the selected tab first, then
+the others, switches to the tab that has it, and clears a search filter that was hiding it.
+
+It accepts `1022588`, `g1022588`, hex (`0xF9A7C`, or hex digits with a letter in them, e.g.
+`f9a7c`) and the 7-bit encoded bytes a GUID is stored as inside resources (`7bit: fc f4 3e`, or
+just the bytes). If nothing has it, it says so: "No entry with GUID g… (0x…) in the N open
+FileDB/mod tabs." FARC archives alone have no GUIDs; load the `.map` (File > Load > Gamedata >
+FileDB (.MAP)). The Edit menu appears once a FileDB, mod or profile tab is open.
+
+The search box's own `res:g1022588` filter still works for showing every row with that GUID.
 
 ## Decompressed exports use `.dec`
 

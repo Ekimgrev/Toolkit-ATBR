@@ -6,6 +6,20 @@ Current tip: see the commit history below.
 
 ---
 
+## Template plan review, Find by GUID
+
+- **Review Plans Before Saving:** after a Sticker, Model or Magic Mouth template builds its mod, and before it's written, a dialog lists the mod's plans. **Edit Details...** opens the existing plan editor (ItemManager) in a modal window, covering title, description, creator, icon, category/location, type and creation history. **Continue** saves and **Cancel** saves nothing.
+  - Only edited plans are re-saved (`toolkit.templates.PlanEdits`): the Thing data must stay byte for byte, and the dependency table keeps its original order. Unedited plans keep their exact bytes.
+  - **Don't ask again** sets `reviewTemplatePlans` to false in `config.json`. **Tools > Templates > Review Plans Before Saving** turns it back on.
+  - It isn't shown for Moon Song, in the CLI, headless, or with `-Dtoolkit.noPlanReview`.
+- **Edit > Find by GUID... (Ctrl+G):** selects and reveals an entry in the open FileDB/mod tabs by GUID.
+  - Accepts decimal, `g`-prefixed, hex (`0xF9A7C`), and 7-bit encoded bytes.
+  - Switches to the tab that has the entry, clears a search filter hiding it, and updates the inspector.
+  - Says clearly when nothing is found, or when nothing is loaded.
+- Tests: `tests/GuiPlanReview.java`, `tests/GuiGuidSearch.java`. `GuiTemplatesAndDependencies` turns the review off for its run.
+
+---
+
 ## Quickstart guide and first-run welcome popup
 
 - New [QUICKSTART.md](QUICKSTART.md), linked at the top of the README. It covers Java, running the jar, which of your own game files the toolkit needs (`blurayguids.map`, `data.farc`), loading them, browsing, building the template bases, a first template mod, installing/exporting mods, Popit colours and VoIP replace. Every menu path was checked against the menu code.
@@ -215,7 +229,8 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Quickstart guide and first-run welcome popup
+1. *(this commit)* — Template plan review, Find by GUID
+1. `41ab39b` — Quickstart guide and first-run welcome popup
 1. `975e21a` — README: new main screenshot
 1. `2ee2a07` — README: features section
 1. `305a97c` — No game files shipped; retail template bases built from your game data (history rewritten to remove game files; the hashes below are from before the rewrite)

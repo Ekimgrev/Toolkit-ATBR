@@ -63,6 +63,7 @@ public class GuiTemplatesAndDependencies
                 }
         Config.initialize();
         Config.instance.useLegacyFileDialogue = true;
+        Config.instance.reviewTemplatePlans = false; // covered by GuiPlanReview (not saved)
         ResourceSystem.GUI_MODE = true;
         EventQueue.invokeAndWait(() -> new Toolkit().run(new String[0]).setVisible(true));
         Toolkit tk = Toolkit.INSTANCE;

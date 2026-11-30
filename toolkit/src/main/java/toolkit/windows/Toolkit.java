@@ -133,7 +133,35 @@ public class Toolkit extends javax.swing.JFrame
                                   "LBP3 PS4 .map and .farc files into your template cache");
         buildBases.addActionListener(e -> TemplateCallbacks.buildBases());
         templateTools.add(buildBases);
+        JCheckBoxMenuItem reviewPlans = new JCheckBoxMenuItem("Review Plans Before Saving",
+            Config.instance == null || Config.instance.reviewTemplatePlans);
+        reviewPlans.setToolTipText("After a template builds a mod, list its plans so you can edit their details " +
+                                   "before it's saved");
+        reviewPlans.addActionListener(e ->
+        {
+            if (Config.instance == null) return;
+            Config.instance.reviewTemplatePlans = reviewPlans.isSelected();
+            Config.save();
+        });
+        templateTools.addMenuListener(new javax.swing.event.MenuListener()
+        {
+            public void menuSelected(javax.swing.event.MenuEvent e)
+            {
+                reviewPlans.setSelected(Config.instance == null || Config.instance.reviewTemplatePlans);
+            }
+            public void menuDeselected(javax.swing.event.MenuEvent e) { }
+            public void menuCanceled(javax.swing.event.MenuEvent e) { }
+        });
+        templateTools.add(reviewPlans);
         this.toolsMenu.add(templateTools);
+
+        // Edit > Find by GUID (Ctrl+G).
+        JMenuItem findGuid = new JMenuItem("Find by GUID...");
+        findGuid.setName("findByGuid");
+        findGuid.setToolTipText("Select an entry in the loaded FileDBs / mods by its GUID (1022588, g1022588, 0xF9A7C)");
+        findGuid.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        findGuid.addActionListener(e -> toolkit.functions.GuidSearch.prompt());
+        this.editMenu.add(findGuid);
 
         this.readOnlyMenuItem = new JCheckBoxMenuItem("Read Only");
         this.readOnlyMenuItem.setToolTipText("Stop Save, Save As over this file, and Install Mod(s) from overwriting it. Use Save As to write a copy somewhere else.");

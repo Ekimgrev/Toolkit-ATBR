@@ -43,6 +43,8 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
   length patched to match.
 - **Moon Song (Pod Sackbot Glitch)** template: puts your audio on the community glitch moon's
   Sackbot recording ([MOON_SONG.md](MOON_SONG.md)).
+- Before a template mod is saved, **Review Plans Before Saving** lets you edit each plan's
+  title, description, creator, icon and category.
 - Templates are data-driven (`templates.json`); extra templates can sit beside the jar.
 
 **VoIP recordings** ([VOIP.md](VOIP.md))
@@ -67,6 +69,7 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
 
 **Quality of life** ([QOL.md](QOL.md))
 - **Tools > Quick Hash Folder...**: pack every plan in a folder into one hash-referenced mod.
+- **Edit > Find by GUID...** (Ctrl+G): jump to an entry by GUID (`1022588`, `g1022588`, `0xF9A7C`).
 - Decompressed exports are named `.dec` (`foo.plan` → `foo.plan.dec`).
 - Per-file **Read Only** flag that blocks accidental in-place writes to game data and saves.
 - **Dependencies tab** with the full right-click menu (Replace, Export, Extract, Delete...);

@@ -46,6 +46,9 @@ The FileDB opens in a tab. Expand the folders to **browse assets**. Selecting an
 details and a preview (textures, item names and icons). Right-click an entry for **Export...**
 (PNG, OBJ/glTF, JSON, Mod...), **Extract...** and **Replace...**.
 
+Know an item's GUID? **Edit > Find by GUID...** (**Ctrl+G**) jumps straight to it
+(`1022588`, `g1022588` or `0xF9A7C`).
+
 ## 5. Build the template bases
 
 The Sticker and Model templates sit on three retail items (a screw, a sandwich and an egg
@@ -68,8 +71,12 @@ More: [TEMPLATES.md](TEMPLATES.md#retail-bases-built-from-your-game-files).
 - **Moon Song (Pod Sackbot Glitch)...**: an audio clip becomes the song the Sackbot plays on
   your moon ([MOON_SONG.md](MOON_SONG.md)).
 
-Fill in the title, description and author, and choose where to save the `.mod`. The result
-window lists what was written and offers to open the mod.
+Fill in the title, description and author, and choose where to save the `.mod`. Before it's
+saved, **Review Plans Before Saving** lists the plans in the mod: select one and click
+**Edit Details...** to change its title, description, creator, icon or category, then
+**Continue** (or **Cancel** to save nothing). Tick **Don't ask again** to skip it; turn it back on
+in **Tools > Templates > Review Plans Before Saving**. The result window lists what was written
+and offers to open the mod.
 More: [TEMPLATES.md](TEMPLATES.md), [MODEL_IMPORT.md](MODEL_IMPORT.md).
 
 ## 7. Install or export mods
@@ -116,5 +123,5 @@ More: [VOIP.md](VOIP.md).
 - [VOIP.md](VOIP.md): voice clips
 - [LITTLE_PROFILE.md](LITTLE_PROFILE.md): the Popit colour editor
 - [PROFILE_RESTORE.md](PROFILE_RESTORE.md): Big Profile to restore mods
-- [QOL.md](QOL.md): Quick Hash Folder, `.dec` exports, Read Only
+- [QOL.md](QOL.md): Quick Hash Folder, Find by GUID, `.dec` exports, Read Only
 - [CHANGELOG.md](CHANGELOG.md): what changed

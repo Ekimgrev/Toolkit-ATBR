@@ -480,9 +480,22 @@ public final class TemplateCallbacks
         Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         ModTemplates.Output result;
         int rows;
+        java.util.List<String> reviewLog = java.util.List.of();
         try
         {
             result = builder.build();
+            // Review the plans before saving (Tools > Templates > Review Plans Before Saving).
+            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+            java.util.List<toolkit.templates.PlanEdits.Entry> plans =
+                toolkit.windows.PlanReviewDialog.review(Toolkit.INSTANCE, result.mod(), output.getName());
+            if (plans == null)
+            {
+                JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Cancelled: " + output.getName() + " wasn't saved.",
+                    TITLE, JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            reviewLog = toolkit.templates.PlanEdits.apply(result.mod(), plans);
             rows = ModTemplates.saveAndCheck(result.mod(), output);
         }
         catch (Exception ex)
@@ -500,6 +513,7 @@ public final class TemplateCallbacks
 
         StringBuilder message = new StringBuilder("Wrote " + output.getName() + " (" + rows + " rows).\n\n");
         for (String line : result.log()) message.append("- ").append(line).append("\n");
+        for (String line : reviewLog) message.append("- ").append(line).append("\n");
         if (!result.warnings().isEmpty())
         {
             message.append("\nWarnings:\n");
