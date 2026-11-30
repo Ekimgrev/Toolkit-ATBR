@@ -10,43 +10,80 @@
 LittleBigPlanet 3 on PS4. It is not the upstream project, and work here is not submitted
 back to LBPHaxMods.
 
-Craftworld Toolkit, which this branch is based on, is an extended version of
-[farctool2](https://github.com/philosophofee/farctool2)
-by [philosophofee](https://github.com/philosophofee/) designed to mod the mainline LittleBigPlanet
-series.
-
-
-A smug basement dweller, [Pacomatic](https://github.com/Pacomatic1), then decided to try forking this and see if he can add quality of life features to auto-import stuff and use bookmarks, because he is extremely lazy but also wants this to be easier for others.
-
-Keyword: Try. I scarcely know Java, do not expect anything because I promise you, you **will** be disappointed. But if you wanna have a go at it, go crazy bud. I believe in you.
+Toolkit-ATBR builds on [Craftworld Toolkit](https://github.com/ennuo/toolkit) by
+[ennuo](https://github.com/ennuo), an extended version of
+[farctool2](https://github.com/philosophofee/farctool2) by
+[philosophofee](https://github.com/philosophofee/) for modding the mainline LittleBigPlanet
+series, and on the craftworld-foolkit fork with quality-of-life work by
+[Pacomatic](https://github.com/Pacomatic1).
 
 # Features
+
+## New in Toolkit-ATBR
+
+**Model import** ([MODEL_IMPORT.md](MODEL_IMPORT.md))
+- Import Wavefront OBJ, glTF 2.0 (`.glb` / `.gltf`) or a toolkit mesh JSON into an LBP mesh
+  with **Replace > Model**, or from the command line (`ImportModel`, `ImportModelToMod`).
+- Takes the skeleton, materials, costume flags and revision from a template mesh, and writes
+  PS4-safe output (`gamedata_orbis` paths, retail-style vertex layout).
+- Scale, fit-size, rotate, center, UV generation, material remaps and bone binding options.
+- An optional diffuse texture is written as PS4 GTF (DXT1/DXT5) with mipmaps.
+
+**New from Template** ([TEMPLATES.md](TEMPLATES.md))
+- **File > New > From Template**: turn an image, a model or an audio clip into a finished
+  LBP3 PS4 `.mod` in one step (also `NewModFromTemplate` on the command line).
+- **Sticker** and **Model** templates (decoration or placeable object, with material
+  choices). Their retail bases are **built from your own game files**: load your
+  `.map` + `.farc`, then **Tools > Templates > Build Template Bases from My Game Files**
+  (or `BuildTemplateBases`).
+- **Magic Mouth** template: your audio becomes a Magic Mouth's voice clip, with the clip
+  length patched to match.
+- **Moon Song (Pod Sackbot Glitch)** template: puts your audio on the community glitch moon's
+  Sackbot recording ([MOON_SONG.md](MOON_SONG.md)).
+- Templates are data-driven (`templates.json`); extra templates can sit beside the jar.
+
+**VoIP recordings** ([VOIP.md](VOIP.md))
+- Decode `.vop` voice clips to WAV, encode audio into them, and swap clips in a mod:
+  **Export > WAV** and **Replace** in the right-click menu, or `VoipTool`.
+- The encoder pads the Speex stream the way the game's own recordings are, which fixed the
+  Magic Mouth crash on PS4, and compensates the codec delay so export → replace → export
+  lines up.
+
+**Little profile editor** ([LITTLE_PROFILE.md](LITTLE_PROFILE.md))
+- **File > Open Little Profile...** opens `.toot` / LITTLEFART saves and edits the four
+  player (Popit) colours with swatches, hex fields and a colour picker; also
+  `LittleProfileTool`.
+- Safe saves: only the colour bytes change, writes are atomic, a timestamped `.bak` is kept,
+  and the result is re-checked after saving.
+
+**Big Profile restore** ([PROFILE_RESTORE.md](PROFILE_RESTORE.md))
+- `ProfileToMods` turns every user-made item and moon level in a Big Profile into organised
+  restore mods; `CheckRestoreMods` verifies them.
+- **Install Mod(s)** puts items and slots back exactly as they were, using the mod's
+  `inventory.json`.
+
+**Quality of life** ([QOL.md](QOL.md))
+- **Tools > Quick Hash Folder...**: pack every plan in a folder into one hash-referenced mod.
+- Decompressed exports are named `.dec` (`foo.plan` → `foo.plan.dec`).
+- Per-file **Read Only** flag that blocks accidental in-place writes to game data and saves.
+- **Dependencies tab** with the full right-click menu (Replace, Export, Extract, Delete...);
+  replacements update the hash chain (texture → material → mesh → plan).
+- Export > Mod with hashinate keeps base-game references it can't load instead of turning
+  them into null references.
+- Parser fixes found on real LBP3 PS4 profiles (quests, live-streaming choice switches) and
+  `CheckModPlatform` / `InspectMesh` helpers.
+
+## From Craftworld Toolkit
 - Read and edit gamedata files and resources from every mainline LittleBigPlanet game
+- Browse FileDBs (`.map`) and FARC archives
 - Texture viewing, exporting, and importing
 - Model exporting to either Wavefront OBJ or glTF 2.0
-- Model importing from Wavefront OBJ, glTF 2.0, or JSON (see [MODEL_IMPORT.md](MODEL_IMPORT.md))
 - Convert inventory items, levels, and other common resources to/from JSON
-- Save editor, edit levels and items in your big profile
+- Save editor: edit levels and items in your Big Profile
 - Pack/Slot editor for modifying story levels and extra content
 - Mod file install/export to both game and save data
-- Quick Hash Folder, `.dec` decompressed exports, and read-only FARCs/profiles (see [QOL.md](QOL.md))
 
-## Plans, assuming I do them 
-First up, I want to understand what this thing is, mainly on account of me being new to Java.
-
-I told you, don't get your hopes up.
-
-But, if I succeed, then I can go to the actual fun:
-- Importing more image formats than PNGs (imports. not exports.)
-- Batch exports/extracts
-- Better auto-detection of all the farcs that a blurayguid wants to use
-- Bookmarks bar for saves and blurayguids (all the stuff you get from profiles)
-- A 'simple mod creation wizard'. Import some files, give it a title and description, and get yourself a `.mod`. 
-If it was not immediately obvious, this is mostly for quality-of-life.
-
-As you can probably imagine, this is very buggy. The old Toolkit wasn't as buggy, but this stuff requires big changes so I'm 100% going to be adding a lot of bugs. If you still want to use it (*thank you~*) I recommend you back up your stuff first.
-
-Even if this wasn't buggy, back up your stuff first. Bugs notwithstanding, you can poretty easily corrupt stuff with this. So be careful!
+Back up your files before editing them: a bad edit can corrupt a save or game data.
 
 # What's bundled
 
