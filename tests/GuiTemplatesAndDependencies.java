@@ -91,8 +91,8 @@ public class GuiTemplatesAndDependencies
                 if (c instanceof JMenuItem m) templates.put(m.getText(), m);
             OUT.println("  From Template: " + templates.keySet());
             check(templates.keySet().equals(new LinkedHashSet<>(List.of("Sticker...", "Model...", "Magic Mouth...",
-                    "Moon Song (Pod Sackbot Glitch)..."))),
-                "From Template has Sticker, Model, Magic Mouth and Moon Song");
+                    "Moon Song (Pod Sackbot Glitch)...", "Custom Shirt (LBP Loves Chile)..."))),
+                "From Template has Sticker, Model, Magic Mouth, Moon Song and Custom Shirt");
 
             if (args.length > 4)
             {

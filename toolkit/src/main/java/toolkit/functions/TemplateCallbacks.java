@@ -149,6 +149,95 @@ public final class TemplateCallbacks
             failed ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
 
+    /** File > New > From Template > Custom Shirt (LBP Loves Chile): every character's shirt, re-textured. */
+    public static void customShirt()
+    {
+        toolkit.templates.ChileShirt.Scan scan;
+        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        try { scan = toolkit.templates.ChileShirt.scan(null); }
+        catch (Exception ex)
+        {
+            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+            error("Custom Shirt (LBP Loves Chile):\n\n" + ex.getMessage().replace(" (CLI: --map/--farc)", "")
+                .replace(" (CLI: or name the plans with --plan g<guid>)", ""));
+            return;
+        }
+        Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+
+        JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Found " + scan.plans().size() + " LBP Loves Chile shirts.\n\n" +
+            "Pick the shirt's base (colour) image next, then the logo image (cancel the logo to keep the print).",
+            TITLE, JOptionPane.INFORMATION_MESSAGE);
+        File baseFile = FileChooser.openFile("shirt.png", "png,jpg,jpeg", false);
+        if (baseFile == null) return;
+        File logoFile = FileChooser.openFile("logo.png", "png,jpg,jpeg", false);
+        BufferedImage baseImage, logoImage = null;
+        try
+        {
+            baseImage = javax.imageio.ImageIO.read(baseFile);
+            if (logoFile != null) logoImage = javax.imageio.ImageIO.read(logoFile);
+        }
+        catch (Exception ex) { baseImage = null; }
+        if (baseImage == null || (logoFile != null && logoImage == null))
+        {
+            error("Couldn't read the image (use PNG or JPG).");
+            return;
+        }
+
+        Form form = new Form();
+        JTextField title = form.text("Title", "Custom Shirt");
+        JTextArea description = form.area("Description", "A one-size-fits-all shirt for every character.");
+        JTextField author = form.text("Author (PSN-style ID)", "");
+        JComboBox<Object> base = textureCombo(scan, scan.base(), false);
+        base.setName("shirtBaseTexture");
+        form.add("Base texture", base);
+        JComboBox<Object> logo = textureCombo(scan, logoImage == null ? null : scan.logo(), true);
+        logo.setName("shirtLogoTexture");
+        form.add("Logo texture", logo);
+        form.note("Your images go into the textures every shirt shares (same size, PS4 GTF): the base is\n" +
+                  "stretched to fill, the logo is fitted with its transparency. Every shirt (one per character)\n" +
+                  "gets new GUIDs, your details and an icon of the logo on the base. Install the mod into your profile.");
+        if (!form.show("New Custom Shirt (LBP Loves Chile)")) return;
+
+        toolkit.templates.ChileShirt.Request request = new toolkit.templates.ChileShirt.Request();
+        request.base = baseImage;
+        request.logo = logoImage;
+        request.details = new ModTemplates.Details(title.getText(), description.getText(), author.getText());
+        if (!(base.getSelectedItem() instanceof toolkit.templates.ChileShirt.Texture b))
+        {
+            error("Pick the base texture.");
+            return;
+        }
+        request.baseTexture = b.guid().getValue();
+        request.logoTexture = logo.getSelectedItem() instanceof toolkit.templates.ChileShirt.Texture l && logoImage != null
+            ? l.guid().getValue() : -1;
+        File output = askOutput(request.details.title);
+        if (output == null) return;
+        final toolkit.templates.ChileShirt.Scan found = scan;
+        run(() -> toolkit.templates.ChileShirt.build(request, found), output);
+    }
+
+    private static JComboBox<Object> textureCombo(toolkit.templates.ChileShirt.Scan scan,
+                                                  toolkit.templates.ChileShirt.Texture selected, boolean optional)
+    {
+        JComboBox<Object> combo = new JComboBox<>();
+        if (optional) combo.addItem("(leave as it is)");
+        for (toolkit.templates.ChileShirt.Texture texture : scan.shared()) combo.addItem(texture);
+        combo.setSelectedItem(selected != null ? selected : combo.getItemAt(0));
+        combo.setRenderer(new DefaultListCellRenderer()
+        {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+                                                          boolean focus)
+            {
+                JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
+                label.setIcon(value instanceof toolkit.templates.ChileShirt.Texture t ?
+                    new ImageIcon(t.preview().getScaledInstance(48, 48, Image.SCALE_SMOOTH)) : null);
+                return label;
+            }
+        });
+        return combo;
+    }
+
     /** Explains a missing retail base and offers to build the bases. */
     private static boolean missingBase(Throwable ex)
     {

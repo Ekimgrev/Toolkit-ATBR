@@ -43,6 +43,8 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
   length patched to match.
 - **Moon Song (Pod Sackbot Glitch)** template: puts your audio on the community glitch moon's
   Sackbot recording ([MOON_SONG.md](MOON_SONG.md)).
+- **Custom Shirt (LBP Loves Chile)** template: your base and logo images on every character's
+  LBP Loves Chile shirt, found in your own game data ([TEMPLATES.md](TEMPLATES.md#custom-shirt-lbp-loves-chile)).
 - Before a template mod is saved, **Review Plans Before Saving** lets you edit each plan's
   title, description, creator, icon and category.
 - Templates are data-driven (`templates.json`); extra templates can sit beside the jar.

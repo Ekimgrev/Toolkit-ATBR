@@ -19,7 +19,8 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
 
 ## In the Toolkit window
 
-**File > New > From Template**, then **Sticker...**, **Model...** or **Magic Mouth...**.
+**File > New > From Template**, then **Sticker...**, **Model...**, **Magic Mouth...**, **Moon Song...** or
+**Custom Shirt (LBP Loves Chile)...** (see [below](#custom-shirt-lbp-loves-chile)).
 
 * **Sticker**: pick a PNG/JPG, then fill in title, description, author (a PSN-style ID)
   and the texture size (512 by default, like the retail sticker). Tick **New sticker with
@@ -329,3 +330,37 @@ The base is the community glitch moon, bundled as `templates/moon-song-sackbot.m
 Act recording, and the recording's length (`offsetBuffer`, `ceil(frames x 0.6)`) follows it. Nothing
 else changes. Clips over 180.3 s warn, and clips over 600 s are refused. How the glitch works and
 how to test it: [MOON_SONG.md](MOON_SONG.md). Test mods are in `templates-samples/moon-song/`.
+
+## Custom Shirt (LBP Loves Chile)
+
+`File > New > From Template > Custom Shirt (LBP Loves Chile)...` or
+
+    java -cp toolkit.jar executables.NewModFromTemplate shirt base.png --logo logo.png -o shirt.mod \
+        --map blurayguids.map --farc data.farc [--farc ...] \
+        [--title "Custom Shirt"] [--description ...] [--author <PSN id>] \
+        [--list] [--plan g<guid> ...] [--base-texture g<guid>] [--logo-texture g<guid>] [--no-logo]
+
+One mod with every character's LBP Loves Chile torso costume, wearing your images. In the
+window: load your game data first (File > Load > Gamedata > FileDB, then the FARCs), then pick
+the base image and the logo image (cancel the logo to keep the print), fill in the details and
+check the base/logo texture pickers (thumbnails), then review the plans and save.
+
+**What it needs from your game data (nothing is shipped):**
+
+| What | Value | Verified |
+| --- | --- | --- |
+| Shirt plans | g953327 `cos_chileshirt_shirt_torso.plan`, g953328 `_q_`, g953329 `_g_`, g953330 `_d_`, g953331 `_b_torso.plan` in `gamedata/lbp3/dlc/chileshirt/palettes/` | zhaxxy's LBP plan browser (LBP3 1.28 plan list); tried first |
+| Title key / category | 865125118 / 3929138272 (torso), type COSTUME, creator The_Station | plan browser and the five copies in a real LBP3 PS4 profile; used to search when the GUIDs above aren't there |
+| Outfits | `*_torso_outfit.plan` g990646-g990650 (category 4111572649) | plan browser; not used |
+| Shared textures | whatever every shirt's materials use (plan > mesh > gmat > texture) | from the profile copies: one 1024 diffuse, one 256 print (also the icon), two plain grey (1024 fabric detail with alpha, 256 fill); retail GUIDs found at run time |
+
+Base guess: the biggest coloured opaque shared texture; logo guess: the most colourful of the
+rest; plain grey textures aren't guessed. Your base is stretched to the original's size, the logo
+fitted (transparency kept, DXT5); both are PS4 GTF with the original's flags when it is GTF.
+References are repointed by hash, every row gets a new GUID and a `custom/shirts/<title>/` path
+(so the game's shirts aren't overridden), and each plan gets your title, description, creator and
+a new icon (logo on base). Install the mod into your profile (Tools > Install Mod(s)).
+
+Errors say what to load when there's no game data, or when the shirts or their textures aren't in
+the loaded `.map`/`.farc`. Tests: `tests/ChileShirtFromGameData.java`, `tests/GuiCustomShirt.java`
+(stand-in data from `tests/MakeChileShirtFixture.java`, kept outside the repo).

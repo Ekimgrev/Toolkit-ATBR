@@ -6,6 +6,16 @@ Current tip: see the commit history below.
 
 ---
 
+## Custom Shirt (LBP Loves Chile) template
+
+- **File > New > From Template > Custom Shirt (LBP Loves Chile)...** and `NewModFromTemplate shirt <base-image> --logo <image> -o out.mod --map ... --farc ...` (`--list` shows what was found). Your base (colour) image and logo image go on every character's LBP Loves Chile torso costume, in one mod.
+- Nothing retail is shipped. The shirts are found in your loaded LBP3 game data: first the known plans g953327-g953331 (`gamedata/lbp3/dlc/chileshirt/palettes/cos_chileshirt_shirt{,_q,_g,_d,_b}_torso.plan`, from zhaxxy's LBP plan browser, LBP3 1.28), otherwise any COSTUME plan with title key 865125118. The textures every shirt's materials share (plan > mesh > gmat > texture) are the candidates; the base guess is the biggest coloured opaque one, the logo guess the most colourful of the rest. Both can be picked (GUI thumbnails, CLI `--base-texture`/`--logo-texture`/`--no-logo`).
+- Your images are encoded at each original's size as PS4 GTF (the original's GTF flags when it is GTF; DXT5 for the logo, keeping transparency). Every reference is repointed by hash, each row gets a new GUID and a `custom/shirts/<title>/` path (the game's shirts aren't overridden), each plan gets your title, description, creator and an icon of the logo on the base. It goes through Review Plans Before Saving.
+- Clear errors when game data isn't loaded or the shirts aren't in it.
+- Tests: `tests/ChileShirtFromGameData.java` and `tests/GuiCustomShirt.java`, against stand-in game data made by `tests/MakeChileShirtFixture.java` from your own profile copies of the shirts (kept outside the repo). `GuiTemplatesAndDependencies` expects the new menu item.
+
+---
+
 ## Template plan review, Find by GUID
 
 - **Review Plans Before Saving:** after a Sticker, Model or Magic Mouth template builds its mod, and before it's written, a dialog lists the mod's plans. **Edit Details...** opens the existing plan editor (ItemManager) in a modal window, covering title, description, creator, icon, category/location, type and creation history. **Continue** saves and **Cancel** saves nothing.
@@ -229,7 +239,8 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Template plan review, Find by GUID
+1. *(this commit)* — Custom Shirt (LBP Loves Chile) template
+1. `142d006` — Template plan review, Find by GUID
 1. `41ab39b` — Quickstart guide and first-run welcome popup
 1. `975e21a` — README: new main screenshot
 1. `2ee2a07` — README: features section

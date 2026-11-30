@@ -27,6 +27,8 @@ public class NewModFromTemplate
               java -cp toolkit.jar executables.NewModFromTemplate model <model> -o <out.mod> [options]
               java -cp toolkit.jar executables.NewModFromTemplate mouth <audio> -o <out.mod> [options]
               java -cp toolkit.jar executables.NewModFromTemplate moon <audio> -o <out.mod> [options]
+              java -cp toolkit.jar executables.NewModFromTemplate shirt <base-image> --logo <image>
+                   -o <out.mod> --map <file> --farc <file> [options]
 
             Common options:
               --title <text>  --description <text>  --author <text>
@@ -70,6 +72,15 @@ public class NewModFromTemplate
               --keep-details           Keep the base moon's name, description and creator exactly
               --base <mod>             Another glitch moon mod to use as the base
             Clips over 180.3 s (the base's) get a warning; over 600 s are refused.
+
+            Custom Shirt options ("shirt": the LBP Loves Chile torso costumes, one per character,
+            re-textured; needs your game data via --map/--farc; --title defaults to "Custom Shirt"):
+              --logo <image>           The logo image (PNG/JPG; transparency is kept)
+              --list                   Only show the shirts and shared textures found, and exit
+              --plan g<guid>           Use this shirt plan instead of searching (repeatable)
+              --base-texture g<guid>   Which shared texture is the shirt base (default: guessed)
+              --logo-texture g<guid>   Which shared texture is the logo (default: guessed)
+              --no-logo                Leave the logo texture as it is
 
             Every ImportModel option that shapes the mesh works too (--fit-size, --rotate,
             --center, --sit, --scale, ...); without any, the template's sizing is used.
@@ -131,6 +142,80 @@ public class NewModFromTemplate
         for (String warning : result.warnings()) System.out.println("  WARNING: " + warning);
     }
 
+    private static long guid(String text)
+    {
+        return Long.decode(text.replaceFirst("(?i)^g", ""));
+    }
+
+    private static void shirt(String[] args) throws Exception
+    {
+        toolkit.templates.ChileShirt.Request request = new toolkit.templates.ChileShirt.Request();
+        File base = null, logo = null, output = null;
+        String title = "Custom Shirt", description = "", author = "";
+        boolean list = false;
+        ArrayList<Long> plans = new ArrayList<>();
+        for (int i = 1; i < args.length; ++i)
+        {
+            switch (args[i])
+            {
+                case "-o", "--output" -> output = new File(args[++i]);
+                case "--title" -> title = args[++i];
+                case "--description" -> description = args[++i];
+                case "--author" -> author = args[++i];
+                case "--logo" -> logo = new File(args[++i]);
+                case "--list" -> list = true;
+                case "--plan" -> plans.add(guid(args[++i]));
+                case "--base-texture" -> request.baseTexture = guid(args[++i]);
+                case "--logo-texture" -> request.logoTexture = guid(args[++i]);
+                case "--no-logo" -> request.logoTexture = -1;
+                case "--templates" -> ++i;
+                default ->
+                {
+                    if (args[i].startsWith("-") || base != null) throw new IllegalArgumentException("Unknown argument: " + args[i]);
+                    base = new File(args[i]);
+                }
+            }
+        }
+        toolkit.templates.ChileShirt.Scan scan;
+        try { scan = toolkit.templates.ChileShirt.scan(plans.stream().mapToLong(Long::longValue).toArray()); }
+        catch (toolkit.templates.ChileShirt.ShirtException ex)
+        {
+            System.err.println("Error: " + ex.getMessage().replace(" (CLI: --map/--farc)", "").replace("File > Load > " +
+                "Gamedata > FileDB (.MAP) (blurayguids.map), then File Archive (.FARC) for your .farc archives",
+                "--map <blurayguids.map> --farc <file.farc>"));
+            System.exit(3);
+            return;
+        }
+        if (list)
+        {
+            for (String line : scan.log()) System.out.println(line);
+            return;
+        }
+        if (base == null) throw new IllegalArgumentException("The shirt base image is required (shirt <base-image> --logo <image> -o <out.mod>)");
+        if (output == null) throw new IllegalArgumentException("-o <out.mod> is required");
+        request.base = readImage(base);
+        if (logo != null) request.logo = readImage(logo);
+        else if (request.logoTexture >= 0)
+        {
+            request.logoTexture = -1;
+            System.out.println("  (no --logo: the logo texture is left as it is)");
+        }
+        request.details = new ModTemplates.Details(title, description, author);
+        ModTemplates.Output result = toolkit.templates.ChileShirt.build(request, scan);
+        for (String line : result.log()) System.out.println("  " + line);
+        for (String warning : result.warnings()) System.out.println("  warning: " + warning);
+        int rows = ModTemplates.saveAndCheck(result.mod(), output);
+        System.out.println("Wrote " + output + " (" + rows + " rows, all with data)");
+    }
+
+    private static java.awt.image.BufferedImage readImage(File file) throws java.io.IOException
+    {
+        if (!file.isFile()) throw new IllegalArgumentException("No such file: " + file);
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(file);
+        if (image == null) throw new IllegalArgumentException(file + " isn't an image Java can read (use PNG or JPG)");
+        return image;
+    }
+
     private static void run(String[] args) throws Exception
     {
         String kind = args[0].toLowerCase();
@@ -177,13 +262,18 @@ public class NewModFromTemplate
             System.out.println("Moon Song (kind \"moon\"):");
             System.out.printf("  %-12s %s%n      %s%n", "moon-song", "Moon Song (Pod Sackbot Glitch)",
                 "community glitch moon (LBP2 format, plays in LBP3); a Sackbot's Act recording holds the clip");
+            System.out.println("Custom Shirt (kind \"shirt\"):");
+            System.out.printf("  %-12s %s%n      %s%n", "chile-shirt", "Custom Shirt (LBP Loves Chile)",
+                "every character's LBP Loves Chile torso costume with your base and logo images; found in your " +
+                "game data (--map/--farc), not shipped");
             return;
         }
         if (args.length < 2) throw new IllegalArgumentException("Missing input file");
         if (kind.equals("voice")) kind = "mouth";
         if (kind.equals("moon") || kind.equals("moon-song")) { moon(args); return; }
+        if (kind.equals("shirt") || kind.equals("custom-shirt")) { shirt(args); return; }
         if (!kind.equals("sticker") && !kind.equals("model") && !kind.equals("mouth"))
-            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model, mouth, moon or list)");
+            throw new IllegalArgumentException("Unknown template kind \"" + args[0] + "\" (sticker, model, mouth, moon, shirt or list)");
 
         File input = new File(args[1]);
         File output = null, texture = null, iconImage = null;

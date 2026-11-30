@@ -70,6 +70,9 @@ More: [TEMPLATES.md](TEMPLATES.md#retail-bases-built-from-your-game-files).
 - **Magic Mouth...**: an audio clip becomes a Magic Mouth's voice.
 - **Moon Song (Pod Sackbot Glitch)...**: an audio clip becomes the song the Sackbot plays on
   your moon ([MOON_SONG.md](MOON_SONG.md)).
+- **Custom Shirt (LBP Loves Chile)...**: pick a base (colour) image and a logo; every
+  character's LBP Loves Chile shirt gets them. Needs your LBP3 `.map` + `.farc` loaded (the
+  shirts come from your game data). Install the mod into your profile.
 
 Fill in the title, description and author, and choose where to save the `.mod`. Before it's
 saved, **Review Plans Before Saving** lists the plans in the mod: select one and click

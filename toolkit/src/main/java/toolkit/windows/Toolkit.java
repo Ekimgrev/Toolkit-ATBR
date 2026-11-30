@@ -122,7 +122,12 @@ public class Toolkit extends javax.swing.JFrame
         fromTemplate.add(templateSticker);
         fromTemplate.add(templateModel);
         fromTemplate.add(templateMouth);
+        JMenuItem templateShirt = new JMenuItem("Custom Shirt (LBP Loves Chile)...");
+        templateShirt.setToolTipText("Your base and logo images on every character's LBP Loves Chile shirt " +
+                                     "(needs your LBP3 game data loaded)");
+        templateShirt.addActionListener(e -> TemplateCallbacks.customShirt());
         fromTemplate.add(templateMoon);
+        fromTemplate.add(templateShirt);
         this.menuFileMenu.addSeparator();
         this.menuFileMenu.add(fromTemplate);
 
@@ -841,6 +846,7 @@ public class Toolkit extends javax.swing.JFrame
                     this.entryContext.add(this.renameFolder);
             }
         }
+
 
         if (contextSize != this.entryContext.getComponentCount())
         {
