@@ -85,6 +85,7 @@ import java.util.regex.Pattern;
 public class Toolkit extends javax.swing.JFrame
 {
     public static Toolkit INSTANCE; // INSTANCE is basically "this"
+    private JMenuItem exportFolderPlansContext;
     private boolean isTreeRowSelected = false; // Multi-select is gonna be terrifying  <:{
 
     /**
@@ -847,6 +848,18 @@ public class Toolkit extends javax.swing.JFrame
             }
         }
 
+        // Right-click a folder: every plan under it in one hash-referenced mod.
+        if (isFolder && !isDependencyTree && ResourceSystem.canExtract())
+        {
+            if (this.exportFolderPlansContext == null)
+            {
+                this.exportFolderPlansContext = new JMenuItem("Export Plans as Mod (Hash)...");
+                this.exportFolderPlansContext.setToolTipText("Every plan in this folder in one mod, each gathered " +
+                    "like Export > Mod > Hash");
+                this.exportFolderPlansContext.addActionListener(e -> toolkit.functions.FolderPlanExport.exportSelectedFolder());
+            }
+            this.entryContext.add(this.exportFolderPlansContext);
+        }
 
         if (contextSize != this.entryContext.getComponentCount())
         {

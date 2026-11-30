@@ -1,4 +1,4 @@
-# QOL: Quick Hash Folder, Find by GUID, `.dec` exports, and read-only files (Toolkit-ATBR, LBP3 PS4)
+# QOL: Quick Hash Folder, Export Plans as Mod from a folder, Find by GUID, `.dec` exports, and read-only files (Toolkit-ATBR, LBP3 PS4)
 
 These three quality-of-life features live on the local `model-import` branch only.
 
@@ -24,6 +24,23 @@ How it behaves:
 * If the folder has **more than ten plans**, you get a warning. In the GUI you can continue or cancel; the CLI stops unless you pass `--yes`.
 
 This is not the older single-plan **Export as Mod (hashinate)** path: that can rewrite GUID dependencies into hashes if the game files are loaded. Quick Hash Folder never does that.
+
+## Export Plans as Mod (Hash) from a game data folder
+
+Right-click a **folder** in a loaded FileDB's asset tree (for example
+`gamedata/lbp3/dlc/chileshirt/palettes`) > **Export Plans as Mod (Hash)...**. Every `.plan` in that
+folder goes into one mod, each gathered exactly like **Export > Mod > Hash** does for a single plan
+(the plan and everything it uses, referenced by hash, from the loaded `.map` + `.farc`).
+
+- If the folder has subfolders, it asks whether to include their plans too.
+- Non-plans in the folder are skipped (the result says how many).
+- More than 10 plans: it asks before exporting.
+- The mod is titled after the folder; pick where to save it.
+
+![Folder right-click menu](docs/images/folder-export-plans-menu.png)
+
+This works on the game data tree. **Tools > Quick Hash Folder...** (above) is still there for a
+folder of plan files on disk. Test: `tests/GuiFolderPlanExport.java`.
 
 ## Find by GUID
 

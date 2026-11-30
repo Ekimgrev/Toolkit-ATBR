@@ -6,6 +6,15 @@ Current tip: see the commit history below.
 
 ---
 
+## Export Plans as Mod (Hash) from a game data folder (ALM-11)
+
+- Quick Hash Folder only worked on a folder of files on disk, while what was wanted is the game data tree. Now you can right-click a **folder** in a loaded FileDB's asset tree (eg. `gamedata/lbp3/dlc/chileshirt/palettes`, which only showed New... / New Folder before) > **Export Plans as Mod (Hash)...** (`toolkit.functions.FolderPlanExport`).
+- Every `.plan` under it goes into one mod, each gathered like **Export > Mod > Hash** (`Resources.hashinate`). It asks whether to include subfolders (when there are any), skips non-plans, and asks first when there are more than 10 plans.
+- **Tools > Quick Hash Folder...** is unchanged.
+- Test: `tests/GuiFolderPlanExport.java` (the menu, subfolders yes/no, the non-plan skipped, the 10-plan warning, Quick Hash Folder still in Tools). Screenshot: `docs/images/folder-export-plans-menu.png`.
+
+---
+
 ## Custom Shirt (LBP Loves Chile) template
 
 - **File > New > From Template > Custom Shirt (LBP Loves Chile)...** and `NewModFromTemplate shirt <base-image> --logo <image> -o out.mod --map ... --farc ...` (`--list` shows what was found). Your base (colour) image and logo image go on every character's LBP Loves Chile torso costume, in one mod.
@@ -239,7 +248,8 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Custom Shirt (LBP Loves Chile) template
+1. *(this commit)* — Export Plans as Mod (Hash) from a game data folder (ALM-11)
+1. `d29a4de` — Custom Shirt (LBP Loves Chile) template
 1. `142d006` — Template plan review, Find by GUID
 1. `41ab39b` — Quickstart guide and first-run welcome popup
 1. `975e21a` — README: new main screenshot
