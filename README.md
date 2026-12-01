@@ -10,6 +10,7 @@ I won't try to hide it;
 This tool was made with AI, starting with [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) as a base.
 I'm sorry to anybody who dislikes that sort of thing. This tool is being developed with the idea of making modding more
 accessible to the community as a whole.
+Also, ignore my dads other repositories. This isn't my GitHub account.
 
 # About
 
