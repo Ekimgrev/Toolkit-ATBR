@@ -83,3 +83,10 @@ A lock (`🔒`) appears on the tab title, and in front of the path in the Archiv
 When a file is read-only, **Save**, **Save As** *over that same path*, **Tools > Install Mod(s)** into it, and any other in-place write (including Archive Manager **Save**, merging into that FARC, or an integrity-check rewrite) are blocked with a message. **Save As** to a *different* path is allowed, and the copy is not automatically marked read-only.
 
 When you load something that looks like base game data (`data.farc`, a `blurayguids*.map`, or a `.farc` / `.map` inside a `gamedata` / `gamedata_orbis` folder), the toolkit *offers* to mark it read-only. It never forces it, and it won't ask about that path again.
+
+## Tooltips
+
+Hover over the less obvious menu items, the inspector rows (GUID, GUID (Hex), GUID (7-bit),
+Revision...), the item details (LAMS vs String, Location, Category), the Dependencies tab, the
+template dialog fields and the Compressinator flags for a short explanation of what each does.
+Test: `tests/GuiTooltips.java`.

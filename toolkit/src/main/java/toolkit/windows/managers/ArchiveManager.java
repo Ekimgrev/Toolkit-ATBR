@@ -162,6 +162,7 @@ public class ArchiveManager extends javax.swing.JDialog
         Fart archive = ResourceSystem.getArchives().get(index);
         JPopupMenu popup = new JPopupMenu();
         JCheckBoxMenuItem item = new JCheckBoxMenuItem("Read Only");
+        item.setToolTipText("Stop the toolkit from saving over this archive file");
         item.setSelected(ReadOnlyFiles.isReadOnly(archive.getFile()));
         item.addActionListener(ev ->
         {

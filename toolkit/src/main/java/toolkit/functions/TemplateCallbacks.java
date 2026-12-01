@@ -640,14 +640,53 @@ public final class TemplateCallbacks
         final JPanel panel = new JPanel(new GridBagLayout());
         int row = 0;
 
+        /** Tooltips by field label, or by the start of a checkbox's text. */
+        static final java.util.Map<String, String> TIPS = java.util.Map.ofEntries(
+            java.util.Map.entry("Title", "The item's name in the inventory (also the mod's title)"),
+            java.util.Map.entry("Description", "The item's description in the inventory"),
+            java.util.Map.entry("Author (PSN-style ID)", "Saved as the item's creator: 3-16 letters, digits, - or _. " +
+                "Leave blank to keep the template's; anything else is skipped with a warning"),
+            java.util.Map.entry("Speex quality", "Voice encoding quality, 0-8. 8 is what the game records at"),
+            java.util.Map.entry("Gain (dB, after normalizing)", "Make the clip louder (+) or quieter (-), in dB"),
+            java.util.Map.entry("Icon image (optional, PNG/JPG)", "A new inventory icon; leave blank to keep the template's"),
+            java.util.Map.entry("Texture size", "Largest side of the sticker texture in pixels (512 matches the retail sticker)"),
+            java.util.Map.entry("Plan GUID (scratch template only)", "Only for the scratch sticker template: the GUID its plan gets"),
+            java.util.Map.entry("Template", "Which template the item is built from"),
+            java.util.Map.entry("Texture (PNG/JPG)", "The model's texture, put on the model with its UVs (top-left origin)"),
+            java.util.Map.entry("Material", "copy: the template's material with your texture; base: the template's untouched; " +
+                "a preset; or a gmat GUID from your game"),
+            java.util.Map.entry("Material GUID", "The GUID of a PS4 gmat in your loaded game data (used when Material is a GUID)"),
+            java.util.Map.entry("Largest side (game units)", "Scale the model so its largest side is this long; blank uses the template's size"),
+            java.util.Map.entry("Base texture", "Which shared shirt texture gets your base image (stretched to fill, same size)"),
+            java.util.Map.entry("Logo texture", "Which shared shirt texture gets your logo (fitted, transparency kept), or leave it as it is"),
+            java.util.Map.entry("Normalize", "Scale the clip so its loudest peak is at -1 dBFS before the gain"),
+            java.util.Map.entry("Keep the base moon", "Don't change the base moon's name, description or creator"),
+            java.util.Map.entry("New ", "Give the item new GUIDs so it's added to your inventory when installed, instead of " +
+                "replacing the template's item"),
+            java.util.Map.entry("Use as a decoration", "Ticked: a decoration stuck on surfaces (screw template). Unticked: a placeable object (sandwich template)"),
+            java.util.Map.entry("The model is Y-up", "Rotate a Y-up model (most OBJ/glTF exports) so it stands up in game"));
+
+        static String tip(String label, JComponent field)
+        {
+            if (TIPS.containsKey(label)) return TIPS.get(label);
+            if (field instanceof AbstractButton button && label.isEmpty())
+                for (var entry : TIPS.entrySet())
+                    if (button.getText().startsWith(entry.getKey())) return entry.getValue();
+            return null;
+        }
+
         void add(String label, JComponent field)
         {
+            String tooltip = tip(label, field);
+            if (tooltip != null && field.getToolTipText() == null) field.setToolTipText(tooltip);
             GridBagConstraints c = new GridBagConstraints();
             c.gridy = row++;
             c.insets = new Insets(3, 3, 3, 3);
             c.anchor = GridBagConstraints.WEST;
             c.gridx = 0;
-            panel.add(new JLabel(label), c);
+            JLabel name = new JLabel(label);
+            name.setToolTipText(tooltip);
+            panel.add(name, c);
             c.gridx = 1;
             c.fill = GridBagConstraints.HORIZONTAL;
             c.weightx = 1;
@@ -667,6 +706,7 @@ public final class TemplateCallbacks
             area.setLineWrap(true);
             area.setWrapStyleWord(true);
             JScrollPane scroll = new JScrollPane(area);
+            area.setToolTipText(TIPS.get(label));
             GridBagConstraints c = new GridBagConstraints();
             c.gridy = row++;
             c.insets = new Insets(3, 3, 3, 3);

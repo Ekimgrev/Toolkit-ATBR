@@ -104,6 +104,7 @@ public class Toolkit extends javax.swing.JFrame
         ResourceSystem.TriggerEntryReplaced = DependencyContext::entryReplaced;
 
         this.initComponents(); 
+        this.addTooltips();
 
         // File > New > From Template (see TemplateCallbacks / TEMPLATES.md).
         JMenu fromTemplate = new JMenu("From Template");
@@ -416,6 +417,89 @@ public class Toolkit extends javax.swing.JFrame
         }
     };
 
+    /** Short, plain-language tooltips for the less obvious items (QOL: "Tooltips for the less obvious"). */
+    private void addTooltips()
+    {
+        // File > New
+        newModernDB.setToolTipText("A new, empty LBP3 FileDB (.map) to add entries to");
+        newLegacyDB.setToolTipText("A new, empty LBP1/LBP2 FileDB (.map)");
+        newVitaDB.setToolTipText("A new, empty LBP Vita FileDB (.map)");
+        createFileArchive.setToolTipText("A new, empty file archive (.farc) that new and replaced data can be saved into");
+        newMod.setToolTipText("A new, empty mod to add entries to");
+        // File > Load
+        loadDB.setToolTipText("Your game's GUID map (eg. blurayguids.map): the tree of every game file by path and GUID. " +
+                              "Load the .farc archives too to see their data");
+        loadArchive.setToolTipText("A game data archive (.farc) holding file data by hash; the loaded FileDB's entries read their data from it");
+        loadBigProfile.setToolTipText("A big profile (bigfart): your saved items, levels and slots");
+        loadProfileBackup.setToolTipText("A profile backup folder (BIG0, BIG1, ... files)");
+        loadVitaProfile.setToolTipText("A Vita profile folder (bigfart files), opened read-only");
+        loadMod.setToolTipText("Open a .mod file to browse or edit it");
+        // Mod / profile / tools
+        openModMetadata.setToolTipText("Edit the mod's title, author, description, version and icon");
+        installProfileMod.setToolTipText("Add the contents of one or more .mod files (items, data and inventory entries) " +
+                                         "to the profile or database that's selected");
+        remapDatabaseContext.setToolTipText("Apply a .remap file to this FileDB: listed GUIDs get the new GUID and path");
+        convertTexture.setToolTipText("Convert a PNG/JPG to a game texture (.tex) file");
+        decompressResource.setToolTipText("Decompress a resource file on disk so its raw data can be read (saved as .dec)");
+        collectAllItemDependencies.setToolTipText("Debug: list the dependencies of every .plan in the selected FileDB");
+        collectAllLevelDependencies.setToolTipText("Debug: list the dependencies of every level (.bin) in the selected FileDB");
+        customCollector.setToolTipText("Debug: list the dependencies of every file with an extension you type");
+        // Entry context menu
+        changeResourceRevisionGroup.setToolTipText("Re-save this resource in another game's format (revision)");
+        changeResourceRevisionLBP1Context.setToolTipText("Re-save in the LBP1 format");
+        changeResourceRevisionLBP2Context.setToolTipText("Re-save in the LBP2 format");
+        changeResourceRevisionLBP3Context.setToolTipText("Re-save in the LBP3 format");
+        newStickerContext.setToolTipText("A new texture entry from a PNG/JPG");
+        replaceJSONContext.setToolTipText("Replace this resource with one rebuilt from a JSON file (eg. one exported with Export > JSON)");
+        // Item details panel
+        LAMSMetadata.setToolTipText("Show the plan's raw translation keys (LAMS) for title, description, location and category");
+        StringMetadata.setToolTipText("Show readable text: a user-made item's own name and description, or retail keys " +
+                                      "translated with a loaded translation table");
+        String location = "Which inventory page the item is in (a translation key; shown as text with String and a loaded translation table)";
+        String category = "Which group within that page (a translation key; shown as text with String and a loaded translation table)";
+        locationLabel.setToolTipText(location);
+        locationField.setToolTipText(location);
+        categoryLabel.setToolTipText(category);
+        categoryField.setToolTipText(category);
+        creatorLabel.setToolTipText("The PSN ID saved as the item's creator");
+        creatorField.setToolTipText("The PSN ID saved as the item's creator");
+        iconLabel.setToolTipText("The texture shown for the item in the inventory");
+        // Dependencies tab
+        for (int i = 0; i < entryModifiers.getTabCount(); i++)
+            if ("Dependencies".equals(entryModifiers.getTitleAt(i)))
+                entryModifiers.setToolTipTextAt(i, "What the selected resource uses. Right-click one for the same menu as the asset tree " +
+                    "(export, replace, edit...); in a mod, replacing it also repoints whatever referenced its old hash");
+        // Inspector: per-row tooltips
+        java.util.Map<String, String> fields = java.util.Map.of(
+            "Path", "Where the entry sits in the database",
+            "Timestamp", "When the entry was last changed, as saved in the database",
+            "SHA1", "The hash of the entry's data; hash references point at data by this value",
+            "Size", "The data's size in bytes",
+            "GUID", "The entry's ID; GUID references (gNNNN) point at it, whatever data it holds",
+            "GUID (Hex)", "The same GUID in hexadecimal",
+            "GUID (7-bit)", "The GUID as stored inside resources (7-bit variable-length bytes); Find by GUID accepts it with 7bit:",
+            "Revision", "The resource's format revision (head); it says which game version wrote it");
+        guiMetadataTable.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer()
+        {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                                    boolean focus, int row, int column)
+            {
+                java.awt.Component c = super.getTableCellRendererComponent(table, value, selected, focus, row, column);
+                setToolTipText(fields.get(String.valueOf(table.getModel().getValueAt(row, 0))));
+                return c;
+            }
+        });
+    }
+
+    /** Tooltips for the inspector rows (for tests). */
+    public String metadataTooltip(int row)
+    {
+        java.awt.Component c = guiMetadataTable.getCellRenderer(row, 0).getTableCellRendererComponent(guiMetadataTable,
+            guiMetadataTable.getValueAt(row, 0), false, false, row, 0);
+        return c instanceof JComponent j ? j.getToolTipText() : null;
+    }
+
     private void checkForChanges()
     {
         for (FileData data : ResourceSystem.getDatabases())
@@ -462,6 +546,7 @@ public class Toolkit extends javax.swing.JFrame
         if (data == null || data.getFile() == null) return;
         JPopupMenu popup = new JPopupMenu();
         JCheckBoxMenuItem item = new JCheckBoxMenuItem("Read Only");
+        item.setToolTipText("Stop Save, Save As over this file, and Install Mod(s) from overwriting it");
         item.setSelected(ReadOnlyFiles.isReadOnly(data.getFile()));
         item.addActionListener(ev ->
         {

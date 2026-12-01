@@ -6,6 +6,20 @@ Current tip: see the commit history below.
 
 ---
 
+## Tooltips for the less obvious
+
+- Short, plain-language tooltips, each checked against what the code does:
+  - **Menus:** File > New (FileDB types, File Archive, Mod); File > Load (FileDB, File Archive, Big Profile, Profile Backup, Vita Profile, Mod); Mod > Edit; Install Mod(s); Remap; PNG/JPG to TEX; Decompress Resource; the debug collectors; Change Revision; New > Sticker; Replace > JSON; the Read Only popups. Templates, Build Template Bases, Review Plans, Find by GUID, Quick Hash Folder, Export > Mod modes, Replace > Model/VoIP and folder Export Plans as Mod already had one.
+  - **Item details:** LAMS vs String, Location, Category, Creator, Icon.
+  - **Inspector:** a tooltip on every row (Path, Timestamp, SHA1, Size, GUID, GUID (Hex), GUID (7-bit), Revision).
+  - **Dependencies tab:** what it shows, and that right-click gives the asset tree's menu.
+  - **Template dialogs:** every field and checkbox (title, author rules, Speex quality, gain, texture size, material, sizing, new-item GUIDs, shirt textures...).
+  - **Compressinator:** compression flags (zlib, integers, vectors, matrices) and branch.
+- The little profile editor already had tooltips on every colour row.
+- Test: `tests/GuiTooltips.java` (a sample of menu items, every inspector row, the Dependencies tab).
+
+---
+
 ## Export Plans as Mod (Hash) from a game data folder (ALM-11)
 
 - Quick Hash Folder only worked on a folder of files on disk, while what was wanted is the game data tree. Now you can right-click a **folder** in a loaded FileDB's asset tree (eg. `gamedata/lbp3/dlc/chileshirt/palettes`, which only showed New... / New Folder before) > **Export Plans as Mod (Hash)...** (`toolkit.functions.FolderPlanExport`).
@@ -249,7 +263,9 @@ Related side work (not in the toolkit jar): LBP asset / FISH reference Pages, an
 
 ## Commit history (newest first)
 
-1. *(this commit)* — Export Plans as Mod (Hash) from a game data folder (ALM-11)
+1. *(this commit)* — Tooltips for the less obvious
+1. `b1ba364` — Custom Shirt: verified LBP3 shirt textures as defaults
+1. `42fecd5` — Export Plans as Mod (Hash) from a game data folder (ALM-11)
 1. `d29a4de` — Custom Shirt (LBP Loves Chile) template
 1. `142d006` — Template plan review, Find by GUID
 1. `41ab39b` — Quickstart guide and first-run welcome popup

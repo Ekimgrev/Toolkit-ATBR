@@ -215,6 +215,7 @@ public class Compressinator extends javax.swing.JFrame
         revisionSpinner.setModel(new javax.swing.SpinnerNumberModel(306, 306, null, 1));
 
         branchLabel.setText("Branch:");
+        branchLabel.setToolTipText("The branch (eg. Leerdammer, Vita) and its revision, for revisions that have one");
         branchLabel.setMaximumSize(new java.awt.Dimension(105, 16));
         branchLabel.setMinimumSize(new java.awt.Dimension(105, 16));
         branchLabel.setPreferredSize(new java.awt.Dimension(105, 16));
@@ -222,30 +223,35 @@ public class Compressinator extends javax.swing.JFrame
         branchSpinner.setModel(new javax.swing.SpinnerNumberModel(0, 0, 65535, 1));
 
         compressionFlagsLabel.setText("Compression Flags:");
+        compressionFlagsLabel.setToolTipText("How the resource's data is packed; match the game and revision it is for");
         compressionFlagsLabel.setMaximumSize(new java.awt.Dimension(105, 16));
         compressionFlagsLabel.setMinimumSize(new java.awt.Dimension(105, 16));
         compressionFlagsLabel.setPreferredSize(new java.awt.Dimension(105, 16));
 
         zlibCheckbox.setSelected(true);
         zlibCheckbox.setText("Zlib");
+        zlibCheckbox.setToolTipText("Zlib-compress the data");
         zlibCheckbox.setMaximumSize(new java.awt.Dimension(50, 20));
         zlibCheckbox.setMinimumSize(new java.awt.Dimension(50, 20));
         zlibCheckbox.setPreferredSize(new java.awt.Dimension(50, 20));
 
         integersCheckbox.setSelected(true);
         integersCheckbox.setText("Integers");
+        integersCheckbox.setToolTipText("Store 32/64-bit integers as variable-length (uleb128) numbers");
         integersCheckbox.setMaximumSize(new java.awt.Dimension(70, 20));
         integersCheckbox.setMinimumSize(new java.awt.Dimension(70, 20));
         integersCheckbox.setPreferredSize(new java.awt.Dimension(70, 20));
 
         matrixCheckbox.setSelected(true);
         matrixCheckbox.setText("Matrix");
+        matrixCheckbox.setToolTipText("Store 4x4 matrices with a flag saying which parts are written");
         matrixCheckbox.setMaximumSize(new java.awt.Dimension(60, 20));
         matrixCheckbox.setMinimumSize(new java.awt.Dimension(60, 20));
         matrixCheckbox.setPreferredSize(new java.awt.Dimension(60, 20));
 
         vectorsCheckbox.setSelected(true);
         vectorsCheckbox.setText("Vectors");
+        vectorsCheckbox.setToolTipText("Store arrays as variable-length data");
         vectorsCheckbox.setMaximumSize(new java.awt.Dimension(70, 20));
         vectorsCheckbox.setMinimumSize(new java.awt.Dimension(70, 20));
         vectorsCheckbox.setPreferredSize(new java.awt.Dimension(70, 20));
