@@ -4,6 +4,10 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.2.0
+
 ### Quality of life
 
 - **Edit in External Editor:** right-click a texture (`.tex` / PS4 GTF) to open it as a PNG in your image editor; every save re-imports it with the original format and flags.
