@@ -41,7 +41,7 @@ public class GuiTooltips
         OUT.println("  menu items with tooltips: " + counts[0] + " of " + counts[1]);
         for (String item : List.of("FileDB (.MAP)", "File Archive (.FARC)", "Big Profile", "Little Profile (.toot / littlefart)...",
                                    "Install Mod(s)", "Quick Hash Folder...", "Find by GUID...", "Build Template Bases from My Game Files...",
-                                   "Review Plans Before Saving", "Custom Shirt (LBP Loves Chile)...", "Moon Song (Pod Sackbot Glitch)...",
+                                   "Custom Shirt (LBP Loves Chile)...", "Moon Song (Pod Sackbot Glitch)...",
                                    "Read Only", "Mod"))
             check(tips.get(item) != null && !tips.get(item).isBlank(), "Tooltip on \"" + item + "\": " + tips.get(item));
         String[] rows = new String[8];

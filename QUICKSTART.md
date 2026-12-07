@@ -78,7 +78,7 @@ Fill in the title, description and author, and choose where to save the `.mod`. 
 saved, **Review Plans Before Saving** lists the plans in the mod: select one and click
 **Edit Details...** to change its title, description, creator, icon or category, then
 **Continue** (or **Cancel** to save nothing). Tick **Don't ask again** to skip it; turn it back on
-in **Tools > Templates > Review Plans Before Saving**. The result window lists what was written
+in **File > Settings > Templates > Review Plans Before Saving**. The result window lists what was written
 and offers to open the mod.
 More: [TEMPLATES.md](TEMPLATES.md), [MODEL_IMPORT.md](MODEL_IMPORT.md).
 

@@ -123,32 +123,9 @@ public final class ExternalEdit
         }
         catch (Exception ex)
         {
-            say("Couldn't open an editor: " + ex.getMessage() + " (set one in Tools > External Editor...). " +
+            say("Couldn't open an editor: " + ex.getMessage() + " (set one in File > Settings > External Editing). " +
                 "The PNG is in " + directory());
         }
-    }
-
-    /** Tools > External Editor...: choose the program (blank = system default). */
-    public static void chooseEditor()
-    {
-        JTextField field = new JTextField(Config.instance == null ? "" : Config.instance.externalEditorPath, 32);
-        JButton browse = new JButton("Browse...");
-        browse.addActionListener(e ->
-        {
-            JFileChooser chooser = new JFileChooser();
-            if (chooser.showOpenDialog(Toolkit.INSTANCE) == JFileChooser.APPROVE_OPTION)
-                field.setText(chooser.getSelectedFile().getAbsolutePath());
-        });
-        JPanel panel = new JPanel(new BorderLayout(6, 6));
-        panel.add(new JLabel("<html>Program to open textures in (Photoshop, GIMP, Paint.NET...).<br>" +
-            "Leave blank to use the system's default image editor.</html>"), BorderLayout.NORTH);
-        panel.add(field, BorderLayout.CENTER);
-        panel.add(browse, BorderLayout.EAST);
-        if (JOptionPane.showConfirmDialog(Toolkit.INSTANCE, panel, "External Editor", JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION || Config.instance == null)
-            return;
-        Config.instance.externalEditorPath = field.getText().trim();
-        Config.save();
     }
 
     /** Tools > Stop External Edits. */

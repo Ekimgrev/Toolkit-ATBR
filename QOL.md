@@ -92,7 +92,7 @@ save** that PNG the texture is re-imported with the original's format and flags 
 or `.tex` DXT1/3/5, mipmaps and noSRGB) and the file is marked as changed, like Replace > Texture/Image.
 A toast in the corner of the window says when it re-imported.
 
-* Pick the program in **Tools > External Editor...** (blank = your system's default image editor).
+* Pick the program in **File > Settings > External Editing > External Editor** (blank = your system's default image editor).
 * Editors that save through a temp file + rename work; saves are debounced (500 ms). Saving identical
   pixels or a non-image file does nothing.
 * **Tools > Stop External Edits**, closing the database tab or quitting stops watching and removes the PNGs.
@@ -120,6 +120,14 @@ uses the Toolkit's look.
   textures saved next to the `.mol` are found automatically (by hash, or named `g<GUID>`); add more
   places to look under the File menu or by dropping a folder, `.map`, `.farc` or `.mod`.
 * Damaged or non-mesh files show a short explanation instead of an error dump.
+
+## Settings
+
+**File > Settings** holds the preferences, grouped under **General** (Debug Mode, Legacy File
+Dialogue, the delete/zero confirmations, Add to Archive on Copy, Show Welcome Popup on Startup),
+**Templates** (Review Plans Before Saving) and **External Editing** (the External Editor program,
+with Browse...). They're saved to `config.json` when the dialog closes. The old experimental
+**Enable 3D** option is gone; the MOL Viewer doesn't need it.
 
 ## Progress bars
 

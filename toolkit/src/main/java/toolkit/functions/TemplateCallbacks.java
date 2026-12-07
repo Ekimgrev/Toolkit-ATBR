@@ -603,7 +603,7 @@ public final class TemplateCallbacks
         if (result == null) return;
         int rows;
         java.util.List<String> reviewLog = java.util.List.of();
-        // Review the plans before saving (Tools > Templates > Review Plans Before Saving).
+        // Review the plans before saving (File > Settings > Templates > Review Plans Before Saving).
         java.util.List<toolkit.templates.PlanEdits.Entry> plans =
             toolkit.windows.PlanReviewDialog.review(Toolkit.INSTANCE, result.mod(), output.getName());
         if (plans == null)

@@ -53,7 +53,7 @@ type, creation history and so on. **OK** keeps the changes, **Cancel** drops the
 * **Continue** saves the mod with your edits; **Cancel** saves nothing.
 * Only plans you edited are re-saved. Their Thing data is checked to be byte for byte the same,
   and the dependency table keeps its original order. Unedited plans keep their exact bytes.
-* **Don't ask again** turns the review off. **Tools > Templates > Review Plans Before Saving**
+* **Don't ask again** turns the review off. **File > Settings > Templates > Review Plans Before Saving**
   turns it back on (stored as `reviewTemplatePlans` in `config.json`).
 * The Moon Song template and the command line (`NewModFromTemplate`) don't show it. It's also
   skipped headless or with `-Dtoolkit.noPlanReview`.

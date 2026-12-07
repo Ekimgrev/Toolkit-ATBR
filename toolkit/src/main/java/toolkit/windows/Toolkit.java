@@ -140,26 +140,6 @@ public class Toolkit extends javax.swing.JFrame
                                   "LBP3 PS4 .map and .farc files into your template cache");
         buildBases.addActionListener(e -> TemplateCallbacks.buildBases());
         templateTools.add(buildBases);
-        JCheckBoxMenuItem reviewPlans = new JCheckBoxMenuItem("Review Plans Before Saving",
-            Config.instance == null || Config.instance.reviewTemplatePlans);
-        reviewPlans.setToolTipText("After a template builds a mod, list its plans so you can edit their details " +
-                                   "before it's saved");
-        reviewPlans.addActionListener(e ->
-        {
-            if (Config.instance == null) return;
-            Config.instance.reviewTemplatePlans = reviewPlans.isSelected();
-            Config.save();
-        });
-        templateTools.addMenuListener(new javax.swing.event.MenuListener()
-        {
-            public void menuSelected(javax.swing.event.MenuEvent e)
-            {
-                reviewPlans.setSelected(Config.instance == null || Config.instance.reviewTemplatePlans);
-            }
-            public void menuDeselected(javax.swing.event.MenuEvent e) { }
-            public void menuCanceled(javax.swing.event.MenuEvent e) { }
-        });
-        templateTools.add(reviewPlans);
         this.toolsMenu.add(templateTools);
 
         // Edit > Find by GUID (Ctrl+G).
@@ -197,9 +177,6 @@ public class Toolkit extends javax.swing.JFrame
         JMenuItem quickHashFolder = new JMenuItem("Quick Hash Folder...");
         quickHashFolder.setToolTipText("Pack every plan in a folder into one hash-referenced mod");
         quickHashFolder.addActionListener(e -> toolkit.functions.UtilityCallbacks.quickHashFolder());
-        JMenuItem externalEditor = new JMenuItem("External Editor...");
-        externalEditor.setToolTipText("Choose the program Edit in External Editor opens textures with (blank = system default)");
-        externalEditor.addActionListener(e -> toolkit.functions.ExternalEdit.chooseEditor());
         JMenuItem molViewer = new JMenuItem("MOL Viewer...");
         molViewer.setName("molViewer");
         molViewer.setToolTipText("Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
@@ -221,14 +198,12 @@ public class Toolkit extends javax.swing.JFrame
         if (installIndex >= 0)
         {
             this.toolsMenu.insert(quickHashFolder, installIndex);
-            this.toolsMenu.insert(externalEditor, installIndex + 1);
-            this.toolsMenu.insert(stopExternal, installIndex + 2);
-            this.toolsMenu.insert(molViewer, installIndex + 3);
+            this.toolsMenu.insert(stopExternal, installIndex + 1);
+            this.toolsMenu.insert(molViewer, installIndex + 2);
         }
         else
         {
             this.toolsMenu.add(quickHashFolder);
-            this.toolsMenu.add(externalEditor);
             this.toolsMenu.add(stopExternal);
             this.toolsMenu.add(molViewer);
         }
@@ -791,30 +766,6 @@ public class Toolkit extends javax.swing.JFrame
                         tooltip,
                         EditCallbacks::editSlot,
                         this.entryContext);
-                    break;
-                }
-                case PALETTE:
-                {
-                    if (Config.instance.enable3D)
-                    {
-                        Swing.createMenuItem(
-                            "Load",
-                            "Loads this palette into the 3D viewer",
-                            LoadCallbacks::loadPalette3D,
-                            this.entryContext);
-                    }
-                    break;
-                }
-                case LEVEL:
-                {
-                    if (Config.instance.enable3D)
-                    {
-                        Swing.createMenuItem(
-                            "Load",
-                            "Loads this level into the 3D viewer",
-                            LoadCallbacks::loadLevel3D,
-                            this.entryContext);
-                    }
                     break;
                 }
                 case MESH:

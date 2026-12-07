@@ -4,7 +4,10 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 
 ## Unreleased
 
-Nothing yet.
+### Quality of life
+
+- **Settings:** preferences moved out of the menus into **File > Settings**, grouped under General, Templates and External Editing: **Review Plans Before Saving** (was Tools > Templates) and **External Editor** (was Tools > External Editor...); new **Show Welcome Popup on Startup** option.
+- **Enable 3D (Experimental)** removed from Settings; it did nothing since the 3D viewport was never implemented. The MOL Viewer is always available. Old configs that still have the setting load as before.
 
 ## v0.2.0
 

@@ -1,211 +1,189 @@
 package toolkit.windows.managers;
 
 import configurations.Config;
-import cwlib.CwlibConfiguration;
 
 import javax.swing.*;
 import java.awt.*;
 
-public class SettingsManager extends javax.swing.JDialog
+/**
+ * File > Settings. General options, plus preferences that used to sit in menus
+ * (Tools > External Editor... and Tools > Templates > Review Plans Before Saving).
+ * Saved to config.json when the dialog closes.
+ */
+public class SettingsManager extends JDialog
 {
+    private final JCheckBox isDebugCheckbox = new JCheckBox("Debug Mode");
+    private final JCheckBox useLegacyFileDialogueCheckbox = new JCheckBox("Use Legacy File Dialogue");
+    private final JCheckBox displayWarningOnDeletingEntryCheckbox = new JCheckBox("Delete Entry Confirmation");
+    private final JCheckBox displayWarningOnZeroEntryCheckbox = new JCheckBox("Zero Entry Confirmation");
+    private final JCheckBox addToArchiveOnCopyCheckbox = new JCheckBox("Add to Archive on Copy");
+    private final JCheckBox showWelcomeCheckbox = new JCheckBox("Show Welcome Popup on Startup");
+    private final JCheckBox reviewPlansCheckbox = new JCheckBox("Review Plans Before Saving");
+    private final JTextField externalEditorField = new JTextField(32);
+    private final JButton browseEditorButton = new JButton("Browse...");
+
     public SettingsManager(Frame parent)
     {
-        super(parent, true);
-        this.initComponents();
-        this.setIconImage(new ImageIcon(getClass().getResource("/icon.png")).getImage());
-        this.setLocationRelativeTo(parent);
+        super(parent, "Settings", true);
+        this.setName("settingsDialog");
+        java.net.URL icon = getClass().getResource("/icon.png");
+        if (icon != null) this.setIconImage(new ImageIcon(icon).getImage());
         this.setResizable(false);
+        this.initComponents();
+        this.loadFromConfig();
+        this.pack();
+        this.setLocationRelativeTo(parent);
+    }
 
+    private void initComponents()
+    {
+        JPanel content = new JPanel(new GridBagLayout());
+        content.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.gridy = 0;
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1.0;
+        c.insets = new Insets(0, 0, 2, 0);
+
+        content.add(section("General"), c);
+        c.gridy++;
+        this.addOption(content, c, this.isDebugCheckbox, "Toolkit will launch in debug mode; this generally has no " +
+                                                        "impact on user experience.");
+        this.addOption(content, c, this.useLegacyFileDialogueCheckbox,
+            "A fallback dialogue will be used when opening files; this should be used on macOS, as the native " +
+            "dialogue has issues.");
+        this.addOption(content, c, this.displayWarningOnDeletingEntryCheckbox,
+            "A confirmation prompt will appear when deleting entries.");
+        this.addOption(content, c, this.displayWarningOnZeroEntryCheckbox,
+            "A confirmation prompt will appear when zeroing entries.");
+        this.addOption(content, c, this.addToArchiveOnCopyCheckbox,
+            "When copying entries between databases, a prompt will appear asking if you want to copy data to a new " +
+            "archive.");
+        this.addOption(content, c, this.showWelcomeCheckbox,
+            "Show the Welcome / Quickstart popup when Toolkit starts. Its \"Don't show this again\" box changes the " +
+            "same setting.");
+
+        content.add(section("Templates"), c);
+        c.gridy++;
+        this.addOption(content, c, this.reviewPlansCheckbox,
+            "After a template builds a mod, list its plans so you can edit their details before it's saved.");
+
+        content.add(section("External Editing"), c);
+        c.gridy++;
+        JPanel editorRow = new JPanel(new BorderLayout(6, 0));
+        JLabel editorLabel = new JLabel("External Editor:");
+        editorLabel.setLabelFor(this.externalEditorField);
+        editorRow.add(editorLabel, BorderLayout.WEST);
+        editorRow.add(this.externalEditorField, BorderLayout.CENTER);
+        editorRow.add(this.browseEditorButton, BorderLayout.EAST);
+        content.add(editorRow, c);
+        c.gridy++;
+        content.add(description("Program that Edit in External Editor opens textures with (Photoshop, GIMP, " +
+                                "Paint.NET...). Leave it blank to use your system's default image editor."), c);
+        c.gridy++;
+
+        this.isDebugCheckbox.setName("settingDebug");
+        this.useLegacyFileDialogueCheckbox.setName("settingLegacyFileDialogue");
+        this.displayWarningOnDeletingEntryCheckbox.setName("settingDeleteWarning");
+        this.displayWarningOnZeroEntryCheckbox.setName("settingZeroWarning");
+        this.addToArchiveOnCopyCheckbox.setName("settingAddToArchiveOnCopy");
+        this.showWelcomeCheckbox.setName("settingShowWelcome");
+        this.reviewPlansCheckbox.setName("settingReviewPlans");
+        this.externalEditorField.setName("settingExternalEditor");
+        this.browseEditorButton.setName("settingExternalEditorBrowse");
+        String editorTip = "Program that Edit in External Editor opens textures with; blank = your system's default image editor";
+        this.externalEditorField.setToolTipText(editorTip);
+        editorLabel.setToolTipText(editorTip);
+        this.browseEditorButton.setToolTipText("Pick the external editor program");
+        this.showWelcomeCheckbox.setToolTipText("Show the Welcome / Quickstart popup when Toolkit starts");
+        this.reviewPlansCheckbox.setToolTipText("After a template builds a mod, list its plans so you can edit their " +
+                                                "details before it's saved");
+
+        this.browseEditorButton.addActionListener(e ->
+        {
+            JFileChooser chooser = new JFileChooser();
+            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
+                this.externalEditorField.setText(chooser.getSelectedFile().getAbsolutePath());
+        });
+
+        // Applied and saved when the dialog closes (OK or window close).
+        JButton ok = new JButton("OK");
+        ok.setName("settingsOk");
+        ok.addActionListener(e -> this.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(ok);
+        c.insets = new Insets(6, 0, 0, 0);
+        content.add(buttons, c);
+
+        this.setContentPane(content);
+    }
+
+    private static JComponent section(String title)
+    {
+        JPanel panel = new JPanel(new BorderLayout(8, 0));
+        JLabel label = new JLabel(title);
+        label.setFont(label.getFont().deriveFont(Font.BOLD));
+        panel.add(label, BorderLayout.WEST);
+        panel.add(new JSeparator(), BorderLayout.CENTER);
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 4, 0));
+        return panel;
+    }
+
+    private static JLabel description(String text)
+    {
+        JLabel label = new JLabel("<html><body style='width:520px'>" + text + "</body></html>");
+        label.setForeground(Color.GRAY);
+        label.setBorder(BorderFactory.createEmptyBorder(0, 21, 2, 0));
+        return label;
+    }
+
+    private void addOption(JPanel content, GridBagConstraints c, JCheckBox box, String text)
+    {
+        c.insets = new Insets(2, 0, 0, 0);
+        content.add(box, c);
+        c.gridy++;
+        c.insets = new Insets(0, 0, 2, 0);
+        content.add(description(text), c);
+        c.gridy++;
+        box.setToolTipText(text);
+    }
+
+    private void loadFromConfig()
+    {
         Config config = Config.instance;
-
-        // Might be better to just store an array of Option objects
-        // and automate this, but whatever works honestly.
-
+        if (config == null) return;
         this.isDebugCheckbox.setSelected(config.isDebug);
         this.useLegacyFileDialogueCheckbox.setSelected(config.useLegacyFileDialogue);
         this.displayWarningOnDeletingEntryCheckbox.setSelected(config.displayWarningOnDeletingEntry);
         this.displayWarningOnZeroEntryCheckbox.setSelected(config.displayWarningOnZeroEntry);
         this.addToArchiveOnCopyCheckbox.setSelected(config.addToArchiveOnCopy);
-        this.enable3DCheckbox.setSelected(config.enable3D);
-
-        this.isDebugCheckbox.addActionListener(l -> config.isDebug =
-            this.isDebugCheckbox.isSelected());
-        this.useLegacyFileDialogueCheckbox.addActionListener(l -> config.useLegacyFileDialogue =
-            this.useLegacyFileDialogueCheckbox.isSelected());
-        this.displayWarningOnDeletingEntryCheckbox.addActionListener(l -> config.displayWarningOnDeletingEntry = this.displayWarningOnDeletingEntryCheckbox.isSelected());
-        this.displayWarningOnZeroEntryCheckbox.addActionListener(l -> config.displayWarningOnZeroEntry = this.displayWarningOnZeroEntryCheckbox.isSelected());
-        this.addToArchiveOnCopyCheckbox.addActionListener(l -> config.addToArchiveOnCopy =
-            this.addToArchiveOnCopyCheckbox.isSelected());
-        this.enable3DCheckbox.addActionListener(l -> config.enable3D =
-            this.enable3DCheckbox.isSelected());
-
-        this.enable3DCheckbox.setEnabled(CwlibConfiguration.IS_WINDOWS);
+        this.showWelcomeCheckbox.setSelected(config.showWelcome);
+        this.reviewPlansCheckbox.setSelected(config.reviewTemplatePlans);
+        this.externalEditorField.setText(config.externalEditorPath == null ? "" : config.externalEditorPath);
     }
 
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents()
+    /** Copies the controls into the config and saves it. */
+    public void applyToConfig()
     {
+        Config config = Config.instance;
+        if (config == null) return;
+        config.isDebug = this.isDebugCheckbox.isSelected();
+        config.useLegacyFileDialogue = this.useLegacyFileDialogueCheckbox.isSelected();
+        config.displayWarningOnDeletingEntry = this.displayWarningOnDeletingEntryCheckbox.isSelected();
+        config.displayWarningOnZeroEntry = this.displayWarningOnZeroEntryCheckbox.isSelected();
+        config.addToArchiveOnCopy = this.addToArchiveOnCopyCheckbox.isSelected();
+        config.showWelcome = this.showWelcomeCheckbox.isSelected();
+        config.reviewTemplatePlans = this.reviewPlansCheckbox.isSelected();
+        config.externalEditorPath = this.externalEditorField.getText().trim();
+        Config.save();
+    }
 
-        jScrollPane1 = new javax.swing.JScrollPane();
-        jPanel1 = new javax.swing.JPanel();
-        isDebugCheckbox = new javax.swing.JCheckBox();
-        isDebugLabel = new javax.swing.JLabel();
-        useLegacyFileDialogueCheckbox = new javax.swing.JCheckBox();
-        useLegacyFileDialogueLabel = new javax.swing.JLabel();
-        displayWarningOnDeletingEntryCheckbox = new javax.swing.JCheckBox();
-        displayWarningOnDeletingEntryLabel = new javax.swing.JLabel();
-        displayWarningOnZeroEntryCheckbox = new javax.swing.JCheckBox();
-        displayWarningOnZeroEntryLabel = new javax.swing.JLabel();
-        addToArchiveOnCopyCheckbox = new javax.swing.JCheckBox();
-        addToArchiveOnCopyLabel = new javax.swing.JLabel();
-        enable3DCheckbox = new javax.swing.JCheckBox();
-        enable3DLabel = new javax.swing.JLabel();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
-        setTitle("Settings");
-
-        isDebugCheckbox.setText("Debug Mode");
-        isDebugCheckbox.addActionListener(new java.awt.event.ActionListener()
-        {
-            public void actionPerformed(java.awt.event.ActionEvent evt)
-            {
-                isDebugCheckboxActionPerformed(evt);
-            }
-        });
-
-        isDebugLabel.setText("Toolkit will launch in debug mode, this generally has no impact" +
-                             " on " +
-                             "user experience.");
-
-        useLegacyFileDialogueCheckbox.setText("Use Legacy File Dialogue");
-
-        useLegacyFileDialogueLabel.setText("A fallback dialogue will be used when opening " +
-                                           "files, " +
-                                           "this should be used on macOS, as the native " +
-                                           "dialogue has issues.");
-
-        displayWarningOnDeletingEntryCheckbox.setText("Delete Entry Confirmation");
-
-        displayWarningOnDeletingEntryLabel.setText("A confirmation prompt will appear when " +
-                                                   "deleting entries.");
-
-        displayWarningOnZeroEntryCheckbox.setText("Zero Entry Confirmation");
-
-        displayWarningOnZeroEntryLabel.setText("A confirmation prompt will appear when " +
-                                               "zeroing " +
-                                               "entries.");
-
-        addToArchiveOnCopyCheckbox.setText("Add to Archive on Copy");
-
-        addToArchiveOnCopyLabel.setText("When copying entries between databases, a prompt " +
-                                        "will " +
-                                        "appear asking if you want to copy data to a new " +
-                                        "archive.");
-
-        enable3DCheckbox.setText("Enable 3D (Experimental)");
-
-        enable3DLabel.setText("Enables 3D viewport, as well as other 3D features. This only " +
-                              "works" +
-                              " on Windows!");
-
-        javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
-        jPanel1.setLayout(jPanel1Layout);
-        jPanel1Layout.setHorizontalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                .addGroup(jPanel1Layout.createSequentialGroup()
-                    .addContainerGap()
-                    .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                        .addComponent(useLegacyFileDialogueCheckbox)
-                        .addComponent(isDebugCheckbox)
-                        .addComponent(displayWarningOnDeletingEntryCheckbox)
-                        .addComponent(displayWarningOnZeroEntryCheckbox)
-                        .addComponent(addToArchiveOnCopyCheckbox)
-                        .addComponent(enable3DCheckbox)
-                        .addGroup(jPanel1Layout.createSequentialGroup()
-                            .addGap(21, 21, 21)
-                            .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                .addComponent(enable3DLabel)
-                                .addComponent(addToArchiveOnCopyLabel)
-                                .addComponent(displayWarningOnZeroEntryLabel)
-                                .addComponent(displayWarningOnDeletingEntryLabel)
-                                .addComponent(useLegacyFileDialogueLabel)
-                                .addComponent(isDebugLabel))))
-                    .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE,
-                        Short.MAX_VALUE))
-        );
-        jPanel1Layout.setVerticalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                .addGroup(jPanel1Layout.createSequentialGroup()
-                    .addContainerGap()
-                    .addComponent(isDebugCheckbox)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(isDebugLabel)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(useLegacyFileDialogueCheckbox)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(useLegacyFileDialogueLabel)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(displayWarningOnDeletingEntryCheckbox)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(displayWarningOnDeletingEntryLabel)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(displayWarningOnZeroEntryCheckbox)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(displayWarningOnZeroEntryLabel)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(addToArchiveOnCopyCheckbox)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(addToArchiveOnCopyLabel)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(enable3DCheckbox)
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addComponent(enable3DLabel)
-                    .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE,
-                        Short.MAX_VALUE))
-        );
-
-        jScrollPane1.setViewportView(jPanel1);
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                .addGroup(layout.createSequentialGroup()
-                    .addComponent(jScrollPane1,
-                        javax.swing.GroupLayout.PREFERRED_SIZE,
-                        javax.swing.GroupLayout.DEFAULT_SIZE,
-                        javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addGap(0, 0, Short.MAX_VALUE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE,
-                    javax.swing.GroupLayout.DEFAULT_SIZE,
-                    javax.swing.GroupLayout.PREFERRED_SIZE)
-        );
-
-        pack();
-    }// </editor-fold>//GEN-END:initComponents
-
-    private void isDebugCheckboxActionPerformed(java.awt.event.ActionEvent evt)
-    {//GEN-FIRST:event_isDebugCheckboxActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_isDebugCheckboxActionPerformed
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JCheckBox addToArchiveOnCopyCheckbox;
-    private javax.swing.JLabel addToArchiveOnCopyLabel;
-    private javax.swing.JCheckBox displayWarningOnDeletingEntryCheckbox;
-    private javax.swing.JLabel displayWarningOnDeletingEntryLabel;
-    private javax.swing.JCheckBox displayWarningOnZeroEntryCheckbox;
-    private javax.swing.JLabel displayWarningOnZeroEntryLabel;
-    private javax.swing.JCheckBox enable3DCheckbox;
-    private javax.swing.JLabel enable3DLabel;
-    private javax.swing.JCheckBox isDebugCheckbox;
-    private javax.swing.JLabel isDebugLabel;
-    private javax.swing.JPanel jPanel1;
-    private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JCheckBox useLegacyFileDialogueCheckbox;
-    private javax.swing.JLabel useLegacyFileDialogueLabel;
-    // End of variables declaration//GEN-END:variables
+    @Override
+    public void dispose()
+    {
+        this.applyToConfig();
+        super.dispose();
+    }
 }

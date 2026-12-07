@@ -22,7 +22,7 @@ public final class PlanReviewDialog extends JDialog
     private final List<PlanEdits.Entry> plans;
     private final PlanTable model = new PlanTable();
     final JTable table = new JTable(model);
-    final JCheckBox dontAsk = new JCheckBox("Don't ask again (turn back on in Tools > Templates)");
+    final JCheckBox dontAsk = new JCheckBox("Don't ask again (turn back on in File > Settings)");
     private boolean confirmed;
 
     public static boolean enabled()

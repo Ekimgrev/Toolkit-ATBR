@@ -140,23 +140,21 @@ public class GuiPlanReview
         chooseFile(direct);
         JDialog result3 = waitDialog(d -> d.getTitle().equals("New from Template") || "planReview".equals(d.getName()));
         check(!"planReview".equals(result3.getName()), "With the review off, no review dialog");
-        if (!"planReview".equals(result3.getName())) clickButton(result3, "No");
-        boolean[] ticked = { true };
+        // The option moved from Tools > Templates to File > Settings > Templates.
+        JCheckBox[] reviewBox = { null };
+        toolkit.windows.managers.SettingsManager[] settings = { null };
+        EventQueue.invokeLater(() -> { settings[0] = new toolkit.windows.managers.SettingsManager(tk); settings[0].setVisible(true); });
+        waitFor(() -> { for (Window w : Window.getWindows()) if (w instanceof toolkit.windows.managers.SettingsManager && w.isShowing()) return true; return false; }, "Settings");
         onEdt(() ->
         {
-            JMenu tools = null;
-            for (int i = 0; i < tk.getJMenuBar().getMenuCount(); i++)
-                if ("Tools".equals(tk.getJMenuBar().getMenu(i).getText())) tools = tk.getJMenuBar().getMenu(i);
-            for (Component c : tools.getMenuComponents())
-                if (c instanceof JMenu m && "Templates".equals(m.getText()))
-                {
-                    m.getMenuListeners()[0].menuSelected(null);
-                    for (Component d : m.getMenuComponents())
-                        if (d instanceof JCheckBoxMenuItem box && box.getText().equals("Review Plans Before Saving"))
-                            ticked[0] = box.isSelected();
-                }
+            reviewBox[0] = find(settings[0].getContentPane(), JCheckBox.class).stream()
+                .filter(cb -> "Review Plans Before Saving".equals(cb.getText())).findFirst().orElse(null);
         });
-        check(!ticked[0], "Tools > Templates > Review Plans Before Saving shows it's off");
+        check(reviewBox[0] != null && !reviewBox[0].isSelected(), "File > Settings > Templates > Review Plans Before Saving shows it's off");
+        onEdt(() -> settings[0].dispose());
+        if (!"planReview".equals(result3.getName()))
+            for (String label : new String[] { "No", "Cancel" })
+                if (hasButton(result3, label)) { clickButton(result3, label); break; }
 
         OUT.println(failures == 0 ? "GUI PLAN REVIEW PASSED" : "FAILURES: " + failures);
         System.exit(failures == 0 ? 0 : 1);
@@ -234,6 +232,12 @@ public class GuiPlanReview
             chooser.setSelectedFile(file);
             chooser.approveSelection();
         });
+    }
+
+    static boolean hasButton(JDialog dialog, String text)
+    {
+        for (JButton button : find(dialog, JButton.class)) if (text.equals(button.getText())) return true;
+        return false;
     }
 
     static void clickButton(JDialog dialog, String text) throws Exception

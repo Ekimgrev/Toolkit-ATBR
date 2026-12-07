@@ -25,14 +25,13 @@ public class Config
     public boolean displayWarningOnDeletingEntry = true;
     public boolean displayWarningOnZeroEntry = true;
     public boolean addToArchiveOnCopy = true;
-    public boolean enable3D = false;
     /** Absolute paths of FARCs / profiles / FileDBs marked read-only. */
     public List<String> readOnlyPaths = new ArrayList<>();
     /** Paths we have already asked about auto-suggesting read-only. */
     public List<String> readOnlyPromptedPaths = new ArrayList<>();
     /** Show the welcome popup on launch (unticked with "Don't show this again"). */
     public boolean showWelcome = true;
-    /** Review the plans in a template mod before it's saved (Tools > Templates > Review Plans Before Saving). */
+    /** Review the plans in a template mod before it's saved (File > Settings > Templates). */
     public boolean reviewTemplatePlans = true;
     /** Program that Edit in External Editor opens textures with (blank = the system's default image editor). */
     public String externalEditorPath = "";
@@ -79,8 +78,6 @@ public class Config
             {
                 Config.instance = new Gson().fromJson(FileIO.readString(Config.path),
                     Config.class);
-                if (!CwlibConfiguration.IS_WINDOWS)
-                    Config.instance.enable3D = false;
                 // Generate default profiles if they don't exist.
                 if (Config.instance.profiles == null || Config.instance.profiles.size() == 0)
                     Config.generate();

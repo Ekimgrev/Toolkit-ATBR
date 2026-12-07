@@ -208,7 +208,7 @@ public class GuiExternalEdit
         ImageIO.write(solid(64, 64, 0xFFFFFFFF), "png", png);
         Thread.sleep(1500);
         check(!near(centre(ResourceSystem.extract(sticker)), 255, 255, 255) && imports == 3, "A save after stopping isn't imported");
-        check(toolsItem(tk, "External Editor...") != null, "Tools > External Editor... exists");
+        check(toolsItem(tk, "External Editor...") == null, "Tools > External Editor... moved to File > Settings (see GuiSettings)");
 
         // Closing a database's tab stops its edits.
         Mod[] closing = { null };
