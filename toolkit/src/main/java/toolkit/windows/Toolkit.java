@@ -2144,7 +2144,7 @@ public class Toolkit extends javax.swing.JFrame
         });
         savedataMenu.add(loadVitaProfile);
 
-        javax.swing.JMenuItem loadLittleProfile = new javax.swing.JMenuItem("Little Profile (.toot / littlefart)...");
+        javax.swing.JMenuItem loadLittleProfile = new javax.swing.JMenuItem("Little Profile (littlefart)...");
         loadLittleProfile.setToolTipText("Open a little profile, view its fields and edit the player colours");
         loadLittleProfile.addActionListener(evt -> toolkit.windows.utilities.LittleProfileEditor.open(this));
         savedataMenu.add(loadLittleProfile);
@@ -2160,10 +2160,6 @@ public class Toolkit extends javax.swing.JFrame
         loadGroupMenu.add(loadMod);
 
         fileMenu.add(loadGroupMenu);
-        javax.swing.JMenuItem openLittleProfile = new javax.swing.JMenuItem("Open Little Profile...");
-        openLittleProfile.setToolTipText("Open a little profile (.toot / littlefart), view its fields and edit the player colours");
-        openLittleProfile.addActionListener(evt -> toolkit.windows.utilities.LittleProfileEditor.open(this));
-        fileMenu.add(openLittleProfile);
         fileMenu.add(jSeparator9);
 
         manageProfile.setText("Profiles");

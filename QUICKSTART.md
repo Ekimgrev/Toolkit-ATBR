@@ -97,8 +97,8 @@ More: [TEMPLATES.md](TEMPLATES.md), [MODEL_IMPORT.md](MODEL_IMPORT.md).
 
 ## 8. Edit your Popit colours
 
-1. **File > Open Little Profile...** (also **File > Load > Savedata > Little Profile (.toot / littlefart)...**)
-   and pick your decrypted little profile (`.toot` / `LITTLEFART`).
+1. **File > Load > Savedata > Little Profile (littlefart)...**
+   and pick your decrypted little profile (`LITTLEFART`).
 2. Change the four colours with the swatches, hex fields or **Pick...**.
 3. **Save (keeps .bak)** keeps a timestamped backup; **Save As...** writes a copy.
 

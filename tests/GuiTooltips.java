@@ -39,7 +39,7 @@ public class GuiTooltips
                 if (tk.getJMenuBar().getMenu(i) != null) walk(tk.getJMenuBar().getMenu(i), tips, counts);
         });
         OUT.println("  menu items with tooltips: " + counts[0] + " of " + counts[1]);
-        for (String item : List.of("FileDB (.MAP)", "File Archive (.FARC)", "Big Profile", "Little Profile (.toot / littlefart)...",
+        for (String item : List.of("FileDB (.MAP)", "File Archive (.FARC)", "Big Profile", "Little Profile (littlefart)...",
                                    "Install Mod(s)", "Quick Hash Folder...", "Find by GUID...", "Build Template Bases from My Game Files...",
                                    "Custom Shirt (LBP Loves Chile)...", "Moon Song (Pod Sackbot Glitch)...",
                                    "Read Only", "Mod"))

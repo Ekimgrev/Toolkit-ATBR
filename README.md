@@ -64,7 +64,7 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
   lines up.
 
 **Little profile editor** ([LITTLE_PROFILE.md](LITTLE_PROFILE.md))
-- **File > Open Little Profile...** opens `.toot` / LITTLEFART saves and edits the four
+- **File > Load > Savedata > Little Profile (littlefart)...** opens littlefart saves and edits the four
   player (Popit) colours with swatches, hex fields and a colour picker; also
   `LittleProfileTool`.
 - Safe saves: only the colour bytes change, writes are atomic, a timestamped `.bak` is kept,

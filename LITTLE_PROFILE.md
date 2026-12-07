@@ -1,6 +1,6 @@
-# Little profiles (littlefart / `.toot`): viewing and recolouring (Toolkit-ATBR)
+# Little profiles (littlefart): viewing and recolouring (Toolkit-ATBR)
 
-This fork can open a **little profile** (the "littlefart" save, which you also keep as `.toot`), show
+This fork can open a **little profile** (the "littlefart" save), show
 what's in it, and edit the **player colours** other players see (primary, secondary, tertiary,
 emphasis). It edits profile files only.
 
@@ -40,7 +40,7 @@ tertiary = accents). The table above follows what the user saw in-game.
 * The bigfart (UGC) is a separate file and isn't touched.
 * LBP1/LBP2 PS3 little profiles use the same structure with a big-endian key. LBP1 (≤0x3a6) has no emphasis colour. Only the PS4 LBP3 sample was tested.
 
-### Your sample (`.toot`, 432,792 bytes)
+### Your sample (`LITTLEFART`, 432,792 bytes)
 * FAR4, little-endian key (PS4), game revision 0x021803f9, 8 resources, no hashinate.
 * Local profile: player `grevlar`, 9246 inventory items.
 * Synced profile colours: **#FFBE3C96 / #FF000000 / #FF683DBF / #FFE6D71E** (the unedited Funkian palette).
@@ -59,7 +59,7 @@ tertiary = accents). The table above follows what the user saw in-game.
 ## Using it
 ### GUI
 1. Run `java -jar toolkit-atbr-linux-amd64.jar`, or `toolkit-atbr-windows-amd64.jar` on Windows.
-2. Open **File → Open Little Profile...** (also under *File → Load → Savedata → Little Profile*). Any file name is accepted (`.toot`, `LITTLEFART`, ...).
+2. Open **File → Load → Savedata → Little Profile (littlefart)...**. Any file name is accepted.
 3. The table shows the readable fields:
    * archive and platform, game revision, local and synced hashes;
    * player and owner, inventory count, pod level, unique number;
@@ -68,15 +68,15 @@ tertiary = accents). The table above follows what the user saw in-game.
    * type `AARRGGBB`, or `RRGGBB` (alpha is then FF), and press Enter;
    * or use **Pick...**, which keeps the existing alpha byte.
 5. Save:
-   * **Save As...** suggests `<name>_edited.toot`.
+   * **Save As...** suggests `<name>_edited.<ext>` (same extension as the source).
    * **Save (keeps .bak)** overwrites the file after copying a non-empty target to a timestamped `<file>.yyyyMMdd-HHmmss.bak` (empty targets are not backed up, and an existing backup is never replaced with a smaller or empty file).
    * The original file is kept in memory, so a save does not re-read the source from disk. After writing, the toolkit checks that the output is non-empty and still opens as a little profile. Writes go to a temp file first, then replace the destination, so a failed write cannot truncate it to 0 bytes.
 6. **Revert** reloads the file from disk.
 
 ### CLI
 ```
-java -cp toolkit-atbr-linux-amd64.jar executables.LittleProfileTool info  profile.toot
-java -cp toolkit-atbr-linux-amd64.jar executables.LittleProfileTool set   profile.toot out.toot \
+java -cp toolkit-atbr-linux-amd64.jar executables.LittleProfileTool info  LITTLEFART
+java -cp toolkit-atbr-linux-amd64.jar executables.LittleProfileTool set   LITTLEFART LITTLEFART_edited \
      --primary FFBE3C96 --secondary FF000000 --tertiary FF683DBF --emphasis FFE6D71E
 ```
 

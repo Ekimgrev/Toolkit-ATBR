@@ -15,7 +15,7 @@ import java.io.File;
 import java.util.Map;
 
 /**
- * Opens a little profile (littlefart / .toot), shows what's readable in it, and lets you edit
+ * Opens a little profile (littlefart), shows what's readable in it, and lets you edit
  * the player colours and save them back.
  */
 public class LittleProfileEditor extends JDialog
@@ -235,14 +235,14 @@ public class LittleProfileEditor extends JDialog
         int dot = name.lastIndexOf('.');
         String suggested = dot > 0
             ? name.substring(0, dot) + "_edited" + name.substring(dot)
-            : name + "_edited.toot";
+            : name + "_edited";
         return FileChooser.openFile(new File(source.getParentFile(), suggested).getAbsolutePath(), null, true);
     }
 
     /** File chooser + open, used by the Toolkit menu. Any file name is accepted. */
     public static void open(Frame owner)
     {
-        File file = FileChooser.openFile("littlefart.toot", null, false);
+        File file = FileChooser.openFile("littlefart", null, false);
         if (file != null) open(owner, file);
     }
 

@@ -8,6 +8,8 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 
 - **Settings:** preferences moved out of the menus into **File > Settings**, grouped under General, Templates and External Editing: **Review Plans Before Saving** (was Tools > Templates) and **External Editor** (was Tools > External Editor...); new **Show Welcome Popup on Startup** option.
 - **Enable 3D (Experimental)** removed from Settings; it did nothing since the 3D viewport was never implemented. The MOL Viewer is always available. Old configs that still have the setting load as before.
+- **File > Open Little Profile...** removed; it was the same as **File > Load > Savedata > Little Profile (littlefart)...**.
+- Dropped the custom `.toot` / `.fart` wording from menus and docs (the game's own name "littlefart" stays).
 
 ## v0.2.0
 
@@ -46,7 +48,7 @@ The first public release: [v0.1.0](https://github.com/Ekimgrev/Toolkit-ATBR/rele
 - A per-file **Read Only** flag blocks accidental saves over game data or profiles. Save As to a new path is still allowed.
 - Tooltips on the less obvious menu items, inspector rows, item details, the Dependencies tab, template fields, and Compressinator flags.
 - The **Dependencies** tab has the same right-click menu as the asset tree; replacing a dependency updates hash references.
-- **File > Open Little Profile...** edits the four Popit colours in a `.toot` / LITTLEFART save. Saves are atomic, with a timestamped backup; only the colour bytes change. Encrypted PS4 saves still need decrypting (for example with Apollo) first.
+- **File > Load > Savedata > Little Profile (littlefart)...** edits the four Popit colours in a littlefart save. Saves are atomic, with a timestamped backup; only the colour bytes change. Encrypted PS4 saves still need decrypting (for example with Apollo) first.
 
 ### Docs
 

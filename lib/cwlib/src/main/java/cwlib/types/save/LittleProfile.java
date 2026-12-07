@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 
 /**
- * A little profile ("littlefart", which the user also keeps as .toot).
+ * A little profile ("littlefart").
  * <p>
  * It is a FAR4 save archive: the key is big-endian on PS3 and little-endian on PS4. Its root is
  * an {@link RLocalProfile} with a hash dependency on an {@link RSyncedProfile}. The synced

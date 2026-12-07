@@ -7,7 +7,7 @@ import java.io.File;
 import java.util.Map;
 
 /**
- * Command-line viewer and colour editor for little profiles (littlefart / .toot).
+ * Command-line viewer and colour editor for little profiles (littlefart).
  * <pre>
  *   java -cp toolkit.jar executables.LittleProfileTool info &lt;profile&gt;
  *   java -cp toolkit.jar executables.LittleProfileTool set  &lt;in&gt; &lt;out&gt; [--primary AARRGGBB]
