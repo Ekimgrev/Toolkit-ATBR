@@ -6,6 +6,19 @@ Current tip: see the commit history below.
 
 ---
 
+## Edit in External Editor (textures)
+
+- Textures were annoying to export, open, edit and replace. Right-click a texture (`.tex` / PS4 GTF) > **Edit in External Editor** now exports it to a PNG in `~/.toolkit-atbr/external-edit/`, opens it in your image editor, and **re-imports it every time you save the file** (`toolkit.functions.ExternalEdit`).
+- The editor is your system default (Paint on Windows via the "edit" verb, falling back to open / `xdg-open`), or the program set in **Tools > External Editor...** (config key `externalEditorPath`).
+- Saves are found by polling size, modified time and a content hash, debounced 500 ms, so editors that save by writing a temp file and renaming it over the PNG work, and saving the same pixels again or saving a half-written / non-image file is ignored (with a note).
+- Re-import keeps the original's format: GTF textures keep their flags (PS4 and normal-map bits) and DXT1/DXT5 (DXT1 becomes DXT5 only if you added transparency); `.tex` textures keep DXT1/3/5, mipmaps and noSRGB. It goes through the same `ResourceSystem.replace` as Replace > Texture/Image, so the database / archive is marked changed.
+- A small toast in the corner of the window (and the log) says what was re-imported. If the file is marked **Read Only** the change stays in memory (Save to that path is still blocked) and the toast says so.
+- **Tools > Stop External Edits** ends every watch and deletes the temp PNGs; closing the database's tab, or quitting, also stops them.
+- Not supported: Vita (GXT) textures, and texture files that aren't resources in a database (loose PNG/JPG).
+- Test: `tests/GuiExternalEdit.java` (menu item + tooltip + placement, temp+rename and in-place saves, format/flags kept, ignored saves, read-only, Stop, tab close).
+
+---
+
 ## Tooltips for the less obvious
 
 - Short, plain-language tooltips, each checked against what the code does:

@@ -79,6 +79,7 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
 **Quality of life** ([QOL.md](QOL.md))
 - **Tools > Quick Hash Folder...**: pack every plan in a folder into one hash-referenced mod.
 - **Edit > Find by GUID...** (Ctrl+G): jump to an entry by GUID (`1022588`, `g1022588`, `0xF9A7C`).
+- **Edit in External Editor**: right-click a texture, edit the PNG in your image editor, and every save re-imports it (format kept).
 - Decompressed exports are named `.dec` (`foo.plan` → `foo.plan.dec`).
 - Per-file **Read Only** flag that blocks accidental in-place writes to game data and saves.
 - **Dependencies tab** with the full right-click menu (Replace, Export, Extract, Delete...);

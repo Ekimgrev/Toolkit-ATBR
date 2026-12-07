@@ -80,6 +80,7 @@ public class FileCallbacks
             }
         }
 
+        ExternalEdit.stopFor(database);
         ResourceSystem.getDatabases().remove(index);
         Toolkit.INSTANCE.fileDataTabs.removeTabAt(index);
     }

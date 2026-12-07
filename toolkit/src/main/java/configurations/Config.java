@@ -34,6 +34,8 @@ public class Config
     public boolean showWelcome = true;
     /** Review the plans in a template mod before it's saved (Tools > Templates > Review Plans Before Saving). */
     public boolean reviewTemplatePlans = true;
+    /** Program that Edit in External Editor opens textures with (blank = the system's default image editor). */
+    public String externalEditorPath = "";
 
     public static Profile newProfile()
     {

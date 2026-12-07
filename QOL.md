@@ -84,6 +84,23 @@ When a file is read-only, **Save**, **Save As** *over that same path*, **Tools >
 
 When you load something that looks like base game data (`data.farc`, a `blurayguids*.map`, or a `.farc` / `.map` inside a `gamedata` / `gamedata_orbis` folder), the toolkit *offers* to mark it read-only. It never forces it, and it won't ask about that path again.
 
+## Edit in External Editor
+
+Right-click a texture > **Edit in External Editor** (between Export... and Replace...). The texture is
+exported to `~/.toolkit-atbr/external-edit/<name>.png` and opened in your image editor; **every time you
+save** that PNG the texture is re-imported with the original's format and flags (GTF flags and DXT1/DXT5,
+or `.tex` DXT1/3/5, mipmaps and noSRGB) and the file is marked as changed, like Replace > Texture/Image.
+A toast in the corner of the window says when it re-imported.
+
+* Pick the program in **Tools > External Editor...** (blank = your system's default image editor).
+* Editors that save through a temp file + rename work; saves are debounced (500 ms). Saving identical
+  pixels or a non-image file does nothing.
+* **Tools > Stop External Edits**, closing the database tab or quitting stops watching and removes the PNGs.
+* Read-only files: the edit lands in memory only; Save over the read-only path is still blocked.
+* Not for Vita (GXT) textures. Keep the image size; sizes are rounded down to a power of two (max 1024, or the original if larger).
+
+Test: `tests/GuiExternalEdit.java`.
+
 ## Tooltips
 
 Hover over the less obvious menu items, the inspector rows (GUID, GUID (Hex), GUID (7-bit),

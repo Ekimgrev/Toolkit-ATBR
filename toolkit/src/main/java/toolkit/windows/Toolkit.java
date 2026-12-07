@@ -197,6 +197,13 @@ public class Toolkit extends javax.swing.JFrame
         JMenuItem quickHashFolder = new JMenuItem("Quick Hash Folder...");
         quickHashFolder.setToolTipText("Pack every plan in a folder into one hash-referenced mod");
         quickHashFolder.addActionListener(e -> toolkit.functions.UtilityCallbacks.quickHashFolder());
+        JMenuItem externalEditor = new JMenuItem("External Editor...");
+        externalEditor.setToolTipText("Choose the program Edit in External Editor opens textures with (blank = system default)");
+        externalEditor.addActionListener(e -> toolkit.functions.ExternalEdit.chooseEditor());
+        JMenuItem stopExternal = new JMenuItem("Stop External Edits");
+        stopExternal.setName("stopExternalEdits");
+        stopExternal.setToolTipText("Stop re-importing textures you opened with Edit in External Editor");
+        stopExternal.addActionListener(e -> toolkit.functions.ExternalEdit.stopAllAction());
         int installIndex = -1;
         for (int i = 0; i < this.toolsMenu.getMenuComponentCount(); ++i)
         {
@@ -207,9 +214,17 @@ public class Toolkit extends javax.swing.JFrame
             }
         }
         if (installIndex >= 0)
+        {
             this.toolsMenu.insert(quickHashFolder, installIndex);
+            this.toolsMenu.insert(externalEditor, installIndex + 1);
+            this.toolsMenu.insert(stopExternal, installIndex + 2);
+        }
         else
+        {
             this.toolsMenu.add(quickHashFolder);
+            this.toolsMenu.add(externalEditor);
+            this.toolsMenu.add(stopExternal);
+        }
 
         // Help > Welcome / Quickstart (the first-run popup, see WelcomeDialog / QUICKSTART.md).
         JMenu helpMenu = new JMenu("Help");
@@ -649,6 +664,7 @@ public class Toolkit extends javax.swing.JFrame
     }
 
     private JMenuItem replaceVoipContext;
+    private JMenuItem externalEditContext;
 
     public void generateEntryContext2(JTree tree)
     {
@@ -964,6 +980,18 @@ public class Toolkit extends javax.swing.JFrame
                     this.entryContext.add(this.changeResourceRevisionGroup);
 
 
+                if (isLoadedResource && (type == ResourceType.TEXTURE || type == ResourceType.GTF_TEXTURE))
+                {
+                    if (this.externalEditContext == null)
+                    {
+                        this.externalEditContext = new JMenuItem("Edit in External Editor");
+                        this.externalEditContext.setName("externalEdit");
+                        this.externalEditContext.setToolTipText("Opens this texture as a PNG in your image editor and re-imports it " +
+                            "every time you save (same format as the original). Stop under Tools > Stop External Edits");
+                        this.externalEditContext.addActionListener(e -> toolkit.functions.ExternalEdit.editSelected());
+                    }
+                    this.entryContext.add(this.externalEditContext);
+                }
                 this.entryContext.add(this.replaceGroup);
                 this.replaceImageContext.setVisible(type == ResourceType.TEXTURE || type == ResourceType.GTF_TEXTURE);
                 this.replaceDecompressedContext.setVisible(isCompressed && type != ResourceType.STATIC_MESH);
