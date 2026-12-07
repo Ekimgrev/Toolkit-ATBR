@@ -88,9 +88,10 @@ public interface TextureSource
             {
                 if (file.isDirectory()) this.addFolder(file, recursive);
                 else if (lower.endsWith(".farc")) this.archives.add(new FileArchive(file));
-                else if (lower.endsWith(".mod")) this.databases.add(new Mod(file));
+                else if (lower.endsWith(".mod") || (!lower.endsWith(".map") && !lower.endsWith(".farc") && isMod(file)))
+                    this.databases.add(new Mod(file));
                 else if (lower.endsWith(".map")) this.databases.add(new FileDB(file));
-                else throw new IllegalArgumentException(file.getName() + " isn't a folder, .map, .mod or .farc.");
+                else throw new IllegalArgumentException(file.getName() + " isn't a folder, .map, .mod or .farc (a Toolkit .mod is recognised by its contents, whatever the extension).");
             }
             catch (IllegalArgumentException ex) { throw ex; }
             catch (Exception ex)
@@ -99,6 +100,16 @@ public interface TextureSource
                                                    MolModel.describe(ex), ex);
             }
             if (!this.names.contains(file.getAbsolutePath())) this.names.add(file.getAbsolutePath());
+        }
+
+        /** A Toolkit mod is a zip holding config.json and data.map, whatever its extension (.bin too). */
+        static boolean isMod(File file)
+        {
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file))
+            {
+                return zip.getEntry("config.json") != null && zip.getEntry("data.map") != null;
+            }
+            catch (Exception ex) { return false; }
         }
 
         private void addFolder(File folder, boolean recursive)

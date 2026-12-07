@@ -40,6 +40,7 @@ public class MolViewerFrame extends JFrame
     private final TextureSource.Local userSource = new TextureSource.Local();
     private TextureSource.Local fileFolderSource;
     private MaterialTextures materials;
+    private List<MaterialTextures.PartInfo> materialInfos = List.of();
 
     private MolModel model;
     private String modelPath;
@@ -187,7 +188,7 @@ public class MolViewerFrame extends JFrame
     {
         JFileChooser chooser = new JFileChooser();
         if (folder) chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        else chooser.setFileFilter(new FileNameExtensionFilter("FileDB, FARC or mod (*.map, *.farc, *.mod)", "map", "farc", "mod"));
+        else chooser.setFileFilter(new FileNameExtensionFilter("FileDB, FARC or mod (*.map, *.farc, *.mod, *.bin)", "map", "farc", "mod", "bin"));
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
             this.addTextureSource(chooser.getSelectedFile());
     }
@@ -229,6 +230,7 @@ public class MolViewerFrame extends JFrame
             String error;
             TextureSource.Local folder;
             MaterialTextures.Texture[] textures;
+            List<MaterialTextures.PartInfo> workerInfos = List.of();
 
             @Override
             protected MolModel doInBackground()
@@ -243,6 +245,7 @@ public class MolViewerFrame extends JFrame
                     catch (Exception ignored) { folder = null; }
                     MaterialTextures resolver = new MaterialTextures(TextureSource.chain(baseSource, userSource, folder));
                     textures = resolver.resolve(model);
+                    workerInfos = List.copyOf(resolver.getPartInfos());
                     return model;
                 }
                 catch (MolModel.BadMeshException ex) { error = "Couldn't open " + file.getName() + ": " + ex.getMessage(); }
@@ -261,6 +264,7 @@ public class MolViewerFrame extends JFrame
                 if (model == null) { showError(error); return; }
                 fileFolderSource = folder;
                 refreshMaterials();
+                materialInfos = this.workerInfos;
                 show(model, file.getAbsolutePath(), null, textures);
             }
         }.execute();
@@ -271,7 +275,9 @@ public class MolViewerFrame extends JFrame
     /** Shows an already-parsed model (from the Toolkit). Call on the EDT. */
     public void showModel(MolModel model, String path, GUID guid)
     {
-        this.show(model, path, guid, this.materials.resolve(model));
+        MaterialTextures.Texture[] textures = this.materials.resolve(model);
+        this.materialInfos = List.copyOf(this.materials.getPartInfos());
+        this.show(model, path, guid, textures);
     }
 
     private void show(MolModel model, String path, GUID guid, MaterialTextures.Texture[] textures)
@@ -303,6 +309,7 @@ public class MolViewerFrame extends JFrame
     {
         if (this.model == null) return;
         MaterialTextures.Texture[] textures = this.materials.resolve(this.model);
+        this.materialInfos = List.copyOf(this.materials.getPartInfos());
         this.renderer.setModelKeepingView(this.model, textures);
         this.updateStats();
         this.view.repaint();
@@ -412,6 +419,26 @@ public class MolViewerFrame extends JFrame
                     this.renderer.hasTexture(i) ? " (textured)" : ""));
             }
             if (m.parts.size() > limit) html.append("... ").append(m.parts.size() - limit).append(" more<br>");
+            List<MaterialTextures.PartInfo> infos = this.materialInfos;
+            java.util.LinkedHashSet<String> unresolved = new java.util.LinkedHashSet<>();
+            for (MaterialTextures.PartInfo info : infos)
+            {
+                if (info == null) continue;
+                switch (info.status)
+                {
+                    case NO_MATERIAL: unresolved.add("a primitive has no material"); break;
+                    case MATERIAL_MISSING: unresolved.add("material " + info.material + " not found in any source"); break;
+                    case NO_TEXTURE_IN_MATERIAL: unresolved.add("material " + info.material + " has no texture"); break;
+                    case TEXTURE_MISSING: unresolved.add("material " + info.material + ": its texture(s) not found in any source"); break;
+                    default: break;
+                }
+            }
+            if (!unresolved.isEmpty())
+            {
+                html.append("<br><b>Unresolved</b><br>");
+                for (String u : unresolved) html.append(esc(u)).append("<br>");
+                html.append("Add the folder, .map, .farc or .mod that holds them.<br>");
+            }
             if (!m.warnings.isEmpty())
             {
                 html.append("<br><b>Notes</b><br>");

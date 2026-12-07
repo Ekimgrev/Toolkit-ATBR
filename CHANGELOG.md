@@ -10,6 +10,9 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 - **Enable 3D (Experimental)** removed from Settings; it did nothing since the 3D viewport was never implemented. The MOL Viewer is always available. Old configs that still have the setting load as before.
 - **File > Open Little Profile...** removed; it was the same as **File > Load > Savedata > Little Profile (littlefart)...**.
 - Dropped the custom `.toot` / `.fart` wording from menus and docs (the game's own name "littlefart" stays).
+- **MOL Viewer textures:** materials that build their colour from several textures (eg. a near-white "dirt" overlay multiplied with the diffuse, blended by a mask, as on the Knights of Old dragon torso) now show the colour/diffuse texture instead of the first sample found, so such parts are no longer plain white. The colour path is traced backwards from the output's diffuse port through every wire.
+- **MOL Viewer:** the details panel lists **Unresolved** materials (material not found, material without textures, or textures not found) and which source to add.
+- **MOL Viewer:** a Toolkit mod is recognised as a texture source by its contents, so a mod saved with another extension (eg. `model.bin`) can be added.
 
 ## v0.2.0
 
