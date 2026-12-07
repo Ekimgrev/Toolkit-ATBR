@@ -1,6 +1,6 @@
-# QOL: Quick Hash Folder, Export Plans as Mod from a folder, Find by GUID, `.dec` exports, and read-only files (Toolkit-ATBR, LBP3 PS4)
+# Quality of life (Toolkit-ATBR)
 
-These three quality-of-life features live on the local `model-import` branch only.
+How to use the quality-of-life features in Toolkit: Alternate Branch for LittleBigPlanet 3 on PS4. A short list of what's new is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick Hash Folder
 
@@ -40,7 +40,7 @@ folder goes into one mod, each gathered exactly like **Export > Mod > Hash** doe
 ![Folder right-click menu](docs/images/folder-export-plans-menu.png)
 
 This works on the game data tree. **Tools > Quick Hash Folder...** (above) is still there for a
-folder of plan files on disk. Test: `tests/GuiFolderPlanExport.java`.
+folder of plan files on disk.
 
 ## Find by GUID
 
@@ -99,11 +99,9 @@ A toast in the corner of the window says when it re-imported.
 * Read-only files: the edit lands in memory only; Save over the read-only path is still blocked.
 * Not for Vita (GXT) textures. Keep the image size; sizes are rounded down to a power of two (max 1024, or the original if larger).
 
-Test: `tests/GuiExternalEdit.java`.
 
 ## Tooltips
 
 Hover over the less obvious menu items, the inspector rows (GUID, GUID (Hex), GUID (7-bit),
 Revision...), the item details (LAMS vs String, Location, Category), the Dependencies tab, the
 template dialog fields and the Compressinator flags for a short explanation of what each does.
-Test: `tests/GuiTooltips.java`.

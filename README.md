@@ -16,7 +16,7 @@ Also, ignore my dads other repositories. This isn't my GitHub account.
 
 **Toolkit: Alternate Branch** (Toolkit-ATBR) is an alternate branch of
 [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) by
-[LBPHaxMods](https://github.com/LBPHaxMods). It is a private, independent fork aimed at
+[LBPHaxMods](https://github.com/LBPHaxMods). It is an independent fork aimed at
 LittleBigPlanet 3 on PS4. It is not the upstream project, and work here is not submitted
 back to LBPHaxMods.
 
