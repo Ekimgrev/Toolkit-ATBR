@@ -25,6 +25,7 @@ import cwlib.util.FileIO;
 import cwlib.util.Resources;
 import cwlib.util.Strings;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.utilities.SlowOp;
 import toolkit.windows.Toolkit;
 import toolkit.windows.utilities.SlowOpGUI;
@@ -388,44 +389,41 @@ public class ExportCallbacks
 //        RPlan item = entry.getInfo().getResource();
 //        if (item == null) return;
 
+        final String itemName = name;
         File file = FileChooser.openFile(name + ".mod", "mod", true);
         if (file == null) return;
 
-        byte[] data = ResourceSystem.extract(entry);
-        Mod mod = new Mod();
-
-        GatherData[] gatherables = null;
-        if (hashinate)
-            gatherables = Resources.hashinate(data,
-                new ResourceDescriptor((GUID) entry.getKey(),
-                    ResourceType.PLAN));
-        else
-            gatherables = Resources.collect(data,
-                new ResourceDescriptor((GUID) entry.getKey(),
-                    ResourceType.PLAN));
-
-        for (GatherData gatherable : gatherables)
+        String title = hashinate ? "Export Mod (Hash)" : "Export Mod";
+        ProgressTask.Outcome outcome = ProgressTask.run(Toolkit.INSTANCE, title,
+            "Gathering dependencies...", false, progress ->
         {
-            if (mod.get(gatherable.getGUID()) == null)
-                mod.add(gatherable.getPath(), gatherable.getData(), gatherable.getGUID());
+            byte[] data = ResourceSystem.extract(entry);
+            Mod mod = new Mod();
+            GatherData[] gatherables = hashinate
+                ? Resources.hashinate(data, new ResourceDescriptor((GUID) entry.getKey(), ResourceType.PLAN))
+                : Resources.collect(data, new ResourceDescriptor((GUID) entry.getKey(), ResourceType.PLAN));
+            if (gatherables != null)
+            {
+                int total = gatherables.length, n = 0;
+                for (GatherData gatherable : gatherables)
+                {
+                    n++;
+                    if (total > 1)
+                        progress.item(n, total, "Adding " + n + " of " + total + " resources...");
+                    if (mod.get(gatherable.getGUID()) == null)
+                        mod.add(gatherable.getPath(), gatherable.getData(), gatherable.getGUID());
+                }
+            }
+            mod.getConfig().title = itemName;
+            progress.indeterminate();
+            progress.message("Writing " + file.getName() + "...");
+            if (!mod.save(file))
+                throw new java.io.IOException("Couldn't write " + file);
+        });
+        if (outcome.error != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, outcome.error.getMessage(),
+                title, JOptionPane.ERROR_MESSAGE);
         }
-
-        mod.getConfig().title = name;
-
-        // TODO: Re-add merging mods
-
-        // if (file.exists()) {
-        //     int result = JOptionPane.showConfirmDialog(null, "This mod already exists, do you
-        //     want to merge them?", "Existing mod!", JOptionPane.YES_NO_CANCEL_OPTION);
-        //     if (result == JOptionPane.YES_OPTION) {
-        //         Mod oldMod = ModCallbacks.loadMod(file);
-        //         if (oldMod != null) {
-        //             for (FileDBRow row: oldMod)
-        //                 mod.add(e.path, e.data, e.GUID);
-        //         }
-        //     } else if (result != JOptionPane.NO_OPTION) return;
-        // }
-
-        mod.save(file);
     }
 }

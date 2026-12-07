@@ -59,6 +59,13 @@ public final class HashFolderExport
         public List<String> missing = new ArrayList<>();
     }
 
+    /** Optional progress while packing a folder; return false (or report cancelled) to stop before the next plan. */
+    public interface Progress
+    {
+        void report(int current, int total, String message);
+        default boolean cancelled() { return false; }
+    }
+
     public static class Result
     {
         public Mod mod;
@@ -67,6 +74,7 @@ public final class HashFolderExport
         public final List<String> missing = new ArrayList<>();
         public int guidRefs;
         public int rows;
+        public boolean cancelled;
     }
 
     private HashFolderExport() { }
@@ -78,6 +86,11 @@ public final class HashFolderExport
     }
 
     public static Result build(File folder, Options options)
+    {
+        return build(folder, options, null);
+    }
+
+    public static Result build(File folder, Options options, Progress progress)
     {
         if (options == null) options = new Options();
         if (folder == null || !folder.isDirectory())
@@ -91,10 +104,21 @@ public final class HashFolderExport
         List<File> planFiles = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
 
+        int listed = 0;
         for (File file : listing)
         {
+            if (progress != null && progress.cancelled())
+            {
+                Result stopped = new Result();
+                stopped.cancelled = true;
+                stopped.skipped.addAll(skipped);
+                return stopped;
+            }
             if (file.isDirectory()) continue;
             if (!file.isFile()) continue;
+            listed++;
+            if (progress != null)
+                progress.report(listed, listing.length, "Reading " + file.getName() + " (" + listed + " of " + listing.length + ")");
             byte[] data = FileIO.read(file.getAbsolutePath());
             if (data == null)
             {
@@ -122,8 +146,18 @@ public final class HashFolderExport
         BufferedImage icon = null;
         StringBuilder contains = new StringBuilder();
 
+        int index = 0;
         for (File file : planFiles)
         {
+            if (progress != null && progress.cancelled())
+            {
+                result.cancelled = true;
+                result.mod = null;
+                return result;
+            }
+            index++;
+            if (progress != null)
+                progress.report(index, planFiles.size(), "Packing plan " + index + " of " + planFiles.size() + ": " + file.getName());
             byte[] data = FileIO.read(file.getAbsolutePath());
             SHA1 sha1 = SHA1.fromBuffer(data);
             PlanInfo info = new PlanInfo();

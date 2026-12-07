@@ -19,6 +19,7 @@ import cwlib.util.ExportNames;
 import cwlib.util.FileIO;
 import cwlib.util.FileProtection;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.windows.Toolkit;
 
 import javax.swing.*;
@@ -38,17 +39,24 @@ public class ArchiveCallbacks
     public static void loadFileArchive(File file)
     {
         int index = Toolkit.INSTANCE.isArchiveLoaded(file);
-        FileArchive archive = null;
-        try { archive = new FileArchive(file); }
-        catch (SerializationException ex)
+        FileArchive[] archive = { null };
+        Exception[] error = { null };
+        ProgressTask.run(Toolkit.INSTANCE, "Loading archive",
+            "Loading " + file.getName() + "...", false, progress ->
         {
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, ex.getMessage(), "An error " +
+            try { archive[0] = new FileArchive(file); }
+            catch (Exception ex) { error[0] = ex; }
+        });
+        if (error[0] != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, error[0].getMessage(), "An error " +
                                                                              "occurred",
                 JOptionPane.ERROR_MESSAGE);
             return;
         }
-        if (index != -1) ResourceSystem.getArchives().set(index, archive);
-        else ResourceSystem.getArchives().add(archive);
+        if (archive[0] == null) return;
+        if (index != -1) ResourceSystem.getArchives().set(index, archive[0]);
+        else ResourceSystem.getArchives().add(archive[0]);
 
         Toolkit.INSTANCE.updateWorkspace();
         ReadOnlyFiles.maybePrompt(file);

@@ -6,6 +6,7 @@ import cwlib.types.mods.Mod;
 import toolkit.templates.ModTemplates;
 import toolkit.templates.TemplateCatalog;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.windows.Toolkit;
 
 import javax.imageio.ImageIO;
@@ -88,21 +89,22 @@ public final class TemplateCallbacks
         File output = askOutput(request.details.title);
         if (output == null) return;
 
-        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        toolkit.templates.MoonSong.Result result;
-        try
+        toolkit.templates.MoonSong.Result[] resultBox = { null };
+        ProgressTask.Outcome built = ProgressTask.run(Toolkit.INSTANCE, TITLE,
+            "Building Moon Song...", false, progress ->
         {
-            result = toolkit.templates.MoonSong.build(request);
-            java.nio.file.Files.write(output.toPath(), result.mod());
-        }
-        catch (Exception ex)
+            resultBox[0] = toolkit.templates.MoonSong.build(request);
+            progress.message("Writing " + output.getName() + "...");
+            java.nio.file.Files.write(output.toPath(), resultBox[0].mod());
+        });
+        if (built.error != null)
         {
-            ex.printStackTrace();
-            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
-            error("Couldn't make the mod:\n\n" + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            built.error.printStackTrace();
+            error("Couldn't make the mod:\n\n" + built.error.getClass().getSimpleName() + ": " + built.error.getMessage());
             return;
         }
-        Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+        toolkit.templates.MoonSong.Result result = resultBox[0];
+        if (result == null) return;
         StringBuilder message = new StringBuilder("Wrote " + output.getName() + ".\n\n");
         for (String line : result.log()) message.append("- ").append(line).append("\n");
         if (!result.warnings().isEmpty())
@@ -136,10 +138,15 @@ public final class TemplateCallbacks
                 "Bases are saved in " + toolkit.templates.TemplateBases.folder(), TITLE, JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        List<String> log;
-        try { log = toolkit.templates.TemplateBases.buildAll(catalog); }
-        finally { Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor()); }
+        List<String>[] logBox = new List[] { null };
+        ProgressTask.Outcome outcome = ProgressTask.run(Toolkit.INSTANCE, TITLE,
+            "Building template bases...", true, progress ->
+        {
+            logBox[0] = toolkit.templates.TemplateBases.buildAll(catalog, progress);
+        });
+        List<String> log = logBox[0] == null ? List.of() : logBox[0];
+        if (outcome.cancelled)
+            log = new java.util.ArrayList<>(log);
         boolean failed = log.stream().anyMatch(line -> line.startsWith("FAILED"));
         JTextArea text = new JTextArea(String.join("\n", log), 10, 70);
         text.setEditable(false);
@@ -152,17 +159,20 @@ public final class TemplateCallbacks
     /** File > New > From Template > Custom Shirt (LBP Loves Chile): every character's shirt, re-textured. */
     public static void customShirt()
     {
-        toolkit.templates.ChileShirt.Scan scan;
-        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        try { scan = toolkit.templates.ChileShirt.scan(null); }
-        catch (Exception ex)
+        toolkit.templates.ChileShirt.Scan[] scanBox = { null };
+        ProgressTask.Outcome scanned = ProgressTask.run(Toolkit.INSTANCE, TITLE,
+            "Looking for LBP Loves Chile shirts in your game data...", false, progress ->
         {
-            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
-            error("Custom Shirt (LBP Loves Chile):\n\n" + ex.getMessage().replace(" (CLI: --map/--farc)", "")
+            scanBox[0] = toolkit.templates.ChileShirt.scan(null);
+        });
+        if (scanned.error != null)
+        {
+            error("Custom Shirt (LBP Loves Chile):\n\n" + scanned.error.getMessage().replace(" (CLI: --map/--farc)", "")
                 .replace(" (CLI: or name the plans with --plan g<guid>)", ""));
             return;
         }
-        Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+        toolkit.templates.ChileShirt.Scan scan = scanBox[0];
+        if (scan == null) return;
 
         JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Found " + scan.plans().size() + " LBP Loves Chile shirts.\n\n" +
             "Pick the shirt's base (colour) image next, then the logo image (cancel the logo to keep the print).",
@@ -566,31 +576,49 @@ public final class TemplateCallbacks
 
     private static void run(Builder builder, File output)
     {
-        Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        ModTemplates.Output result;
+        ModTemplates.Output[] resultBox = { null };
+        ProgressTask.Outcome built = ProgressTask.run(Toolkit.INSTANCE, TITLE,
+            "Building template...", true, progress ->
+        {
+            resultBox[0] = builder.build();
+            progress.throwIfCancelled();
+        });
+        if (built.cancelled)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Cancelled: " + output.getName() + " wasn't saved.",
+                TITLE, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (built.error != null)
+        {
+            built.error.printStackTrace();
+            if (missingBase(built.error)) return;
+            StringBuilder fail = new StringBuilder("Couldn't make the mod:\n");
+            for (Throwable t = built.error; t != null; t = t.getCause())
+                fail.append("\n").append(t.getClass().getSimpleName()).append(": ").append(t.getMessage());
+            error(fail.toString());
+            return;
+        }
+        ModTemplates.Output result = resultBox[0];
+        if (result == null) return;
         int rows;
         java.util.List<String> reviewLog = java.util.List.of();
+        // Review the plans before saving (Tools > Templates > Review Plans Before Saving).
+        java.util.List<toolkit.templates.PlanEdits.Entry> plans =
+            toolkit.windows.PlanReviewDialog.review(Toolkit.INSTANCE, result.mod(), output.getName());
+        if (plans == null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Cancelled: " + output.getName() + " wasn't saved.",
+                TITLE, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
         try
         {
-            result = builder.build();
-            // Review the plans before saving (Tools > Templates > Review Plans Before Saving).
-            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
-            java.util.List<toolkit.templates.PlanEdits.Entry> plans =
-                toolkit.windows.PlanReviewDialog.review(Toolkit.INSTANCE, result.mod(), output.getName());
-            if (plans == null)
-            {
-                JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Cancelled: " + output.getName() + " wasn't saved.",
-                    TITLE, JOptionPane.INFORMATION_MESSAGE);
-                return;
-            }
-            Toolkit.INSTANCE.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             reviewLog = toolkit.templates.PlanEdits.apply(result.mod(), plans);
-            rows = ModTemplates.saveAndCheck(result.mod(), output);
         }
         catch (Exception ex)
         {
             ex.printStackTrace();
-            Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
             if (missingBase(ex)) return;
             StringBuilder message = new StringBuilder("Couldn't make the mod:\n");
             for (Throwable t = ex; t != null; t = t.getCause())
@@ -598,7 +626,20 @@ public final class TemplateCallbacks
             error(message.toString());
             return;
         }
-        Toolkit.INSTANCE.setCursor(Cursor.getDefaultCursor());
+        int[] rowsBox = { 0 };
+        ProgressTask.Outcome written = ProgressTask.run(Toolkit.INSTANCE, TITLE,
+            "Saving " + output.getName() + "...", false, progress ->
+        {
+            rowsBox[0] = ModTemplates.saveAndCheck(result.mod(), output);
+        });
+        if (written.error != null)
+        {
+            written.error.printStackTrace();
+            if (missingBase(written.error)) return;
+            error("Couldn't write " + output.getName() + ": " + written.error.getMessage());
+            return;
+        }
+        rows = rowsBox[0];
 
         StringBuilder message = new StringBuilder("Wrote " + output.getName() + " (" + rows + " rows).\n\n");
         for (String line : result.log()) message.append("- ").append(line).append("\n");

@@ -32,39 +32,39 @@ public class DatabaseCallbacks
         Toolkit toolkit = Toolkit.INSTANCE;
         ResourceSystem.getDatabaseService().submit(() ->
         {
-
             JProgressBar bar = Toolkit.INSTANCE.progressBar;
-            bar.setVisible(true);
-            bar.setIndeterminate(true);
+            SwingUtilities.invokeLater(() ->
+            {
+                bar.setVisible(true);
+                bar.setIndeterminate(true);
+            });
 
             FileDB database = null;
             try { database = new FileDB(file); }
             catch (Exception ex)
             {
-                bar.setVisible(false);
+                SwingUtilities.invokeLater(() -> bar.setVisible(false));
                 return;
             }
 
-            bar.setVisible(false);
-
-
-            int loadedIndex = ResourceSystem.getLoadedDatabase(file);
-            if (loadedIndex != -1)
+            final FileDB loaded = database;
+            SwingUtilities.invokeLater(() ->
             {
-                ResourceSystem.getDatabases().set(loadedIndex, database);
-
-                toolkit.fileDataTabs.setSelectedIndex(loadedIndex);
-
-                toolkit.search.setEditable(true);
-                toolkit.search.setFocusable(true);
-                toolkit.search.setText("Search...");
-                toolkit.search.setForeground(Color.GRAY);
-            }
-            else toolkit.addTab(database);
-
-            toolkit.updateWorkspace();
-            final File loaded = file;
-            SwingUtilities.invokeLater(() -> ReadOnlyFiles.maybePrompt(loaded));
+                bar.setVisible(false);
+                int loadedIndex = ResourceSystem.getLoadedDatabase(file);
+                if (loadedIndex != -1)
+                {
+                    ResourceSystem.getDatabases().set(loadedIndex, loaded);
+                    toolkit.fileDataTabs.setSelectedIndex(loadedIndex);
+                    toolkit.search.setEditable(true);
+                    toolkit.search.setFocusable(true);
+                    toolkit.search.setText("Search...");
+                    toolkit.search.setForeground(Color.GRAY);
+                }
+                else toolkit.addTab(loaded);
+                toolkit.updateWorkspace();
+                ReadOnlyFiles.maybePrompt(file);
+            });
         });
     }
 

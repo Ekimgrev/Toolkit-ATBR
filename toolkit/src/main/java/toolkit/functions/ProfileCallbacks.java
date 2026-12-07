@@ -8,6 +8,7 @@ import cwlib.types.SerializedResource;
 import cwlib.types.save.BigSave;
 import cwlib.util.FileIO;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.windows.Toolkit;
 
 import javax.swing.*;
@@ -25,17 +26,24 @@ public class ProfileCallbacks
     {
         if (file != null)
         {
-            BigSave profile = null;
-            try { profile = new BigSave(file); }
-            catch (Exception ex)
+            BigSave[] profile = { null };
+            Exception[] error = { null };
+            ProgressTask.run(Toolkit.INSTANCE, "Loading profile",
+                "Loading " + file.getName() + "...", false, progress ->
             {
-                JOptionPane.showMessageDialog(Toolkit.INSTANCE, ex.getMessage(), "An error " +
+                try { profile[0] = new BigSave(file); }
+                catch (Exception ex) { error[0] = ex; }
+            });
+            if (error[0] != null)
+            {
+                JOptionPane.showMessageDialog(Toolkit.INSTANCE, error[0].getMessage(), "An error " +
                                                                                  "occurred",
                     JOptionPane.ERROR_MESSAGE);
                 return;
             }
+            if (profile[0] == null) return;
 
-            Toolkit.INSTANCE.addTab(profile);
+            Toolkit.INSTANCE.addTab(profile[0]);
             Toolkit.INSTANCE.updateWorkspace();
             ReadOnlyFiles.maybePrompt(file);
         }

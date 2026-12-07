@@ -17,6 +17,7 @@ import cwlib.types.swing.FileData;
 import cwlib.util.ExportNames;
 import cwlib.util.FileIO;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.utilities.SlowOp;
 import toolkit.windows.Toolkit;
 import toolkit.windows.managers.ModManager;
@@ -220,46 +221,72 @@ public class UtilityCallbacks
             }
         }
 
-        for (int i = 0; i < files.length; ++i)
+        final Fart[] selectedArchives = archives;
+        int[] installed = { 0 };
+        ProgressTask.Outcome outcome = ProgressTask.run(Toolkit.INSTANCE, "Install Mod(s)",
+            "Installing mod 1 of " + files.length + "...", files.length > 1, progress ->
         {
-            Mod mod = ModCallbacks.loadMod(files[i]);
-            if (mod == null) continue;
-
-            if (database instanceof cwlib.types.save.BigSave bigSave)
+            for (int i = 0; i < files.length; ++i)
             {
-                // Restores items/slots with their profile metadata when the mod carries an
-                // inventory.json; otherwise behaves as before.
-                cwlib.types.mods.ModInstaller.install(bigSave, mod);
-                continue;
-            }
+                if (progress.cancelled()) return;
+                progress.item(i + 1, files.length, "Installing mod " + (i + 1) + " of " + files.length + ": " + files[i].getName());
+                Mod mod = ModCallbacks.loadMod(files[i]);
+                if (mod == null) continue;
 
-            if (database.getType().containsData())
-            {
+                if (database instanceof cwlib.types.save.BigSave bigSave)
+                {
+                    // Restores items/slots with their profile metadata when the mod carries an
+                    // inventory.json; otherwise behaves as before.
+                    cwlib.types.mods.ModInstaller.install(bigSave, mod);
+                    installed[0]++;
+                    continue;
+                }
+
+                if (database.getType().containsData())
+                {
+                    for (FileDBRow row : mod)
+                    {
+                        byte[] data = mod.extract(row.getSHA1());
+                        if (data != null) database.add(data);
+                    }
+                    installed[0]++;
+                    continue;
+                }
+
+                FileDB gameDB = (FileDB) database;
                 for (FileDBRow row : mod)
                 {
+                    if (gameDB.exists(row.getGUID()))
+                        gameDB.get(row.getGUID()).setDetails(row);
+                    else
+                        gameDB.newFileDBRow(row);
+
                     byte[] data = mod.extract(row.getSHA1());
-                    if (data != null) database.add(data);
+                    if (data == null) continue;
+
+                    ResourceSystem.add(data, selectedArchives);
                 }
-                continue;
+                installed[0]++;
             }
-
-            FileDB gameDB = (FileDB) database;
-            for (FileDBRow row : mod)
-            {
-                if (gameDB.exists(row.getGUID()))
-                    gameDB.get(row.getGUID()).setDetails(row);
-                else
-                    gameDB.newFileDBRow(row);
-
-                byte[] data = mod.extract(row.getSHA1());
-                if (data == null) continue;
-
-                ResourceSystem.add(data, archives);
-            }
+        });
+        if (outcome.error != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, outcome.error.getMessage(),
+                "Install Mod(s)", JOptionPane.ERROR_MESSAGE);
+            return;
         }
-
-        database.setHasChanges();
-        ResourceSystem.reloadModel(database);
+        if (installed[0] > 0)
+        {
+            database.setHasChanges();
+            ResourceSystem.reloadModel(database);
+        }
+        if (outcome.cancelled)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE,
+                "Cancelled after installing " + installed[0] + " of " + files.length + " mod(s). " +
+                "Already-installed items stay in memory until you save or close.",
+                "Install Mod(s)", JOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     public static void quickHashFolder()
@@ -274,9 +301,34 @@ public class UtilityCallbacks
             return;
         }
 
-        HashFolderExport.Result preview = HashFolderExport.build(folder,
-            new HashFolderExport.Options());
-        if (preview.plans.isEmpty())
+        HashFolderExport.Result[] previewBox = { null };
+        ProgressTask.Outcome packed = ProgressTask.run(Toolkit.INSTANCE, "Quick Hash Folder",
+            "Reading folder...", true, progress ->
+        {
+            previewBox[0] = HashFolderExport.build(folder, new HashFolderExport.Options(),
+                new HashFolderExport.Progress()
+                {
+                    public void report(int current, int total, String message)
+                    {
+                        progress.item(current, total, message);
+                    }
+                    public boolean cancelled() { return progress.cancelled(); }
+                });
+        });
+        HashFolderExport.Result preview = previewBox[0];
+        if (packed.cancelled || (preview != null && preview.cancelled))
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Cancelled: nothing was saved.",
+                "Quick Hash Folder", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (packed.error != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, packed.error.getMessage(),
+                "Quick Hash Folder", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (preview == null || preview.plans.isEmpty())
         {
             String extra = preview.skipped.isEmpty() ? "" :
                 "\nSkipped: " + String.join(", ", preview.skipped);
@@ -302,10 +354,21 @@ public class UtilityCallbacks
         if (output == null) return;
         if (!Toolkit.INSTANCE.confirmOverwrite(output)) return;
 
-        HashFolderExport.Options options = new HashFolderExport.Options();
-        options.title = folder.getName();
-        HashFolderExport.Result result = HashFolderExport.build(folder, options);
-        if (result.mod == null || !result.mod.save(output))
+        if (preview.mod != null) preview.mod.getConfig().title = folder.getName();
+        HashFolderExport.Result result = preview;
+        ProgressTask.Outcome written = ProgressTask.run(Toolkit.INSTANCE, "Quick Hash Folder",
+            "Writing " + output.getName() + "...", false, progress ->
+        {
+            if (result.mod == null || !result.mod.save(output))
+                throw new java.io.IOException("Failed to write " + output.getAbsolutePath());
+        });
+        if (written.error != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, written.error.getMessage(),
+                "Quick Hash Folder", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (result.mod == null)
         {
             JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Failed to write " +
                 output.getAbsolutePath(), "Quick Hash Folder", JOptionPane.ERROR_MESSAGE);

@@ -100,6 +100,10 @@ A toast in the corner of the window says when it re-imported.
 * Not for Vita (GXT) textures. Keep the image size; sizes are rounded down to a power of two (max 1024, or the original if larger).
 
 
+## Progress bars
+
+Long operations that used to freeze the window (Build Template Bases, Export Plans as Mod from a folder, Quick Hash Folder, Install Mod(s), Export > Mod, template builds, saving, and loading a large archive or profile) now run in the background with a progress dialog. When the item count is known the bar is determinate (for example "Exporting plan 3 of 12"); otherwise it pulses. **Cancel** is offered when the work can stop between items without leaving a half-written file (saves and loads have no Cancel). FileDB loading still uses the existing indeterminate bar at the bottom of the window.
+
 ## Tooltips
 
 Hover over the less obvious menu items, the inspector rows (GUID, GUID (Hex), GUID (7-bit),

@@ -7,6 +7,7 @@ import cwlib.singleton.ResourceSystem;
 import cwlib.types.archives.Fart;
 import cwlib.types.swing.FileData;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.windows.Toolkit;
 
 import javax.swing.*;
@@ -18,29 +19,38 @@ public class FileCallbacks
     {
         FileData database = ResourceSystem.getSelectedDatabase();
         if (database == null && ResourceSystem.getArchives().size() == 0) return;
-        System.out.println("Saving workspace...");
-        if (database != null)
+        boolean db = database != null && database.getHasChanges();
+        boolean anyArchive = false;
+        for (Fart archive : ResourceSystem.getArchives())
+            if (archive.shouldSave()) { anyArchive = true; break; }
+        if (!db && !anyArchive)
         {
-            if (database.getHasChanges())
+            System.out.println("Nothing to save.");
+            return;
+        }
+        System.out.println("Saving workspace...");
+        ProgressTask.Outcome outcome = ProgressTask.run(Toolkit.INSTANCE, "Saving",
+            "Saving...", false, progress ->
+        {
+            if (db)
             {
+                progress.message("Saving " + database.getType() + " at " + database.getFile());
                 System.out.println("Saving " + database.getType() + " at " + database.getFile());
                 database.save();
             }
-            else
-                System.out.println(database.getType() + " has no pending changes, " +
-                                   "skipping save.");
-        }
-
-        for (Fart archive : ResourceSystem.getArchives())
-        {
-            if (archive.shouldSave())
+            for (Fart archive : ResourceSystem.getArchives())
             {
+                if (!archive.shouldSave()) continue;
+                progress.message("Saving FileArchive at " + archive.getFile().getAbsolutePath());
                 System.out.println("Saving FileArchive at " + archive.getFile().getAbsolutePath());
                 archive.save();
             }
-            else System.out.println("FileArchive has no pending changes, skipping save.");
+        });
+        if (outcome.error != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, outcome.error.getMessage(),
+                "Saving", JOptionPane.ERROR_MESSAGE);
         }
-
         Toolkit.INSTANCE.updateWorkspace();
     }
 
@@ -51,7 +61,17 @@ public class FileCallbacks
         File file = FileChooser.openFile(database.getName(), database.getType().getExtension(),
             true);
         if (file == null) return;
-        database.save(file);
+        ProgressTask.Outcome outcome = ProgressTask.run(Toolkit.INSTANCE, "Save As",
+            "Saving " + file.getName() + "...", false, progress ->
+        {
+            if (!database.save(file))
+                throw new java.io.IOException("Couldn't write " + file);
+        });
+        if (outcome.error != null)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, outcome.error.getMessage(),
+                "Save As", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     public static void closeTab()
@@ -76,7 +96,9 @@ public class FileCallbacks
                     FileProtection.notify.accept(FileProtection.message(database.getFile()));
                     return;
                 }
-                database.save(database.getFile());
+                ProgressTask.run(Toolkit.INSTANCE, "Saving",
+                    "Saving " + database.getFile().getName() + "...", false,
+                    progress -> database.save(database.getFile()));
             }
         }
 

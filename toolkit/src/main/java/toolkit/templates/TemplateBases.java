@@ -142,14 +142,28 @@ public final class TemplateBases
     /** Builds every retail base the catalog lists; failures are collected, not thrown. */
     public static List<String> buildAll(TemplateCatalog catalog)
     {
+        return buildAll(catalog, null);
+    }
+
+    public static List<String> buildAll(TemplateCatalog catalog, toolkit.utilities.ProgressTask.Progress progress)
+    {
         ArrayList<String> log = new ArrayList<>();
         if (!gameDataLoaded())
         {
             log.add("No game data is loaded: load your LBP3 PS4 blurayguids.map and .farc archives first.");
             return log;
         }
+        int total = catalog.retailBases.size(), index = 0;
         for (Spec spec : catalog.retailBases)
         {
+            if (progress != null && progress.cancelled())
+            {
+                log.add("Cancelled before " + spec.name + ".");
+                return log;
+            }
+            index++;
+            if (progress != null)
+                progress.item(index, total, "Building base " + index + " of " + total + ": " + spec.name);
             try { log.addAll(build(spec).log()); }
             catch (IOException ex) { log.add("FAILED " + spec.name + ": " + ex.getMessage().replaceFirst("\n[\\s\\S]*$", "")); }
         }

@@ -10,6 +10,7 @@ import cwlib.types.mods.Mod;
 import cwlib.types.swing.FileNode;
 import cwlib.util.Resources;
 import toolkit.utilities.FileChooser;
+import toolkit.utilities.ProgressTask;
 import toolkit.windows.Toolkit;
 
 import javax.swing.*;
@@ -58,9 +59,19 @@ public final class FolderPlanExport
     /** One mod with every plan hashinated (the Export > Mod > Hash setting). */
     public static Mod build(List<FileEntry> plans, String title, List<String> log)
     {
+        return build(plans, title, log, null);
+    }
+
+    public static Mod build(List<FileEntry> plans, String title, List<String> log, ProgressTask.Progress progress)
+    {
         Mod mod = new Mod();
+        int index = 0;
         for (FileEntry entry : plans)
         {
+            if (progress != null && progress.cancelled()) return null;
+            index++;
+            if (progress != null)
+                progress.item(index, plans.size(), "Exporting plan " + index + " of " + plans.size() + ": " + entry.getName());
             byte[] data = ResourceSystem.extract(entry);
             if (data == null)
             {
@@ -72,6 +83,7 @@ public final class FolderPlanExport
                 if (g.getGUID() != null && mod.get(g.getGUID()) == null) mod.add(g.getPath(), g.getData(), g.getGUID());
             log.add("Added " + entry.getPath() + " (g" + ((GUID) entry.getKey()).getValue() + ")");
         }
+        if (progress != null && progress.cancelled()) return null;
         mod.getConfig().title = title;
         return mod;
     }
@@ -105,13 +117,32 @@ public final class FolderPlanExport
         if (file == null) return;
         if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".mod")) file = new File(file.getPath() + ".mod");
         if (file.exists() && !Toolkit.INSTANCE.confirmOverwrite(file)) return;
+        final File dest = file;
         ArrayList<String> log = new ArrayList<>();
-        Mod mod = build(plans, folder.getName(), log);
-        if (!mod.save(file))
+        Mod[] built = { null };
+        ProgressTask.Outcome outcome = ProgressTask.run(Toolkit.INSTANCE, TITLE,
+            "Exporting plan 1 of " + plans.size() + "...", true, progress ->
         {
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Couldn't write " + file, TITLE, JOptionPane.ERROR_MESSAGE);
+            built[0] = build(plans, folder.getName(), log, progress);
+            if (progress.cancelled() || built[0] == null) return;
+            progress.indeterminate();
+            progress.message("Writing " + dest.getName() + "...");
+            if (!built[0].save(dest))
+                throw new java.io.IOException("Couldn't write " + dest);
+        });
+        if (outcome.cancelled)
+        {
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Cancelled: " + file.getName() + " wasn't saved.",
+                TITLE, JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        if (outcome.error != null || built[0] == null)
+        {
+            String err = outcome.error != null ? outcome.error.getMessage() : "Couldn't write " + file;
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, err, TITLE, JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        Mod mod = built[0];
         StringBuilder message = new StringBuilder("Wrote " + file.getName() + ": " + plans.size() + " plan(s), " +
             mod.getEntryCount() + " rows, referenced by hash.");
         if (!skipped.isEmpty()) message.append("\nSkipped ").append(skipped.size()).append(" non-plan file(s).");

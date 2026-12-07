@@ -8,6 +8,7 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 
 - **Edit in External Editor:** right-click a texture (`.tex` / PS4 GTF) to open it as a PNG in your image editor; every save re-imports it with the original format and flags.
 - **Tools > External Editor...** sets the program (leave it blank to use the system default). **Tools > Stop External Edits**, closing the tab, or quitting ends the watch. Vita (GXT) textures aren't supported; read-only files keep the change in memory until you Save As.
+- **Progress bars:** long operations (Build Template Bases, folder / Quick Hash Folder export, Install Mod(s), Export > Mod, template builds, saving, and loading archives or profiles) run in the background with a progress dialog. A Cancel button appears when it's safe to stop between items; destination files are only written at the end (or via a temp file).
 
 ## v0.1.0
 
