@@ -100,6 +100,27 @@ A toast in the corner of the window says when it re-imported.
 * Not for Vita (GXT) textures. Keep the image size; sizes are rounded down to a power of two (max 1024, or the original if larger).
 
 
+## MOL Viewer
+
+Right-click a mesh > **View Model** opens it in the MOL Viewer, with its materials' diffuse
+textures looked up in whatever the Toolkit has loaded. **Tools > MOL Viewer...** opens an empty
+one. It's pure Java (no OpenGL or native libraries), so it runs anywhere the Toolkit does, and
+uses the Toolkit's look.
+
+* Left-drag orbits, right- or middle-drag (or Shift+drag) pans, the wheel zooms; double-click or
+  **Reset view** (R) frames the model again.
+* **Solid** (a flat colour per primitive), **Wireframe** and **Textured** (primitives whose texture
+  isn't found keep their colour). **Bones** draws the bind-pose skeleton, **Normals** the vertex
+  normals, **Z up** stands costumes upright (picked automatically for meshes with a full skeleton).
+* The side panel lists vertices, triangles, primitives, materials, bones, UV channels and morphs,
+  plus each primitive's material; the title shows the path and GUID.
+* It's also a program of its own: `java -jar mol-viewer-linux-amd64.jar [model.mol] [--textures <folder|.map|.farc|.mod>]...`
+  (or `java -cp toolkit-atbr-<platform>.jar executables.MolViewer ...`). Open files with
+  **File > Open...**, by dropping them on the window, or on the command line. Materials and
+  textures saved next to the `.mol` are found automatically (by hash, or named `g<GUID>`); add more
+  places to look under the File menu or by dropping a folder, `.map`, `.farc` or `.mod`.
+* Damaged or non-mesh files show a short explanation instead of an error dump.
+
 ## Progress bars
 
 Long operations that used to freeze the window (Build Template Bases, Export Plans as Mod from a folder, Quick Hash Folder, Install Mod(s), Export > Mod, template builds, saving, and loading a large archive or profile) now run in the background with a progress dialog. When the item count is known the bar is determinate (for example "Exporting plan 3 of 12"); otherwise it pulses. **Cancel** is offered when the work can stop between items without leaving a half-written file (saves and loads have no Cancel). FileDB loading still uses the existing indeterminate bar at the bottom of the window.

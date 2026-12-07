@@ -109,6 +109,22 @@
                             <goal>single</goal>
                         </goals>
                     </execution>
+                    <!-- Standalone MOL Viewer: same classes and look, its own main class. -->
+                    <execution>
+                        <id>make-mol-viewer</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <finalName>mol-viewer-${project.version}</finalName>
+                            <archive>
+                                <manifest>
+                                    <mainClass>executables.MolViewer</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>

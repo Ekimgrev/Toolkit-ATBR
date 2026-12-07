@@ -200,6 +200,11 @@ public class Toolkit extends javax.swing.JFrame
         JMenuItem externalEditor = new JMenuItem("External Editor...");
         externalEditor.setToolTipText("Choose the program Edit in External Editor opens textures with (blank = system default)");
         externalEditor.addActionListener(e -> toolkit.functions.ExternalEdit.chooseEditor());
+        JMenuItem molViewer = new JMenuItem("MOL Viewer...");
+        molViewer.setName("molViewer");
+        molViewer.setToolTipText("Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
+                                 "right-click a mesh > View Model to open one from here");
+        molViewer.addActionListener(e -> toolkit.functions.ViewModel.openEmpty());
         JMenuItem stopExternal = new JMenuItem("Stop External Edits");
         stopExternal.setName("stopExternalEdits");
         stopExternal.setToolTipText("Stop re-importing textures you opened with Edit in External Editor");
@@ -218,12 +223,14 @@ public class Toolkit extends javax.swing.JFrame
             this.toolsMenu.insert(quickHashFolder, installIndex);
             this.toolsMenu.insert(externalEditor, installIndex + 1);
             this.toolsMenu.insert(stopExternal, installIndex + 2);
+            this.toolsMenu.insert(molViewer, installIndex + 3);
         }
         else
         {
             this.toolsMenu.add(quickHashFolder);
             this.toolsMenu.add(externalEditor);
             this.toolsMenu.add(stopExternal);
+            this.toolsMenu.add(molViewer);
         }
 
         // Help > Welcome / Quickstart (the first-run popup, see WelcomeDialog / QUICKSTART.md).
@@ -665,6 +672,7 @@ public class Toolkit extends javax.swing.JFrame
 
     private JMenuItem replaceVoipContext;
     private JMenuItem externalEditContext;
+    private JMenuItem viewModelContext;
 
     public void generateEntryContext2(JTree tree)
     {
@@ -811,17 +819,32 @@ public class Toolkit extends javax.swing.JFrame
                 }
                 case MESH:
                 {
-                    if (Config.instance.enable3D)
+                    if (this.viewModelContext == null)
                     {
-                        Swing.createMenuItem(
-                            "Load",
-                            "Load this model into the 3D viewer at origin",
-                            LoadCallbacks::loadModel3D,
-                            this.entryContext);
+                        this.viewModelContext = new JMenuItem("View Model");
+                        this.viewModelContext.setName("viewModel");
+                        this.viewModelContext.setToolTipText("Open this mesh in the MOL Viewer: orbit, wireframe, " +
+                            "textures from the loaded databases, bones and stats");
+                        this.viewModelContext.addActionListener(e -> toolkit.functions.ViewModel.viewSelected());
                     }
+                    this.entryContext.add(this.viewModelContext);
                     break;
                 }
             }
+        }
+        else if (isFile && canExtract && entry.getPath() != null &&
+                 entry.getPath().toLowerCase().endsWith(".mol"))
+        {
+            // A mesh Toolkit couldn't parse: still offer the viewer, which explains what's wrong.
+            if (this.viewModelContext == null)
+            {
+                this.viewModelContext = new JMenuItem("View Model");
+                this.viewModelContext.setName("viewModel");
+                this.viewModelContext.addActionListener(e -> toolkit.functions.ViewModel.viewSelected());
+            }
+            this.viewModelContext.setToolTipText("Open this mesh in the MOL Viewer: orbit, wireframe, " +
+                "textures from the loaded databases, bones and stats");
+            this.entryContext.add(this.viewModelContext);
         }
 
         if (contextSize != this.entryContext.getComponentCount())
@@ -1719,7 +1742,7 @@ public class Toolkit extends javax.swing.JFrame
         metadataButtonGroup.add(StringMetadata);
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setTitle("Toolkit: Alternate Branch");
+        setTitle(toolkit.Launcher.APP_TITLE);
         setMinimumSize(new java.awt.Dimension(698, 296));
 
         workspace.setDividerLocation(275);
