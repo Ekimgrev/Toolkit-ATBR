@@ -175,13 +175,31 @@ public class MaterialTextures
         for (int i = 0; i < gmat.boxes.size(); ++i)
             if (isSample(gmat, i)) all.add(i);
 
-        // Try the colour path first; if none of its textures can be decoded, the blend masks,
-        // then any texture sample in the graph. Within a group keep the sample that looks most
-        // like a colour texture (a near-white "dirt"/overlay loses to a coloured diffuse); on a
-        // tie the earlier box wins, which keeps the old choice for plain materials.
+        // 1) The graph structure decides first: follow the "base colour" input of each node back
+        // from the output's diffuse port (port 1 of MULTIPLY/ADD, the main inputs of BLEND/MIX),
+        // which is where LBP materials put the diffuse texture; overlays like "dirt" sit on port 0.
+        // This doesn't look at the pixels, so a user's replacement of any colour wins.
         MaterialBox chosen = null;
         BufferedImage image = null;
-        for (List<Integer> group : List.of(colour, masks, all))
+        if (output >= 0)
+        {
+            for (MaterialWire wire : gmat.wires)
+            {
+                if (wire == null || wire.boxTo != output || (wire.portTo & 0xff) != BrdfPort.DIFFUSE) continue;
+                int primary = primarySample(gmat, wire.boxFrom, new HashSet<>(), 0);
+                if (primary >= 0)
+                {
+                    BufferedImage decoded = decode(gmat, primary);
+                    if (decoded != null) { chosen = gmat.boxes.get(primary); image = decoded; }
+                }
+                if (chosen != null) break;
+            }
+        }
+
+        // 2) Otherwise the colour path first; if none of its textures can be decoded, the blend
+        // masks, then any texture sample in the graph. Within a group keep the sample that looks
+        // most like a colour texture; on a tie the earlier box wins.
+        for (List<Integer> group : chosen != null ? List.<List<Integer>>of() : List.of(colour, masks, all))
         {
             float best = Float.NEGATIVE_INFINITY;
             for (int i : group)
@@ -254,6 +272,33 @@ public class MaterialTextures
             boolean viaMask = mask || ((type == BoxType.BLEND || type == BoxType.MIX) && (wire.portTo & 0xff) == 2);
             collect(gmat, wire.boxFrom, viaMask, colour, masks, visited, depth + 1);
         }
+    }
+
+    /**
+     * Follows the base-colour input backwards from a box and returns the texture-sample box it
+     * reaches, or -1. MULTIPLY/ADD: port 1 (the colour being overlaid), then port 0.
+     * BLEND/MIX: port 0, then port 1 (port 2 is the mask). Other nodes: any input, in port order.
+     */
+    private int primarySample(RGfxMaterial gmat, int box, Set<Integer> visited, int depth)
+    {
+        if (box < 0 || box >= gmat.boxes.size() || depth > 64 || !visited.add(box)) return -1;
+        if (isSample(gmat, box)) return box;
+        MaterialBox b = gmat.boxes.get(box);
+        int type = b == null ? -1 : b.type;
+        int[] order;
+        if (type == BoxType.MULTIPLY || type == BoxType.ADD || type == BoxType.MULTIPLY_ADD) order = new int[] { 1, 0 };
+        else if (type == BoxType.BLEND || type == BoxType.MIX) order = new int[] { 0, 1 };
+        else order = new int[] { 0, 1, 2, 3 };
+        for (int port : order)
+        {
+            for (MaterialWire wire : gmat.wires)
+            {
+                if (wire == null || wire.boxTo != box || (wire.portTo & 0xff) != port) continue;
+                int found = primarySample(gmat, wire.boxFrom, visited, depth + 1);
+                if (found >= 0 && decode(gmat, found) != null) return found;
+            }
+        }
+        return -1;
     }
 
     private BufferedImage decode(RGfxMaterial gmat, int box)

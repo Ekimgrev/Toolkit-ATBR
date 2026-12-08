@@ -6,6 +6,8 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 
 ### Quality of life
 
+- **Replacing a resource in a mod** (right-click > Replace..., or Edit in External Editor) now re-points every resource in the mod that referenced its old SHA1 (eg. a material using a texture) at the new data, wherever the replace was started. Before, only replaces started from the Dependencies tab did this, so a replaced texture could stay unused by its materials, in the MOL Viewer and in game.
+- **MOL Viewer textures:** which texture a layered material shows is now decided by the material graph (the diffuse slot of the multiply/blend chain) before colour statistics, so a user's replacement texture of any colour (even light grey) is shown instead of a near-white "dirt" overlay.
 - **Settings:** preferences moved out of the menus into **File > Settings**, grouped under General, Templates and External Editing: **Review Plans Before Saving** (was Tools > Templates) and **External Editor** (was Tools > External Editor...); new **Show Welcome Popup on Startup** option.
 - **Enable 3D (Experimental)** removed from Settings; it did nothing since the 3D viewport was never implemented. The MOL Viewer is always available. Old configs that still have the setting load as before.
 - **File > Open Little Profile...** removed; it was the same as **File > Load > Savedata > Little Profile (littlefart)...**.

@@ -9,6 +9,11 @@ import cwlib.types.SerializedResource;
 import cwlib.types.data.ResourceDescriptor;
 import cwlib.types.data.Revision;
 import cwlib.types.data.SHA1;
+import cwlib.types.data.GUID;
+import cwlib.types.databases.FileEntry;
+import cwlib.types.mods.Mod;
+import toolkit.windows.Toolkit;
+import cwlib.singleton.ResourceSystem;
 import cwlib.util.Images;
 import gr.zdimensions.jsquish.Squish.CompressionType;
 import org.joml.Vector4f;
@@ -31,6 +36,37 @@ public class MolMaterialPick
     static int failures = 0;
 
     static void check(boolean ok, String what) { OUT.println((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
+
+    /** dirt (port 0) * diffuse (port 1), twice, blended with a mask: the dragon body's layout. */
+    static RGfxMaterial layered(byte[] dirt, byte[] diffuse, byte[] mask, Revision revision)
+    {
+        RGfxMaterial gmat = new RGfxMaterial();
+        gmat.textures[0] = new ResourceDescriptor(SHA1.fromBuffer(dirt), ResourceType.TEXTURE);
+        gmat.textures[1] = new ResourceDescriptor(SHA1.fromBuffer(diffuse), ResourceType.TEXTURE);
+        gmat.textures[2] = new ResourceDescriptor(SHA1.fromBuffer(mask), ResourceType.TEXTURE);
+        Vector4f id = new Vector4f(1, 1, 0, 0);
+        gmat.boxes.add(new MaterialBox());
+        gmat.boxes.add(new MaterialBox(id, 0, 0));
+        gmat.boxes.add(new MaterialBox(id, 0, 1));
+        MaterialBox mul = new MaterialBox(); mul.type = BoxType.MULTIPLY;
+        gmat.boxes.add(mul);
+        MaterialBox mul2 = new MaterialBox(); mul2.type = BoxType.MULTIPLY;
+        gmat.boxes.add(mul2);
+        gmat.boxes.add(new MaterialBox(id, 0, 2));
+        MaterialBox blend = new MaterialBox(); blend.type = BoxType.BLEND;
+        gmat.boxes.add(blend);
+        gmat.wires.add(new MaterialWire(1, 3, 0, 0));
+        gmat.wires.add(new MaterialWire(2, 3, 0, 1));
+        gmat.wires.add(new MaterialWire(1, 4, 0, 0));
+        gmat.wires.add(new MaterialWire(2, 4, 0, 1));
+        gmat.wires.add(new MaterialWire(3, 6, 0, 0));
+        gmat.wires.add(new MaterialWire(4, 6, 0, 1));
+        gmat.wires.add(new MaterialWire(5, 6, 0, 2));
+        gmat.wires.add(new MaterialWire(6, 0, 0, BrdfPort.DIFFUSE));
+        gmat.shaders = new byte[16][];
+        for (int i = 0; i < gmat.shaders.length; ++i) gmat.shaders[i] = new byte[0];
+        return gmat;
+    }
 
     static byte[] tex(int argb) throws Exception
     {
@@ -107,6 +143,66 @@ public class MolMaterialPick
         try { binSource.add(bin); } catch (IllegalArgumentException ex) { accepted = false; OUT.println("  " + ex.getMessage()); }
         MaterialTextures fromBin = new MaterialTextures(binSource);
         check(accepted && fromBin.get(material) != null, "A Toolkit mod named model.bin is accepted as a texture source and resolves the texture");
+
+        // The diffuse slot holds a LIGHT GREY texture (a user's replacement): structure, not colour, decides.
+        byte[] grey = tex(0xFFD0D0CC);
+        RGfxMaterial greyMat = layered(dirt, grey, mask, revision);
+        Path gdir = Files.createDirectories(dir.resolve("grey"));
+        Files.write(gdir.resolve("layered.gmat"), SerializedResource.compress(greyMat, revision, CompressionFlags.USE_NO_COMPRESSION));
+        Files.write(gdir.resolve("dirt.tex"), dirt);
+        Files.write(gdir.resolve("grey.tex"), grey);
+        Files.write(gdir.resolve("mask.tex"), mask);
+        ResourceDescriptor greyMaterial = new ResourceDescriptor(SHA1.fromBuffer(Files.readAllBytes(gdir.resolve("layered.gmat"))), ResourceType.GFX_MATERIAL);
+        toolkit.molviewer.TextureSource.Local gsource = new toolkit.molviewer.TextureSource.Local();
+        gsource.add(gdir.toFile());
+        MaterialTextures.Texture gt = new MaterialTextures(gsource).get(greyMaterial);
+        int gp = gt == null ? 0 : gt.pixels[0] & 0xFFFFFF;
+        int gr = (gp >> 16) & 255;
+        check(gt != null && gr > 170 && gr < 235, "A light-grey diffuse in the diffuse slot is shown, not the whiter dirt overlay (0x" + Integer.toHexString(gp) + ")");
+
+        // Replacing a texture in a mod through ResourceSystem.replace (Replace..., External Edit)
+        // re-points the materials that referenced its old SHA1.
+        Mod rmod = new Mod(); // r
+        byte[] layeredData = Files.readAllBytes(dir.resolve("layered.gmat"));
+        rmod.add("gamedata/test/layered.gmat", layeredData, new GUID(991001));
+        rmod.add("gamedata/test/dirt.tex", dirt, new GUID(991002));
+        FileEntry greenEntry = rmod.add("gamedata/test/green.tex", green, new GUID(991003));
+        rmod.add("gamedata/test/mask.tex", mask, new GUID(991004));
+        File modFile = dir.resolve("replace.mod").toFile();
+        rmod.save(modFile);
+        toolkit.windows.Toolkit[] tk = { null };
+        configurations.Config.path = dir.resolve("config.json");
+        configurations.Config.initialize();
+        configurations.Config.instance.showWelcome = false;
+        ResourceSystem.GUI_MODE = true;
+        java.awt.EventQueue.invokeAndWait(() -> tk[0] = new Toolkit().run(new String[0]));
+        Mod[] loaded = { null };
+        java.awt.EventQueue.invokeAndWait(() -> { loaded[0] = new Mod(modFile); tk[0].addTab(loaded[0]); tk[0].updateWorkspace(); });
+        FileEntry diffuseEntry = null;
+        for (FileEntry e : loaded[0]) if (e.getPath().endsWith("green.tex")) diffuseEntry = e;
+        SHA1 oldHash = diffuseEntry.getSHA1();
+        byte[] blue = tex(0xFF2040E0);
+        final FileEntry target = diffuseEntry;
+        java.awt.EventQueue.invokeAndWait(() -> ResourceSystem.replace(target, blue));
+        boolean gmatUpdated = false;
+        for (FileEntry e : loaded[0])
+        {
+            if (!e.getPath().endsWith(".gmat")) continue;
+            for (ResourceDescriptor d : new SerializedResource(loaded[0].extract(e.getSHA1())).getDependencies())
+                if (d.getSHA1() != null && d.getSHA1().equals(SHA1.fromBuffer(blue))) gmatUpdated = true;
+        }
+        check(!target.getSHA1().equals(oldHash) && gmatUpdated,
+            "Replacing a texture in a mod (asset browser) updates the material's reference to the new hash");
+        toolkit.molviewer.TextureSource.Local msource = new toolkit.molviewer.TextureSource.Local();
+        File saved = dir.resolve("replace-saved.mod").toFile();
+        loaded[0].save(saved);
+        msource.add(saved);
+        ResourceDescriptor currentMaterial = material;
+        for (FileEntry e : loaded[0])
+            if (e.getPath().endsWith(".gmat")) currentMaterial = new ResourceDescriptor(e.getSHA1(), ResourceType.GFX_MATERIAL);
+        MaterialTextures.Texture rt = new MaterialTextures(msource).get(currentMaterial);
+        int rp = rt == null ? 0 : rt.pixels[0] & 0xFFFFFF;
+        check(rt != null && (rp & 255) > ((rp >> 16) & 255) + 40, "...and the viewer shows the replacement (blue) (0x" + Integer.toHexString(rp) + ")");
 
         OUT.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);

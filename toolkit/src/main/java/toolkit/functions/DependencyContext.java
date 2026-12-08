@@ -88,7 +88,10 @@ public final class DependencyContext
     /** {@link ResourceSystem#TriggerEntryReplaced} hook. */
     public static void entryReplaced(FileEntry entry, SHA1 oldSHA1, ResourceType oldType)
     {
-        if (updating || !fromDependencies || entry != target) return;
+        // Any replace inside a mod (asset browser, Dependencies tab, External Edit re-import)
+        // re-points the resources that referenced the old SHA1. Only the Dependencies tab used to
+        // do this, so a texture replaced elsewhere stayed unused: materials kept the old hash.
+        if (updating) return;
         if (!(entry.getSource() instanceof Mod mod)) return;
         SHA1 newSHA1 = entry.getSHA1();
         if (oldSHA1 == null || oldSHA1.equals(newSHA1)) return;
