@@ -85,10 +85,19 @@ public final class PartMaterialCallbacks
     /** Does the change, as the dialog's OK button does. */
     public static PartMaterial.Result apply(FileDBRow mesh, int part, FileDBRow source, String path, int swapA, int swapB)
     {
+        return apply(mesh, part, source, path, swapA, swapB, false);
+    }
+
+    /** @param useGUID Refer to the copy by GUID instead of hash (not recommended, see the dialog's warning) */
+    public static PartMaterial.Result apply(FileDBRow mesh, int part, FileDBRow source, String path, int swapA, int swapB,
+                                            boolean useGUID)
+    {
         Mod mod = (Mod) mesh.getSource();
         byte[] material = mod.extract(source.getSHA1());
         if (material == null) throw new IllegalStateException(source.getName() + "'s data isn't in the mod");
-        PartMaterial.Result result = PartMaterial.apply(mod, mesh, part, material, path, swapA, swapB,
+        // This does its own reference updates (by hash), so the replace hook's "use GUID?" question isn't asked.
+        PartMaterial.Result[] done = { null };
+        DependencyContext.quietly(() -> done[0] = PartMaterial.apply(mod, mesh, part, material, path, swapA, swapB, useGUID,
             (row, data) ->
             {
                 if (ResourceSystem.getSelectedDatabase() == mod) ResourceSystem.replace(row, data);
@@ -97,7 +106,8 @@ public final class PartMaterialCallbacks
                     cwlib.io.imports.ReferenceUpdater.replaceRow(mod, row, data);
                     row.setInfo(null);
                 }
-            });
+            }));
+        PartMaterial.Result result = done[0];
         mesh.setInfo(null);
         mod.setHasChanges();
         if (Toolkit.INSTANCE != null)
@@ -106,7 +116,7 @@ public final class PartMaterialCallbacks
             Toolkit.INSTANCE.updateWorkspace();
         }
         ResourceSystem.println("Part Material", "Part " + part + " of " + mesh.getPath() + " now uses " + path +
-            " (" + result.material() + ", copy of " + source.getName() + ")" +
+            " (" + (useGUID ? result.material() : "by hash") + ", copy of " + source.getName() + ")" +
             (result.swappedVertices() > 0 ? ", UV" + swapA + "/UV" + swapB + " swapped on " + result.swappedVertices() + " vertices" : "") +
             (result.updated().isEmpty() ? "" : ", updated " + String.join(", ", result.updated())));
         return result;
@@ -172,6 +182,18 @@ public final class PartMaterialCallbacks
         b.setEnabled(false);
         swap.addActionListener(e -> { a.setEnabled(swap.isSelected()); b.setEnabled(swap.isSelected()); });
 
+        JCheckBox byGuid = new JCheckBox("Refer to the copy by GUID instead of hash (not recommended)");
+        byGuid.setName("useGuid");
+        byGuid.setToolTipText("<html>Retail meshes refer to their materials by hash. A GUID that only exists in this mod<br>" +
+            "may not be known to the game, and a part whose material doesn't load isn't drawn.</html>");
+        byGuid.addActionListener(e ->
+        {
+            if (byGuid.isSelected() && JOptionPane.showConfirmDialog(Toolkit.INSTANCE,
+                "A GUID that only exists in this mod may not be found by the game, and then the part is not drawn at all.\n" +
+                "Use a GUID anyway?", "Refer by GUID", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION)
+                byGuid.setSelected(false);
+        });
+
         JPanel panel = new JPanel(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
@@ -186,9 +208,10 @@ public final class PartMaterialCallbacks
         c.gridx = 1; panel.add(new JLabel("UV"), c);
         c.gridx = 2; panel.add(a, c);
         c.gridx = 3; panel.add(b, c);
-        c.gridx = 0; c.gridy = 4; c.gridwidth = 4;
-        panel.add(new JLabel("<html><i>The mesh has " + channels + " UV channel(s). The copy gets a new GUID and the part " +
-            "points at it by GUID.</i></html>"), c);
+        c.gridx = 0; c.gridy = 4; c.gridwidth = 4; panel.add(byGuid, c);
+        c.gridx = 0; c.gridy = 5; c.gridwidth = 4;
+        panel.add(new JLabel("<html><i>The mesh has " + channels + " UV channel(s). The part points at the copy by hash, and plans<br>" +
+            "using this mesh list the copy as a dependency, like the original materials.</i></html>"), c);
 
         int answer = JOptionPane.showConfirmDialog(Toolkit.INSTANCE, panel, "Give Part Its Own Material",
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -203,9 +226,10 @@ public final class PartMaterialCallbacks
         try
         {
             PartMaterial.Result result = apply(meshRow, part.getSelectedIndex(), ((Choice) source.getSelectedItem()).row(), newPath,
-                swap.isSelected() ? (Integer) a.getValue() : -1, swap.isSelected() ? (Integer) b.getValue() : -1);
+                swap.isSelected() ? (Integer) a.getValue() : -1, swap.isSelected() ? (Integer) b.getValue() : -1,
+                byGuid.isSelected());
             JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Part " + part.getSelectedIndex() + " now uses " + newPath +
-                " (" + result.material() + ")." + (result.swappedVertices() > 0 ? "\nSwapped UV channels on " +
+                (byGuid.isSelected() ? " (" + result.material() + ")." : " (by hash).") + (result.swappedVertices() > 0 ? "\nSwapped UV channels on " +
                 result.swappedVertices() + " vertices." : "") + "\nSave the mod to keep it.",
                 "Give Part Its Own Material", JOptionPane.INFORMATION_MESSAGE);
         }

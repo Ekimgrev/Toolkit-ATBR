@@ -553,6 +553,25 @@ public class SerializedResource
         this.dependencies = replaced;
     }
 
+    /**
+     * Adds a dependency to the table (what a resource lists is what the game loads along with it),
+     * right after another one when that is listed, else at the end. Does nothing if already listed.
+     * The resource's data isn't touched.
+     */
+    public void addDependency(ResourceDescriptor descriptor, ResourceDescriptor after)
+    {
+        if (descriptor == null || this.dependencies.contains(descriptor)) return;
+        java.util.LinkedHashSet<ResourceDescriptor> added = new java.util.LinkedHashSet<>();
+        boolean done = false;
+        for (ResourceDescriptor dependency : this.dependencies)
+        {
+            added.add(dependency);
+            if (!done && after != null && dependency.equals(after)) { added.add(descriptor); done = true; }
+        }
+        if (!done) added.add(descriptor);
+        this.dependencies = added;
+    }
+
     public ResourceDescriptor[] getDependencies()
     {
         return this.dependencies.toArray(ResourceDescriptor[]::new);

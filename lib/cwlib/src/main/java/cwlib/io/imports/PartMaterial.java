@@ -29,8 +29,13 @@ public final class PartMaterial
 {
     private PartMaterial() { }
 
+    /**
+     * @param material  GUID the copy has in the mod (every entry has one)
+     * @param reference How the part refers to the copy: by hash unless asked for a GUID
+     * @param updated   Resources that were rewritten (the plan that uses the mesh, ...)
+     */
     public record Result(GUID material, FileDBRow materialRow, SHA1 oldMesh, SHA1 newMesh,
-                         int swappedVertices, List<String> updated) { }
+                         int swappedVertices, List<String> updated, ResourceDescriptor reference) { }
 
     /** Vertex indices used by a primitive's triangles. */
     public static Set<Integer> vertices(RMesh mesh, int primitive)
@@ -95,7 +100,7 @@ public final class PartMaterial
     public static Result apply(Mod mod, FileDBRow meshRow, int primitive, byte[] materialData,
                                String materialPath, int swapA, int swapB)
     {
-        return apply(mod, meshRow, primitive, materialData, materialPath, swapA, swapB,
+        return apply(mod, meshRow, primitive, materialData, materialPath, swapA, swapB, false,
             (row, data) -> ReferenceUpdater.replaceRow(mod, row, data));
     }
 
@@ -105,6 +110,21 @@ public final class PartMaterial
      */
     public static Result apply(Mod mod, FileDBRow meshRow, int primitive, byte[] materialData,
                                String materialPath, int swapA, int swapB,
+                               BiConsumer<FileDBRow, byte[]> replacer)
+    {
+        return apply(mod, meshRow, primitive, materialData, materialPath, swapA, swapB, false, replacer);
+    }
+
+    /**
+     * Retail meshes, plans and materials refer to each other by hash, and a GUID that is only in
+     * this mod may not be known to the game (a part whose material doesn't load isn't drawn), so
+     * the copy is referenced by hash unless useGUID is set. The plans that use the mesh also list
+     * the copy as a dependency (next to the materials they already list), as the retail plan does.
+     *
+     * @param useGUID Refer to the copy by its GUID instead of its hash (not recommended)
+     */
+    public static Result apply(Mod mod, FileDBRow meshRow, int primitive, byte[] materialData,
+                               String materialPath, int swapA, int swapB, boolean useGUID,
                                BiConsumer<FileDBRow, byte[]> replacer)
     {
         SHA1 oldMesh = meshRow.getSHA1();
@@ -127,12 +147,37 @@ public final class PartMaterial
 
         GUID guid = mod.getNextGUID();
         FileDBRow materialRow = mod.add(materialPath, materialData, guid);
-        mesh.getPrimitives().get(primitive).setMaterial(new ResourceDescriptor(guid, ResourceType.GFX_MATERIAL));
+        ResourceDescriptor reference = useGUID ? new ResourceDescriptor(guid, ResourceType.GFX_MATERIAL) :
+            new ResourceDescriptor(materialRow.getSHA1(), ResourceType.GFX_MATERIAL);
+        mesh.getPrimitives().get(primitive).setMaterial(reference);
 
         byte[] rebuilt = SerializedResource.compress(mesh, resource.getRevision(), resource.getCompressionFlags());
         replacer.accept(meshRow, rebuilt);
         // The Toolkit's replace hook may already have re-pointed the plan; this finds what's left.
-        List<String> updated = ReferenceUpdater.update(mod, oldMesh, meshRow.getSHA1(), ResourceType.MESH, replacer);
-        return new Result(guid, materialRow, oldMesh, meshRow.getSHA1(), swapped, updated);
+        List<String> updated = new ArrayList<>(ReferenceUpdater.update(mod, oldMesh, meshRow.getSHA1(), ResourceType.MESH, replacer));
+        // Plans list the materials of the mesh they use: list the copy too.
+        ResourceDescriptor meshDescriptor = new ResourceDescriptor(meshRow.getSHA1(), ResourceType.MESH);
+        ArrayList<FileDBRow> rows = new ArrayList<>();
+        for (FileDBRow row : mod) rows.add(row);
+        for (FileDBRow row : rows)
+        {
+            byte[] data = mod.extract(row.getSHA1());
+            if (data == null || data.length < 4) continue;
+            SerializedResource other;
+            try { other = new SerializedResource(data); }
+            catch (Exception ex) { continue; }
+            if (other.getResourceType() != ResourceType.PLAN) continue;
+            if (!java.util.Arrays.asList(other.getDependencies()).contains(meshDescriptor)) continue;
+            ResourceDescriptor after = null;
+            for (ResourceDescriptor d : other.getDependencies())
+                if (d.getType() == ResourceType.GFX_MATERIAL) after = d;
+            other.addDependency(reference, after);
+            SHA1 before = row.getSHA1();
+            replacer.accept(row, other.compress());
+            if (!updated.contains(row.getPath())) updated.add(row.getPath());
+            if (!before.equals(row.getSHA1()))
+                ReferenceUpdater.update(mod, before, row.getSHA1(), ResourceType.PLAN, replacer);
+        }
+        return new Result(guid, materialRow, oldMesh, meshRow.getSHA1(), swapped, updated, reference);
     }
 }

@@ -121,10 +121,12 @@ public class GuiPartMaterial
         PartMaterial.Result result = PartMaterial.apply(mod, meshRow, wingsPart, body, "gamedata/test/wings_body.gmat", 0, 1);
         RMesh after = load(mod, meshRow);
         FileDBRow copy = mod.get("gamedata/test/wings_body.gmat");
-        check(copy != null && copy.getKey() instanceof GUID && copy.getKey().equals(result.material()), "The copy is a new GUID entry: " + result.material());
+        check(copy != null && copy.getKey() instanceof GUID && copy.getKey().equals(result.material()), "The copy is a new entry in the mod: " + result.material());
         check(copy != null && Arrays.equals(mod.extract(copy.getSHA1()), body), "...holding the body material's data");
-        check(new ResourceDescriptor(result.material(), ResourceType.GFX_MATERIAL).equals(after.getPrimitives().get(wingsPart).getMaterial()),
-            "The wings part points at the copy by GUID");
+        ResourceDescriptor byHash = new ResourceDescriptor(copy.getSHA1(), ResourceType.GFX_MATERIAL);
+        check(byHash.equals(after.getPrimitives().get(wingsPart).getMaterial()) && after.getPrimitives().get(wingsPart).getMaterial().isHash(),
+            "The wings part points at the copy by hash (not GUID), like retail meshes");
+        check(byHash.equals(result.reference()), "...and the result says so");
         check(new ResourceDescriptor(BODY_GUID, ResourceType.GFX_MATERIAL).equals(after.getPrimitives().get(bodyPart).getMaterial()),
             "The body part keeps its material");
         boolean swapped = true, kept = true;
@@ -135,13 +137,22 @@ public class GuiPartMaterial
         check(!oldMesh.equals(meshRow.getSHA1()) && result.newMesh().equals(meshRow.getSHA1()), "The mesh row has the new data");
         boolean depends = false;
         for (ResourceDescriptor d : new SerializedResource(mod.extract(meshRow.getSHA1())).getDependencies())
-            if (d.isGUID() && d.getGUID().equals(result.material())) depends = true;
-        check(depends, "The mesh lists the copy as a dependency");
+            if (d.isHash() && d.getSHA1().equals(copy.getSHA1())) depends = true;
+        check(depends, "The mesh lists the copy as a dependency (by hash)");
         File saved = work.resolve("saved.mod").toFile();
         mod.save(saved);
         Mod reloaded = new Mod(saved);
         check(reloaded.get(result.material()) != null && load(reloaded, reloaded.get(new GUID(MESH_GUID))).getPrimitives().get(wingsPart)
-            .getMaterial().getGUID().equals(result.material()), "Survives saving and reloading the mod");
+            .getMaterial().getSHA1().equals(copy.getSHA1()), "Survives saving and reloading the mod");
+
+        // Opt-in: refer by GUID
+        Mod guidMod = new Mod();
+        FileDBRow guidMesh = guidMod.add("gamedata/test/dragon.mol", mol, new GUID(MESH_GUID));
+        guidMod.add("gamedata/test/body.gmat", body, new GUID(BODY_GUID));
+        PartMaterial.Result byGuid = PartMaterial.apply(guidMod, guidMesh, wingsPart, body, "gamedata/test/g.gmat", -1, -1, true,
+            (row, data) -> cwlib.io.imports.ReferenceUpdater.replaceRow(guidMod, row, data));
+        check(load(guidMod, guidMesh).getPrimitives().get(wingsPart).getMaterial().isGUID() &&
+            load(guidMod, guidMesh).getPrimitives().get(wingsPart).getMaterial().getGUID().equals(byGuid.material()), "Opt-in: the part can refer to the copy by GUID");
 
         // Parts sharing vertices (eg. a decal drawn over the same vertices) can't have their UVs swapped alone.
         RMesh shared = mesh();
@@ -215,8 +226,8 @@ public class GuiPartMaterial
         onEdt(() -> guiResult[0] = PartMaterialCallbacks.apply(guiMesh, part, guiBody, path, 0, 1));
         check(db[0].get(path) != null && db[0].get(path).getNode() != null, "The copy shows up in the mod's tree");
         check(db[0].getHasChanges(), "The mod is marked as changed");
-        check(load(db[0], guiMesh).getPrimitives().get(wingsPart).getMaterial().getGUID().equals(guiResult[0].material()),
-            "The wings part uses the copy");
+        check(load(db[0], guiMesh).getPrimitives().get(wingsPart).getMaterial().getSHA1().equals(db[0].get(path).getSHA1()),
+            "The wings part uses the copy (by hash)");
 
         OUT.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
