@@ -182,6 +182,10 @@ public class Toolkit extends javax.swing.JFrame
         molViewer.setToolTipText("Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
                                  "right-click a mesh > View Model to open one from here");
         molViewer.addActionListener(e -> toolkit.functions.ViewModel.openEmpty());
+        JMenuItem levelBackup = new JMenuItem("Level Backup to Level File...");
+        levelBackup.setName("levelBackupToLevel");
+        levelBackup.setToolTipText("Turn an LBP level backup into a level file (.bin) you can open here and export as JSON");
+        levelBackup.addActionListener(e -> LevelBackupDialog.open(this));
         JMenuItem stopExternal = new JMenuItem("Stop External Edits");
         stopExternal.setName("stopExternalEdits");
         stopExternal.setToolTipText("Stop re-importing textures you opened with Edit in External Editor");
@@ -200,12 +204,14 @@ public class Toolkit extends javax.swing.JFrame
             this.toolsMenu.insert(quickHashFolder, installIndex);
             this.toolsMenu.insert(stopExternal, installIndex + 1);
             this.toolsMenu.insert(molViewer, installIndex + 2);
+            this.toolsMenu.insert(levelBackup, installIndex + 3);
         }
         else
         {
             this.toolsMenu.add(quickHashFolder);
             this.toolsMenu.add(stopExternal);
             this.toolsMenu.add(molViewer);
+            this.toolsMenu.add(levelBackup);
         }
 
         // Help > Welcome / Quickstart (the first-run popup, see WelcomeDialog / QUICKSTART.md).

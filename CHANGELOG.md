@@ -4,6 +4,7 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 
 ## Unreleased
 - MOL Viewer: a banner warns that 3D viewing is experimental and may not match the game.
+- **Tools > Level Backup to Level File...:** turns an LBP level backup (the game's own backup data: one file, or a folder of fragments named 0, 1, 2 ...) into the level resource (the RLevel `.bin`) so you can open it in Toolkit and use Export > JSON on it. It lists the levels in the backup with their name, author and description, writes the level (and optionally everything it uses, plus a `.farc` and a `.json`), and can open the result in Toolkit. See QOL.md.
 
 ### Quality of life
 

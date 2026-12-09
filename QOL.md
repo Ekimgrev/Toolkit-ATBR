@@ -2,6 +2,28 @@
 
 How to use the quality-of-life features in Toolkit: Alternate Branch for LittleBigPlanet 3 on PS4. A short list of what's new is in [CHANGELOG.md](CHANGELOG.md).
 
+## Level Backup to Level File
+
+Turns an LBP **level backup** into the level resource (the RLevel, normally a `.bin`), so you can open it in Toolkit and use **Export > JSON** to read what's in it.
+
+**GUI:** **Tools > Level Backup to Level File...**
+
+1. Pick the backup with **File...** (one backup file) or **Folder...** (a folder with the fragments named `0`, `1`, `2` ...). The levels in it are listed with their name, author and description (from the backup's slot list).
+2. Select the level, choose the output folder, and tick what you want:
+   * **Also extract everything the level uses** - the textures, plans and chunks it depends on, as files (named by SHA1) in a `<level> dependencies` folder, and together with the level in a `.farc`.
+   * **Also export the level as JSON** - writes `<level>.json`, the same as right-click > Export > JSON.
+   * **Open the level in Toolkit when done** - loads the `<level>.farc` as an archive; right-click the level in it > Export > JSON.
+3. **Convert** writes `<level>.bin` and whatever else you ticked. A progress bar shows while it works.
+
+**CLI:** `java -cp toolkit.jar toolkit.functions.LevelBackup <backup file or folder> [output folder]` lists the levels and, with an output folder, writes the first one with its dependencies and JSON.
+
+How it works: a level backup is a FAR4 save archive (root: a slot list that points at the level) that the game encrypts with XXTEA, the same scheme as profile backups. Toolkit works out the layout by itself: one encrypted file, a folder of fragments, one file of 0x240000-byte fragments, or an archive that is already decrypted.
+
+Limits:
+
+* A save that is still wrapped in the console's own savedata encryption (rather than the game's backup data) has to be unpacked first; Toolkit says it doesn't recognise it.
+* The JSON is the level resource itself. In a streamed level the objects live in separate chunk files, which Toolkit can extract (with the dependencies option) but can't export as JSON yet. A backup may also not contain every chunk the level lists.
+
 ## Quick Hash Folder
 
 Packs every plan in a folder into **one** `.mod`, the same way the restore mods do: the plans and any **custom (hash)** files they use are copied in by SHA1, and **GUID** references (base game / DLC) stay references.
