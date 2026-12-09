@@ -3,6 +3,7 @@
 A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) for LittleBigPlanet 3 on PS4. Changes since upstream `7dc4cfa`. This project is independent and is not submitted back to LBPHaxMods.
 
 ## Unreleased
+- MOL Viewer: a banner warns that 3D viewing is experimental and may not match the game.
 
 ### Quality of life
 

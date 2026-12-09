@@ -116,7 +116,17 @@ public class MolViewerFrame extends JFrame
         this.status.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
 
         JPanel content = new JPanel(new BorderLayout());
-        content.add(toolbar, BorderLayout.NORTH);
+        JLabel experimental = new JLabel("\u26A0 3D viewing is experimental: models, materials and textures may not look exactly like they do in-game.");
+        experimental.setName("experimentalWarning");
+        experimental.setOpaque(true);
+        experimental.setBackground(new Color(255, 236, 179));
+        experimental.setForeground(new Color(102, 60, 0));
+        experimental.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+        experimental.setToolTipText("The viewer approximates LBP materials (one texture per part, no in-game shaders or tints). Always check on PS4.");
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(toolbar, BorderLayout.NORTH);
+        top.add(experimental, BorderLayout.SOUTH);
+        content.add(top, BorderLayout.NORTH);
         content.add(this.view, BorderLayout.CENTER);
         content.add(this.statsScroll, BorderLayout.EAST);
         content.add(this.status, BorderLayout.SOUTH);
