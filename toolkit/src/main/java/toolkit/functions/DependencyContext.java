@@ -1,7 +1,6 @@
 package toolkit.functions;
 
 import cwlib.enums.ResourceType;
-import cwlib.io.imports.ReferenceUpdater;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.data.ResourceInfo;
 import cwlib.types.data.SHA1;
@@ -105,12 +104,22 @@ public final class DependencyContext
         updating = true;
         try
         {
-            List<String> updated = ReferenceUpdater.update((FileDB) mod, oldSHA1, newSHA1, type,
-                ResourceSystem::replace);
+            // Hash references follow the new hash, or become GUID references if asked / set up so
+            // (File > Settings > Replacing Resources).
+            List<String> updated = GuidReferences.rewriteReferences(mod, entry, oldSHA1, newSHA1, type);
             for (String path : updated)
                 ResourceSystem.println("Dependencies", "Updated reference to " + entry.getPath() + " in " + path);
         }
         finally { updating = false; }
+    }
+
+    /** Runs something that replaces resources without it counting as a replace by the user. */
+    public static void quietly(Runnable action)
+    {
+        boolean before = updating;
+        updating = true;
+        try { action.run(); }
+        finally { updating = before; }
     }
 
     /**

@@ -174,6 +174,7 @@ public class MolMaterialPick
         configurations.Config.path = dir.resolve("config.json");
         configurations.Config.initialize();
         configurations.Config.instance.showWelcome = false;
+        configurations.Config.instance.guidReferences = "hash"; // this test is about hash references
         ResourceSystem.GUI_MODE = true;
         java.awt.EventQueue.invokeAndWait(() -> tk[0] = new Toolkit().run(new String[0]));
         Mod[] loaded = { null };

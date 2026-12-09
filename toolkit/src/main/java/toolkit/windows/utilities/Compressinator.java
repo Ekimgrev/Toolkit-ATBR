@@ -1,5 +1,6 @@
 package toolkit.windows.utilities;
 
+import toolkit.functions.GuidReferences;
 import cwlib.enums.*;
 import cwlib.io.serializer.SerializationData;
 import cwlib.singleton.ResourceSystem;
@@ -89,6 +90,11 @@ public class Compressinator extends javax.swing.JFrame
         this.getRootPane().setDefaultButton(this.compressButton);
 
         this.dependencyList.setModel(this.model);
+        GuidReferences.installCopyMenu(this.dependencyList, () ->
+        {
+            Dependentry selected = this.dependencyList.getSelectedValue();
+            return selected == null ? null : selected.descriptor;
+        });
 
         this.revisionSpinner.setValue(0x272);
         this.branchCombo.setSelectedItem(Branch.LEERDAMMER);

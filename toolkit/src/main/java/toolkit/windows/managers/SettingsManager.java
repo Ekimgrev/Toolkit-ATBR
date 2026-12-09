@@ -21,6 +21,9 @@ public class SettingsManager extends JDialog
     private final JCheckBox reviewPlansCheckbox = new JCheckBox("Review Plans Before Saving");
     private final JTextField externalEditorField = new JTextField(32);
     private final JButton browseEditorButton = new JButton("Browse...");
+    private static final String[] GUID_MODES = { "Ask each time", "Always use GUID", "Always keep hash" };
+    private static final String[] GUID_VALUES = { "ask", "guid", "hash" };
+    private final JComboBox<String> guidReferencesCombo = new JComboBox<>(GUID_MODES);
 
     public SettingsManager(Frame parent)
     {
@@ -69,6 +72,26 @@ public class SettingsManager extends JDialog
         c.gridy++;
         this.addOption(content, c, this.reviewPlansCheckbox,
             "After a template builds a mod, list its plans so you can edit their details before it's saved.");
+
+        content.add(section("Replacing Resources"), c);
+        c.gridy++;
+        JPanel guidRow = new JPanel(new BorderLayout(6, 0));
+        JLabel guidLabel = new JLabel("References to a replaced resource:");
+        guidLabel.setLabelFor(this.guidReferencesCombo);
+        guidRow.add(guidLabel, BorderLayout.WEST);
+        guidRow.add(this.guidReferencesCombo, BorderLayout.CENTER);
+        c.insets = new Insets(2, 0, 0, 0);
+        content.add(guidRow, c);
+        c.gridy++;
+        content.add(description("When replacing a resource in a mod changes its hash and other resources in the mod " +
+                                "reference it by hash: ask whether to change those references to a GUID (so future " +
+                                "replaces don't need to update them), or always do, or always rewrite the hash."), c);
+        c.gridy++;
+        String guidTip = "What to do with references by hash to a resource you replace in a mod: ask, change them to a " +
+                         "GUID, or rewrite the hash";
+        this.guidReferencesCombo.setToolTipText(guidTip);
+        guidLabel.setToolTipText(guidTip);
+        this.guidReferencesCombo.setName("settingGuidReferences");
 
         content.add(section("External Editing"), c);
         c.gridy++;
@@ -162,6 +185,7 @@ public class SettingsManager extends JDialog
         this.showWelcomeCheckbox.setSelected(config.showWelcome);
         this.reviewPlansCheckbox.setSelected(config.reviewTemplatePlans);
         this.externalEditorField.setText(config.externalEditorPath == null ? "" : config.externalEditorPath);
+        this.guidReferencesCombo.setSelectedIndex(Math.max(0, java.util.Arrays.asList(GUID_VALUES).indexOf(config.guidReferences)));
     }
 
     /** Copies the controls into the config and saves it. */
@@ -177,6 +201,7 @@ public class SettingsManager extends JDialog
         config.showWelcome = this.showWelcomeCheckbox.isSelected();
         config.reviewTemplatePlans = this.reviewPlansCheckbox.isSelected();
         config.externalEditorPath = this.externalEditorField.getText().trim();
+        config.guidReferences = GUID_VALUES[Math.max(0, this.guidReferencesCombo.getSelectedIndex())];
         Config.save();
     }
 

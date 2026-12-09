@@ -1,5 +1,6 @@
 package toolkit.windows.utilities;
 
+import toolkit.functions.GuidReferences;
 import cwlib.enums.ResourceType;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;
@@ -87,6 +88,11 @@ public class Dependinator extends javax.swing.JFrame
         for (ResourceDescriptor descriptor : this.resource.getDependencies())
             this.model.addElement(new Dependentry(descriptor));
 
+        GuidReferences.installCopyMenu(this.descriptorList, () ->
+        {
+            Dependentry selected = this.descriptorList.getSelectedValue();
+            return selected == null ? null : selected.replacement;
+        });
         this.descriptorList.addListSelectionListener(e ->
         {
             ResourceDescriptor descriptor;

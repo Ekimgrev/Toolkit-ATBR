@@ -1,5 +1,6 @@
 package toolkit.windows.utilities;
 
+import toolkit.functions.GuidReferences;
 import cwlib.enums.ResourceType;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.data.GUID;
@@ -37,6 +38,7 @@ public class ResourcePicker extends javax.swing.JDialog
 
         this.sorter = new TableRowSorter<>(this.resourceTable.getModel());
         this.resourceTable.setRowSorter(this.sorter);
+        GuidReferences.installCopyMenu(this.resourceTable, () -> this.selected);
 
         this.resourceTable.getColumnModel().getSelectionModel().addListSelectionListener(event ->
         {

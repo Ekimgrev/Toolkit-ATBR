@@ -953,6 +953,8 @@ public class Toolkit extends javax.swing.JFrame
 
         if (isFile)
         {
+            // Copy Hash / Copy GUID (and Convert References to GUID in a mod) for any entry listed.
+            GuidReferences.addMenuItems(this.entryContext, entry, inSelectedDatabase);
             if (ResourceSystem.getDatabaseType().hasGUIDs() && inSelectedDatabase)
                 this.entryContext.add(editGroup);
             if (isFile && ResourceSystem.canExtract())

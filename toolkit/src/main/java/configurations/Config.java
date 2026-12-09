@@ -35,6 +35,11 @@ public class Config
     public boolean reviewTemplatePlans = true;
     /** Program that Edit in External Editor opens textures with (blank = the system's default image editor). */
     public String externalEditorPath = "";
+    /**
+     * What to do when replacing a resource in a mod changes its hash and other resources reference
+     * it by hash: "ask", "guid" (change them to a GUID reference) or "hash" (rewrite the hash).
+     */
+    public String guidReferences = "ask";
 
     public static Profile newProfile()
     {

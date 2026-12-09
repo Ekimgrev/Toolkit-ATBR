@@ -125,9 +125,31 @@ uses the Toolkit's look.
 
 **File > Settings** holds the preferences, grouped under **General** (Debug Mode, Legacy File
 Dialogue, the delete/zero confirmations, Add to Archive on Copy, Show Welcome Popup on Startup),
-**Templates** (Review Plans Before Saving) and **External Editing** (the External Editor program,
+**Templates** (Review Plans Before Saving), **Replacing Resources** (what to do with references by
+hash to a replaced resource: ask, always GUID or always hash; see below) and **External Editing** (the External Editor program,
 with Browse...). They're saved to `config.json` when the dialog closes. The old experimental
 **Enable 3D** option is gone; the MOL Viewer doesn't need it.
+
+## Copy Hash / Copy GUID and references by GUID
+
+Right-click any entry (in the asset browser or the Dependencies tab) > **Copy Hash (SHA1)** or
+**Copy GUID** to put it on the clipboard (the GUID as Toolkit shows it, eg. g12345; greyed out if
+the entry has none). The dependency lists in the Dependinator, Compressinator and Resource Picker
+have the same two items.
+
+Resources in a mod usually reference each other (a material its textures, a plan its mesh) by
+hash, and a hash changes every time the data does, so each replace had to rewrite those references.
+When you replace a resource and others reference it by hash, Toolkit now asks **Change these
+references to a GUID?** **Use GUID** points them at the resource's GUID (which stays the same when it
+is replaced again, so nothing else needs updating); **Keep hash** rewrites the hash like before.
+**Don't ask again** remembers the answer, and **File > Settings > Replacing Resources** changes it
+later (ask each time / always use GUID / always keep hash). **Convert References to GUID** on an
+entry's right-click menu does the same on demand for a mod.
+
+Limits: only resources in a mod are rewritten; the resources that hold the references still get a
+new hash (as with any edit), and what references *those* by hash is updated as before. References
+the game stores only as GUIDs (music settings, samples, files of bytes) are left as they are. A
+GUID must be unique among everything the game loads, so avoid GUIDs that another mod uses.
 
 ## Progress bars
 
