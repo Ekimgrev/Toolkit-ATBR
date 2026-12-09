@@ -5,6 +5,8 @@ A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit)
 ## Unreleased
 - MOL Viewer: a banner warns that 3D viewing is experimental and may not match the game.
 - **Tools > Level Backup to Level File...:** turns an LBP level backup (the game's own backup data: one file, or a folder of fragments named 0, 1, 2 ...) into the level resource (the RLevel `.bin`) so you can open it in Toolkit and use Export > JSON on it. It lists the levels in the backup with their name, author and description, writes the level (and optionally everything it uses, plus a `.farc` and a `.json`), and can open the result in Toolkit. See QOL.md.
+- **Streamed levels:** the objects of a streamed LBP3 level live in streaming chunks (CHKb), which Toolkit can now read: each chunk object's bounds, checkpoints/quest/collectable lists, GUIDs/hashes and its things (an embedded plan). Right-click a chunk > **Export > JSON** works, and **Level Backup to Level File...** writes one `<level> chunk N.json` per chunk plus `<level> (all objects).json` (world things + every chunk's things, with a summary). Chunks the level lists but the backup doesn't contain are shown as missing in the dialog and listed in the JSON. Chunks are read-only for JSON (no Replace > JSON; written back unchanged).
+- **LBP3 r35128313 (head 0x3f9) fixes:** script field layouts store their machine/fish types as single bytes from 0x3d9, and the Controlinator's parent bone index is a single byte after 0x3f8; both made some plans in such levels fail to load.
 
 ### Quality of life
 

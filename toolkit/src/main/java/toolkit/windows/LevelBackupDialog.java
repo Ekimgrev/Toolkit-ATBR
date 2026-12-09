@@ -23,7 +23,7 @@ public final class LevelBackupDialog extends JDialog
     public final JTextField outputField = new JTextField(46);
     public final JLabel status = new JLabel(" ");
     final DefaultTableModel model = new DefaultTableModel(new String[] { "Level", "Author", "Resources",
-        "Description" }, 0)
+        "Chunks", "Description" }, 0)
     {
         @Override
         public boolean isCellEditable(int row, int column) { return false; }
@@ -85,7 +85,8 @@ public final class LevelBackupDialog extends JDialog
         table.getColumnModel().getColumn(0).setPreferredWidth(220);
         table.getColumnModel().getColumn(1).setPreferredWidth(110);
         table.getColumnModel().getColumn(2).setPreferredWidth(70);
-        table.getColumnModel().getColumn(3).setPreferredWidth(320);
+        table.getColumnModel().getColumn(3).setPreferredWidth(110);
+        table.getColumnModel().getColumn(4).setPreferredWidth(300);
         table.getSelectionModel().addListSelectionListener(e -> updateButtons());
         JScrollPane tableScroll = new JScrollPane(table);
         tableScroll.setPreferredSize(new Dimension(700, 130));
@@ -108,7 +109,8 @@ public final class LevelBackupDialog extends JDialog
         dependencies.setToolTipText("Writes every texture, plan and chunk the level uses, as files in a folder and " +
                                     "together with the level in a .farc, so the level's links can be followed");
         json.setName("levelBackupJson");
-        json.setToolTipText("Also writes the level as a .json file, the same as right-click > Export > JSON in Toolkit");
+        json.setToolTipText("Also writes the level as a .json file (the same as right-click > Export > JSON), one .json per " +
+                            "streaming chunk with its objects, and NAME (all objects).json with every thing in the level");
         open.setName("levelBackupOpen");
         open.setToolTipText("Loads the level (as a .farc archive) in Toolkit so you can right-click it > Export > JSON");
         JPanel options = new JPanel();
@@ -201,12 +203,16 @@ public final class LevelBackupDialog extends JDialog
         for (LevelBackup.Level level : levels)
             model.addRow(new Object[] { level.name, level.author,
                 level.present ? String.valueOf(level.dependencyCount + 1) : "missing",
-                level.description.replace('\n', ' ') });
+                level.chunkSummary(), level.description.replace('\n', ' ') });
         if (levels.isEmpty())
             setStatus(backup.layout + ", but there's no level in it.");
         else
         {
-            setStatus(backup.layout + ": " + levels.size() + " level" + (levels.size() == 1 ? "" : "s") + ".");
+            int missing = 0;
+            for (LevelBackup.Level level : levels) missing += level.missingChunks.size();
+            setStatus(backup.layout + ": " + levels.size() + " level" + (levels.size() == 1 ? "" : "s") + "." +
+                      (missing == 0 ? "" : " " + missing + " streaming chunk" + (missing == 1 ? " is" : "s are") +
+                                           " missing from the backup."));
             table.setRowSelectionInterval(0, 0);
         }
         if (outputField.getText().isBlank())
@@ -263,6 +269,12 @@ public final class LevelBackupDialog extends JDialog
             if (lastResult.things >= 0) summary.append(", " + lastResult.things + (lastResult.things == 1 ? " thing" : " things") + " in the world");
             summary.append(")");
         }
+        for (LevelBackup.ChunkInfo info : lastResult.chunks)
+            summary.append("\nChunk " + info.hash.toString().substring(0, 8) + ": " + (info.present ?
+                info.things + " things in " + info.objects + " objects" +
+                (info.failedObjects > 0 ? " (" + info.failedObjects + " objects couldn't be read)" : "") : "missing from the backup"));
+        if (lastResult.allObjectsFile != null)
+            summary.append("\n" + lastResult.allObjectsFile.getName() + " (" + lastResult.allObjectsFile.length() / 1024 + " KB)");
         for (String note : lastResult.notes) summary.append("\n").append(note);
         lastMessage = summary.toString();
         setStatus("Done: " + lastResult.levelFile.getName());

@@ -130,6 +130,17 @@ public enum ResourceType implements ValueEnum<Integer>
         return this.compressable;
     }
 
+    /**
+     * Class to read this type with (for the inspector and JSON export): the compressable class, or
+     * a read-mostly class for types that aren't re-serialized when converting (streaming chunks).
+     */
+    public Class<? extends Serializable> getReadable()
+    {
+        if (this.compressable == null && this == STREAMING_CHUNK)
+            return cwlib.resources.RStreamingChunk.class;
+        return this.compressable;
+    }
+
     public String getFolder()
     {
         return this.folder;

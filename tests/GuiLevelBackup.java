@@ -4,7 +4,6 @@ import cwlib.enums.ResourceType;
 import cwlib.resources.RLevel;
 import cwlib.resources.RSlotList;
 import cwlib.singleton.ResourceSystem;
-import cwlib.structs.slot.Slot;
 import cwlib.types.SerializedResource;
 import cwlib.types.archives.FileArchive;
 import cwlib.types.archives.SaveArchive;
@@ -13,6 +12,26 @@ import cwlib.types.data.ResourceDescriptor;
 import cwlib.types.data.Revision;
 import cwlib.types.data.SHA1;
 import cwlib.util.Crypto;
+import cwlib.enums.Part;
+import cwlib.enums.SerializationType;
+import cwlib.resources.RPlan;
+import cwlib.resources.RStreamingChunk;
+import cwlib.structs.slot.Slot;
+import cwlib.structs.streaming.ChunkFile;
+import cwlib.structs.streaming.LevelData;
+import cwlib.structs.streaming.StreamingChunkObject;
+import cwlib.structs.streaming.StreamingManager;
+import cwlib.structs.things.Thing;
+import cwlib.structs.things.parts.PMetadata;
+import cwlib.structs.things.parts.PPos;
+import cwlib.structs.things.parts.PWorld;
+import cwlib.types.data.GUID;
+import cwlib.types.data.ResourceInfo;
+import cwlib.types.data.WrappedResource;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.joml.Vector3f;
 import toolkit.functions.LevelBackup;
 import toolkit.windows.LevelBackupDialog;
 import toolkit.windows.Toolkit;
@@ -135,6 +154,136 @@ public class GuiLevelBackup
         check(level.present && level.dependencyCount >= 1, what + ": level resource present, " + level.dependencyCount + " dependencies");
     }
 
+
+    static final Revision LBP3 = new Revision(0x021803f9);
+    static final SHA1 MISSING_CHUNK = new SHA1("0123456789abcdef0123456789abcdef01234567");
+
+    /** A synthetic streaming chunk: one object with two things, one whose embedded plan is broken. */
+    static byte[] chunk() throws Exception
+    {
+        Thing a = new Thing(10);
+        a.setPart(Part.POS, new PPos());
+        Thing b = new Thing(11);
+        b.setPart(Part.POS, new PPos());
+        b.parent = a;
+        byte[] plan = SerializedResource.compress(new RPlan(REVISION, CompressionFlags.USE_NO_COMPRESSION,
+            new Thing[] { a, b }, new PMetadata()).build());
+
+        RStreamingChunk chunk = new RStreamingChunk();
+        StreamingChunkObject good = new StreamingChunkObject();
+        good.index = 1;
+        good.flags = 0x80;
+        good.min = new Vector3f(1, 2, 3);
+        good.max = new Vector3f(4, 5, 6);
+        good.planData = plan;
+        good.guids.add(new GUID(1234));
+        good.hashes.add(SHA1.fromBuffer(new byte[] { 1 }));
+        StreamingChunkObject bad = new StreamingChunkObject();
+        bad.index = 2;
+        bad.flags = 0x81;
+        bad.min = new Vector3f();
+        bad.max = new Vector3f();
+        bad.planData = new byte[] { 'P', 'L', 'N', 'b', 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+        chunk.objects.add(good);
+        chunk.objects.add(bad);
+        return SerializedResource.compress(chunk.build(LBP3, CompressionFlags.USE_NO_COMPRESSION));
+    }
+
+    /** A decrypted backup of a streamed LBP3 level that lists the synthetic chunk and one that's missing. */
+    static byte[] streamedArchive(byte[] chunk) throws Exception
+    {
+        RLevel rlevel = new RLevel();
+        NetworkPlayerID[] ids = rlevel.playerRecord.getPlayerIDs();
+        for (int i = 0; i < ids.length; i++) ids[i] = new NetworkPlayerID();
+        StreamingManager manager = new StreamingManager();
+        LevelData data = new LevelData();
+        for (SHA1 hash : new SHA1[] { MISSING_CHUNK, SHA1.fromBuffer(chunk) })
+        {
+            ChunkFile file = new ChunkFile();
+            file.chunkHash = hash;
+            data.chunkFileList.add(file);
+        }
+        manager.levelData = new LevelData[] { data };
+        ((PWorld) rlevel.worldThing.getPart(Part.WORLD)).streamingManager = manager;
+        byte[] levelBytes = SerializedResource.compress(rlevel, LBP3, CompressionFlags.USE_NO_COMPRESSION);
+
+        Slot slot = new Slot();
+        slot.name = "Streamed Level";
+        slot.description = "A synthetic level for the test";
+        slot.authorName = "tester";
+        slot.root = new ResourceDescriptor(SHA1.fromBuffer(levelBytes), ResourceType.LEVEL);
+        byte[] slotList = SerializedResource.compress(new RSlotList(new Slot[] { slot }), REVISION,
+            CompressionFlags.USE_NO_COMPRESSION);
+
+        SaveArchive archive = new SaveArchive(new Revision(0x272, 0x4c44, 0x17), 4);
+        archive.setLittleEndian(true);
+        archive.setLocalUserID(0x1234);
+        archive.add(chunk);
+        archive.add(levelBytes);
+        SHA1 root = archive.add(slotList);
+        archive.getKey().setRootType(ResourceType.SLOT_LIST);
+        archive.getKey().setRootHash(root);
+        return archive.build(false);
+    }
+
+    static void streamingChunks(File dir) throws Exception
+    {
+        byte[] chunkBytes = chunk();
+        SerializedResource resource = new SerializedResource(chunkBytes);
+        check(resource.getResourceType() == ResourceType.STREAMING_CHUNK, "synthetic chunk is a CHKb");
+        check(ResourceType.STREAMING_CHUNK.getReadable() == RStreamingChunk.class
+              && ResourceType.STREAMING_CHUNK.getCompressable() == null, "chunks are readable, not converted");
+        RStreamingChunk chunk = resource.loadResource(RStreamingChunk.class);
+        check(chunk.objects.size() == 2, "chunk has 2 objects");
+        StreamingChunkObject good = chunk.objects.get(0), bad = chunk.objects.get(1);
+        check(good.thingCount == 2 && good.things.length == 2 && good.parseError == null, "object 1: 2 things read");
+        check(good.min.y == 2 && good.max.z == 6 && good.guids.size() == 1 && good.hashes.size() == 1, "object 1: bounds, GUIDs, hashes");
+        check(bad.parseError != null && bad.things == null && bad.thingCount == -1, "object 2: broken plan reported: " + bad.parseError);
+        check(chunk.getThingCount() == 2 && chunk.getFailedObjectCount() == 1, "chunk totals");
+        byte[] rebuilt = SerializedResource.compress(chunk.build(resource.getRevision(), resource.getCompressionFlags()));
+        check(Arrays.equals(new SerializedResource(rebuilt).getStream().getBuffer(), resource.getStream().getBuffer()), "chunk writes back byte for byte");
+
+        ResourceInfo info = new ResourceInfo("synthetic.chk", chunkBytes);
+        check(info.getResource() instanceof RStreamingChunk && info.getMethod() == SerializationType.BINARY,
+            "the asset browser loads chunks, so right-click > Export > JSON is offered");
+        String chunkJson = new String(new WrappedResource(resource).toJSON(), java.nio.charset.StandardCharsets.UTF_8);
+        JsonObject parsed = JsonParser.parseString(chunkJson).getAsJsonObject();
+        JsonArray objects = parsed.getAsJsonObject("resource").getAsJsonArray("objects");
+        check("STREAMING_CHUNK".equals(parsed.get("type").getAsString()) && objects.size() == 2, "chunk JSON has the objects");
+        check(objects.get(0).getAsJsonObject().getAsJsonArray("things").size() == 2
+              && objects.get(0).getAsJsonObject().getAsJsonArray("things").get(0).getAsJsonObject().has("PPos"), "chunk JSON has the things and their parts");
+        check(!chunkJson.contains("planData"), "chunk JSON leaves out the raw plan bytes");
+
+        File backupFile = new File(dir, "streamed.bin");
+        Files.write(backupFile.toPath(), encryptWhole(streamedArchive(chunkBytes)));
+        LevelBackup.Backup backup = LevelBackup.open(backupFile);
+        LevelBackup.Level level = backup.levels.get(0);
+        check(level.chunks.size() == 2 && level.missingChunks.size() == 1 && level.missingChunks.get(0).equals(MISSING_CHUNK),
+            "the level lists 2 chunks, 1 missing");
+        check("1 of 2 (1 missing)".equals(level.chunkSummary()), "chunk summary: " + level.chunkSummary());
+
+        File out = new File(dir, "streamed-out");
+        LevelBackup.Result result = LevelBackup.extract(backup, level, out, true, true, false, null);
+        check(result.chunks.size() == 2 && !result.chunks.get(0).present && result.chunks.get(1).present, "chunk results in level order");
+        LevelBackup.ChunkInfo present = result.chunks.get(1);
+        check(present.objects == 2 && present.things == 2 && present.failedObjects == 1 && present.errors.size() == 1, "chunk stats: 2 objects, 2 things, 1 failed");
+        check(present.jsonFile != null && present.jsonFile.getName().equals("Streamed Level chunk 2.json") && present.jsonFile.length() > 0, "chunk JSON next to the level JSON");
+        check(result.allObjectsFile != null && result.allObjectsFile.getName().equals("Streamed Level (all objects).json"), "all-objects JSON written");
+        JsonObject all = JsonParser.parseString(Files.readString(result.allObjectsFile.toPath())).getAsJsonObject();
+        JsonObject summary = all.getAsJsonObject("summary");
+        check(summary.get("totalThings").getAsInt() == 1 + 2 && summary.get("chunksMissing").getAsInt() == 1
+              && summary.get("chunkObjectsThatFailedToRead").getAsInt() == 1, "all-objects summary: " + summary);
+        check(all.getAsJsonArray("missingChunks").size() == 1 && all.getAsJsonArray("missingChunks").get(0).getAsString().equals(MISSING_CHUNK.toString()), "all-objects lists the missing chunk");
+        check(all.getAsJsonArray("worldThings").size() == 1, "all-objects has the world things");
+        JsonArray chunks = all.getAsJsonArray("chunks");
+        check(chunks.size() == 2 && !chunks.get(0).getAsJsonObject().get("present").getAsBoolean()
+              && chunks.get(1).getAsJsonObject().getAsJsonObject("chunk").getAsJsonArray("objects").size() == 2, "all-objects has every chunk, present or not");
+        check(result.notes.stream().anyMatch(n -> n.contains(MISSING_CHUNK.toString())), "the result notes the missing chunk");
+        streamedBackup = backupFile;
+    }
+
+    static File streamedBackup;
+
     public static void main(String[] args)
     {
         try { run(args); }
@@ -212,6 +361,9 @@ public class GuiLevelBackup
         LevelBackup.Result bare = LevelBackup.extract(backup, level, new File(dir, "bare"), false, false, false, null);
         check(bare.jsonFile == null && bare.archiveFile == null && bare.dependencyFolder == null && bare.levelFile.exists(), "options off: only the .bin");
 
+        // --- streaming chunks
+        streamingChunks(dir);
+
         // --- GUI
         Config.path = Files.createTempDirectory("levelbackupcfg").resolve("config.json");
         Config.initialize();
@@ -254,7 +406,6 @@ public class GuiLevelBackup
         for (JComponent c : new JComponent[] { d.backupField, d.outputField, d.dependencies, d.json, d.open, d.table })
             if (c.getToolTipText() == null || c.getToolTipText().isBlank()) { tooltips = false; OUT.println("  no tooltip: " + c.getName()); }
         check(tooltips, "the dialog's controls have tooltips");
-        if (shots != null) shot(d, new File(shots, "level-backup.png"));
 
         File guiOut = new File(dir, "gui-out");
         EventQueue.invokeAndWait(() -> d.outputField.setText(guiOut.getAbsolutePath()));
@@ -264,6 +415,16 @@ public class GuiLevelBackup
         check(r != null && r.levelFile.exists() && r.jsonFile != null && r.jsonFile.exists(), "Convert writes the level and its JSON (JSON is on by default)");
         check(ResourceSystem.getArchives().size() == archivesBefore + 1, "the level is opened in Toolkit as an archive");
         check(d.lastMessage.contains("Synthetic Level.bin") && d.lastMessage.contains("1 thing in the world"), "summary: " + d.lastMessage.replace('\n', ' '));
+
+        EventQueue.invokeAndWait(() -> d.loadBackup(streamedBackup));
+        check("1 of 2 (1 missing)".equals(d.table.getValueAt(0, 3)), "dialog Chunks column: " + d.table.getValueAt(0, 3));
+        check(d.status.getText().contains("missing"), "dialog status mentions the missing chunk: " + d.status.getText());
+        File streamedOut = new File(dir, "gui-streamed");
+        EventQueue.invokeAndWait(() -> { d.outputField.setText(streamedOut.getAbsolutePath()); d.open.setSelected(false); });
+        EventQueue.invokeAndWait(() -> d.convert());
+        check(d.lastMessage.contains("2 things in 2 objects") && d.lastMessage.contains("missing from the backup")
+              && d.lastMessage.contains("(all objects).json"), "summary lists chunk things and the missing chunk");
+        if (shots != null) shot(d, new File(shots, "level-backup.png"));
 
         EventQueue.invokeAndWait(() -> d.loadBackup(garbage));
         check(d.table.getRowCount() == 0 && !d.convert.isEnabled(), "a bad backup leaves the list empty and Convert disabled");

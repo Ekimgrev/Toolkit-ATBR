@@ -997,6 +997,7 @@ public class Toolkit extends javax.swing.JFrame
                 }
                 this.replaceVoipContext.setVisible(type == ResourceType.VOIP_RECORDING);
                 this.replaceJSONContext.setVisible(type == ResourceType.TRANSLATION || (type != ResourceType.INVALID
+                                                                                        && type != ResourceType.STREAMING_CHUNK
                                                                                         && info.getMethod() == SerializationType.BINARY && info.getResource() != null));
                 boolean hasDependencies =
                     isCompressed && info.getDependencies().length != 0;

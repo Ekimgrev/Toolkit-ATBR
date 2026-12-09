@@ -4,6 +4,9 @@ import cwlib.enums.Part;
 import cwlib.enums.ResourceType;
 import cwlib.resources.RLevel;
 import cwlib.resources.RSlotList;
+import cwlib.resources.RStreamingChunk;
+import cwlib.structs.streaming.ChunkFile;
+import cwlib.structs.streaming.LevelData;
 import cwlib.structs.slot.Slot;
 import cwlib.structs.things.parts.PWorld;
 import cwlib.types.SerializedResource;
@@ -15,6 +18,7 @@ import cwlib.types.data.SHA1;
 import cwlib.types.data.WrappedResource;
 import cwlib.util.Crypto;
 import cwlib.util.FileIO;
+import cwlib.util.GsonUtils;
 import toolkit.utilities.ProgressTask;
 
 import java.io.File;
@@ -25,6 +29,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -66,6 +72,10 @@ public final class LevelBackup
         public final int dependencyCount;
         /** Size of the level resource in bytes. */
         public final int size;
+        /** Streaming chunks the level lists (a streamed level keeps its objects in them). */
+        public final List<SHA1> chunks = new ArrayList<>();
+        /** Listed chunks that aren't in the backup. */
+        public final List<SHA1> missingChunks = new ArrayList<>();
 
         Level(Slot slot, String name, String description, String author, SHA1 hash, boolean present,
               int dependencyCount, int size)
@@ -90,8 +100,29 @@ public final class LevelBackup
             return safe;
         }
 
+        /** "2 of 3 (1 missing)", "none" ... for the dialog. */
+        public String chunkSummary()
+        {
+            if (chunks.isEmpty()) return "none";
+            int present = chunks.size() - missingChunks.size();
+            return present + " of " + chunks.size() + (missingChunks.isEmpty() ? "" : " (" + missingChunks.size() + " missing)");
+        }
+
         @Override
         public String toString() { return name; }
+    }
+
+    /** What was read from one streaming chunk. */
+    public static final class ChunkInfo
+    {
+        public SHA1 hash;
+        public boolean present;
+        public int objects;
+        public int things;
+        public int failedObjects;
+        /** Errors of the objects that couldn't be read (index: message). */
+        public final List<String> errors = new ArrayList<>();
+        public File jsonFile;
     }
 
     /** An opened backup. */
@@ -122,6 +153,12 @@ public final class LevelBackup
         public int dependencies;
         /** Things in the level's world, when the JSON was exported (-1 otherwise). */
         public int things = -1;
+        /** The level's streaming chunks (when the JSON was exported), in the order the level lists them. */
+        public final List<ChunkInfo> chunks = new ArrayList<>();
+        /** World things and the things of every chunk in one file. */
+        public File allObjectsFile;
+        /** Things read from all chunks. */
+        public int chunkThings;
         public final List<String> notes = new ArrayList<>();
     }
 
@@ -353,8 +390,40 @@ public final class LevelBackup
             dependencies = dependencies(archive, hash).size();
         }
         if (name == null) name = "Untitled level (" + hash.toString().substring(0, 8) + ")";
-        return new Level(slot, name, description == null ? "" : description,
+        Level level = new Level(slot, name, description == null ? "" : description,
             author == null ? "" : author, hash, present, dependencies, size);
+        if (present)
+        {
+            for (SHA1 chunk : chunks(archive.extract(hash)))
+            {
+                level.chunks.add(chunk);
+                if (!archive.exists(chunk)) level.missingChunks.add(chunk);
+            }
+        }
+        return level;
+    }
+
+    /** Streaming chunks a level lists (PWorld > streamingManager > levelData > chunkFileList), in order. */
+    public static List<SHA1> chunks(byte[] levelBytes)
+    {
+        List<SHA1> out = new ArrayList<>();
+        try
+        {
+            RLevel level = new SerializedResource(levelBytes).loadResource(RLevel.class);
+            PWorld world = level.worldThing == null ? null : level.worldThing.getPart(Part.WORLD);
+            if (world == null || world.streamingManager == null || world.streamingManager.levelData == null)
+                return out;
+            for (LevelData data : world.streamingManager.levelData)
+            {
+                if (data == null || data.chunkFileList == null) continue;
+                for (ChunkFile file : data.chunkFileList)
+                    if (file != null && file.chunkHash != null && !file.chunkHash.equals(SHA1.EMPTY)
+                        && !out.contains(file.chunkHash))
+                        out.add(file.chunkHash);
+            }
+        }
+        catch (Exception ex) { /* not a level the library can read: no chunks listed */ }
+        return out;
     }
 
     /** Hashes of the resources in the backup that the resource {@code hash} uses (not itself). */
@@ -398,7 +467,7 @@ public final class LevelBackup
         HashSet<SHA1> deps = dependencies || farc ? dependencies(backup.archive, level.hash) : new HashSet<>();
         SHA1[] sorted = deps.stream().sorted(Comparator.comparing(SHA1::toString)).toArray(SHA1[]::new);
 
-        int total = 1 + (dependencies ? sorted.length : 0) + (json ? 1 : 0) + (farc ? 1 : 0);
+        int total = 1 + (dependencies ? sorted.length : 0) + (json ? 2 + level.chunks.size() : 0) + (farc ? 1 : 0);
         int step = 0;
 
         if (progress != null) progress.item(step++, total, "Writing " + name + ".bin");
@@ -431,13 +500,17 @@ public final class LevelBackup
         {
             if (progress != null) progress.item(step, total, "Exporting JSON");
             step++;
+            RLevel rlevel = null;
+            cwlib.types.data.Revision revision = null;
             try
             {
                 result.jsonFile = new File(folder, name + ".json");
                 SerializedResource resource = new SerializedResource(levelBytes);
+                revision = resource.getRevision();
                 WrappedResource wrapper = new WrappedResource(resource);
                 if (wrapper.resource instanceof RLevel rl && rl.worldThing != null)
                 {
+                    rlevel = rl;
                     PWorld world = rl.worldThing.getPart(Part.WORLD);
                     if (world != null) result.things = world.things.size();
                 }
@@ -449,6 +522,96 @@ public final class LevelBackup
                 result.jsonFile = null;
                 result.notes.add("JSON export failed: " + ex);
             }
+
+            // Streaming chunks: one JSON each, then everything together.
+            List<Map<String, Object>> merged = new ArrayList<>();
+            for (int i = 0; i < level.chunks.size(); ++i)
+            {
+                SHA1 chunkHash = level.chunks.get(i);
+                if (progress != null)
+                {
+                    progress.throwIfCancelled();
+                    progress.item(step, total, "Reading chunk " + (i + 1) + " of " + level.chunks.size());
+                }
+                step++;
+                ChunkInfo info = new ChunkInfo();
+                info.hash = chunkHash;
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("chunkHash", chunkHash.toString());
+                byte[] chunkBytes = backup.archive.extract(chunkHash);
+                info.present = chunkBytes != null;
+                entry.put("present", info.present);
+                if (chunkBytes != null)
+                {
+                    try
+                    {
+                        WrappedResource wrapper = new WrappedResource(new SerializedResource(chunkBytes));
+                        RStreamingChunk chunk = (RStreamingChunk) wrapper.resource;
+                        info.objects = chunk.objects.size();
+                        info.things = chunk.getThingCount();
+                        info.failedObjects = chunk.getFailedObjectCount();
+                        for (var object : chunk.objects)
+                            if (object.parseError != null) info.errors.add(object.index + ": " + object.parseError);
+                        info.jsonFile = new File(folder, name + " chunk " + (i + 1) + ".json");
+                        if (!FileIO.write(wrapper.toJSON(), info.jsonFile.getAbsolutePath()))
+                            throw new IOException("write failed");
+                        result.chunkThings += info.things;
+                        entry.put("objects", info.objects);
+                        entry.put("things", info.things);
+                        entry.put("failedObjects", info.failedObjects);
+                        entry.put("chunk", chunk);
+                    }
+                    catch (Exception ex)
+                    {
+                        info.jsonFile = null;
+                        entry.put("error", ex.toString());
+                        result.notes.add("Chunk " + (i + 1) + " (" + chunkHash + ") couldn't be read: " + ex);
+                    }
+                }
+                result.chunks.add(info);
+                merged.add(entry);
+            }
+
+            if (progress != null) progress.item(step, total, "Writing all objects");
+            step++;
+            try
+            {
+                List<String> missing = new ArrayList<>();
+                for (SHA1 sha1 : level.missingChunks) missing.add(sha1.toString());
+                Map<String, Object> summary = new LinkedHashMap<>();
+                summary.put("worldThings", Math.max(result.things, 0));
+                summary.put("chunks", level.chunks.size());
+                summary.put("chunksInBackup", level.chunks.size() - level.missingChunks.size());
+                summary.put("chunksMissing", level.missingChunks.size());
+                summary.put("chunkThings", result.chunkThings);
+                summary.put("totalThings", Math.max(result.things, 0) + result.chunkThings);
+                int failed = 0;
+                for (ChunkInfo info : result.chunks) failed += info.failedObjects;
+                summary.put("chunkObjectsThatFailedToRead", failed);
+
+                Map<String, Object> all = new LinkedHashMap<>();
+                all.put("level", level.name);
+                all.put("levelHash", level.hash.toString());
+                all.put("revision", revision == null ? null : revision.getHead());
+                all.put("summary", summary);
+                all.put("missingChunks", missing);
+                PWorld world = rlevel == null ? null : rlevel.worldThing.getPart(Part.WORLD);
+                all.put("worldThings", world == null ? new ArrayList<>() : world.things);
+                all.put("chunks", merged);
+                result.allObjectsFile = new File(folder, name + " (all objects).json");
+                String text = revision == null ? GsonUtils.toJSON(all) : GsonUtils.toJSON(all, revision);
+                if (!FileIO.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    result.allObjectsFile.getAbsolutePath()))
+                    throw new IOException("write failed");
+            }
+            catch (Exception ex)
+            {
+                result.allObjectsFile = null;
+                result.notes.add("All-objects JSON failed: " + ex);
+            }
+            if (!level.missingChunks.isEmpty())
+                result.notes.add(level.missingChunks.size() + " chunk" + (level.missingChunks.size() == 1 ? " isn't" : "s aren't") +
+                                 " in the backup: " + String.join(", ", level.missingChunks.stream().map(SHA1::toString).toList()));
         }
 
         if (farc)
@@ -498,12 +661,17 @@ public final class LevelBackup
         System.out.println(backup.layout + ", " + backup.levels.size() + " level(s)");
         for (Level level : backup.levels)
             System.out.println("  " + level.name + " by " + level.author + " (" + level.hash + ", " +
-                               level.dependencyCount + " resources)");
+                               level.dependencyCount + " resources, chunks: " + level.chunkSummary() + ")");
         if (args.length > 1 && !backup.levels.isEmpty())
         {
             Result result = extract(backup, backup.levels.get(0), new File(args[1]), true, true, false, null);
             System.out.println("wrote " + result.levelFile + ", " + result.jsonFile + ", " +
-                               result.dependencies + " dependencies");
+                               result.dependencies + " dependencies; world things " + result.things);
+            for (ChunkInfo info : result.chunks)
+                System.out.println("  chunk " + info.hash + (info.present ? ": " + info.objects + " objects, " +
+                    info.things + " things, " + info.failedObjects + " objects failed -> " + info.jsonFile : ": missing"));
+            for (String note : result.notes) System.out.println("  note: " + note);
+            System.out.println("all objects: " + result.allObjectsFile);
         }
     }
 }

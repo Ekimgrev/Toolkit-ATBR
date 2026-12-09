@@ -23,7 +23,7 @@ public class WrappedResource
     {
         this.revision = resource.getRevision();
         this.type = resource.getResourceType();
-        this.resource = resource.loadResource(this.type.getCompressable());
+        this.resource = resource.loadResource(this.type.getReadable());
     }
 
     public byte[] toJSON()

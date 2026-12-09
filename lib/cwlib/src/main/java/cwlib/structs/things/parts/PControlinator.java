@@ -84,7 +84,11 @@ public class PControlinator implements Serializable
 
         if (subVersion > 0x4b)
         {
-            parentBoneIndex = serializer.i32(parentBoneIndex);
+            // A single byte in r35128313 (LBP3 PS4, head 0x3f9) level streaming chunks.
+            if (version > 0x3f8)
+                parentBoneIndex = serializer.i8((byte) parentBoneIndex);
+            else
+                parentBoneIndex = serializer.i32(parentBoneIndex);
             parentBoneOffset = serializer.m44(parentBoneOffset);
         }
 

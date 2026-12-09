@@ -22,7 +22,17 @@ How it works: a level backup is a FAR4 save archive (root: a slot list that poin
 Limits:
 
 * A save that is still wrapped in the console's own savedata encryption (rather than the game's backup data) has to be unpacked first; Toolkit says it doesn't recognise it.
-* The JSON is the level resource itself. In a streamed level the objects live in separate chunk files, which Toolkit can extract (with the dependencies option) but can't export as JSON yet. A backup may also not contain every chunk the level lists.
+* Chunks the level lists but the backup doesn't contain can't be read; they're shown as **missing** in the dialog's **Chunks** column and listed under `missingChunks` in the all-objects JSON.
+* An object whose things can't be read keeps its bounds and lists, with `parseError` set and `thingCount` -1, and the summary counts it.
+
+### Streamed levels (chunks)
+
+In a streamed LBP3 level the level resource holds little more than the world; the objects are in **streaming chunks** (`.chk`, CHKb) listed in `PWorld > streamingManager > levelData > chunkFileList`. With **Also export the level as JSON** ticked, the tool also writes:
+
+* `<level> chunk N.json` for each chunk in the backup (N is its place in the level's list): every object with its bounds (`min` / `max`), checkpoint / quest / collectable lists, the GUIDs and hashes it uses, and its `things` with all their parts.
+* `<level> (all objects).json`: a `summary` (world things, chunks, missing chunks, chunk things, total things, objects that failed to read), `missingChunks`, `worldThings` and every chunk.
+
+A chunk entry in a loaded archive or mod also has right-click > **Export > JSON**. Chunks are read for export only: there's no Replace > JSON for them, and saving writes them back unchanged.
 
 ## Quick Hash Folder
 

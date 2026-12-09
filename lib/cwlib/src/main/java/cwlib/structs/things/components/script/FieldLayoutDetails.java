@@ -63,12 +63,19 @@ public class FieldLayoutDetails implements Serializable
             modifiers = ModifierType.fromValue(flags);
         }
 
-        machineType = serializer.enum32(machineType);
+        // From 0x3d9 (with the 16-bit modifier flags) the machine and fish types are single
+        // bytes; seen in LBP3 PS4 streaming chunks (r35128313).
+        boolean small = version >= 0x3d9;
+        machineType = small ? MachineType.fromValue(serializer.u8(machineType.getValue()) & 0xFF)
+            : serializer.enum32(machineType);
         if (version >= 0x145)
-            fishType = serializer.enum32(fishType);
+            fishType = small ? BuiltinType.fromValue(serializer.u8(fishType.getValue()) & 0xFF)
+                : serializer.enum32(fishType);
 
         dimensionCount = serializer.i8(dimensionCount);
-        arrayBaseMachineType = serializer.enum32(arrayBaseMachineType);
+        arrayBaseMachineType = small ?
+            MachineType.fromValue(serializer.u8(arrayBaseMachineType.getValue()) & 0xFF)
+            : serializer.enum32(arrayBaseMachineType);
 
         instanceOffset = serializer.i32(instanceOffset);
     }
