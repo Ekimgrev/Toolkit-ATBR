@@ -779,6 +779,15 @@ public class Toolkit extends javax.swing.JFrame
                         this.viewModelContext.addActionListener(e -> toolkit.functions.ViewModel.viewSelected());
                     }
                     this.entryContext.add(this.viewModelContext);
+                    if (toolkit.functions.PartMaterialCallbacks.canUse(entry))
+                    {
+                        Swing.createMenuItem(
+                            "Give Part Its Own Material...",
+                            "Copy a material (eg. the body's) as a new GUID entry for one part of this mesh, " +
+                            "optionally swapping that part's UV channels so the copy lines up",
+                            e -> toolkit.functions.PartMaterialCallbacks.giveOwnMaterial(),
+                            this.entryContext);
+                    }
                     break;
                 }
             }
