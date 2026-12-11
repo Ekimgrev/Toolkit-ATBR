@@ -29,6 +29,15 @@ public class MeshGeometry
         public float softbodyWeight = 1.0f;
         /** Source order (eg. OBJ position index), used to keep the original vertex order. */
         public long sortKey;
+        /**
+         * For a rigid (unskinned) piece parented to a skeleton bone in the source file: that bone's
+         * name and the vertex position/normal in the bone's space in the file. With a template
+         * the vertex is re-placed on the template's own bone, so a piece positioned against the
+         * file's skeleton keeps its place on the template's skeleton even when the two skeletons
+         * are offset from each other (eg. one that went through Blender).
+         */
+        public String attachBone;
+        public Vector3f attachPosition, attachNormal;
     }
 
     public static class Group

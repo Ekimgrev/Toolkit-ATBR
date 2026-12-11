@@ -81,10 +81,25 @@ public class GltfReader
         int maxUV = 0;
         boolean missingNormal = false, skinned = false;
 
+        java.util.Set<NodeModel> jointNodes = new java.util.HashSet<>();
+        for (SkinModel skinModel : model.getSkinModels()) jointNodes.addAll(skinModel.getJoints());
+
         for (NodeModel node : model.getNodeModels())
         {
             if (node.getMeshModels().isEmpty()) continue;
             SkinModel skin = node.getSkinModel();
+
+            // A rigid mesh parented to a bone (eg. a horn parented to the head bone in Blender).
+            NodeModel attach = null;
+            Matrix4f attachInverse = null;
+            if (skin == null)
+                for (NodeModel n = node.getParent(); n != null; n = n.getParent())
+                    if (jointNodes.contains(n))
+                    {
+                        attach = n;
+                        attachInverse = new Matrix4f().set(n.computeGlobalTransform(new float[16])).invert();
+                        break;
+                    }
 
             Matrix4f transform = new Matrix4f();
             if (skin == null) transform.set(node.computeGlobalTransform(new float[16]));
@@ -133,12 +148,21 @@ public class GltfReader
                         vertex.position = new Vector3f(readFloat(position, pd, v, 0),
                             readFloat(position, pd, v, 1), readFloat(position, pd, v, 2));
                         if (!identity) transform.transformPosition(vertex.position);
+                        if (attach != null)
+                        {
+                            vertex.attachBone = attach.getName();
+                            vertex.attachPosition = attachInverse.transformPosition(
+                                new Vector3f(vertex.position));
+                        }
                         if (nd != null)
                         {
                             vertex.normal = new Vector3f(readFloat(normal, nd, v, 0),
                                 readFloat(normal, nd, v, 1), readFloat(normal, nd, v, 2));
                             if (!identity) normalMatrix.transform(vertex.normal);
                             vertex.normal = MeshGeometry.cleanNormal(vertex.normal);
+                            if (attach != null && vertex.normal != null)
+                                vertex.attachNormal = attachInverse.transformDirection(
+                                    new Vector3f(vertex.normal)).normalize();
                         }
                         for (int i = 0; i < 3; ++i)
                         {

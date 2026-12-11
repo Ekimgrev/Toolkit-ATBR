@@ -94,6 +94,31 @@ public class MeshBuilder
         public boolean generateEdges = true;
     }
 
+    /**
+     * Rigid pieces parented to a bone in the source file (GltfReader) are put back on the same
+     * bone of the template: file bone space -> template bone bind pose. The file's skeleton can
+     * sit somewhere else than the template's (eg. Blender drops the root's scale, which moved
+     * a Sackboy skeleton's head 44 units up), and a piece lined up against that skeleton would
+     * otherwise end up floating above the head.
+     */
+    static void retargetAttached(MeshGeometry geometry, Bone[] bones)
+    {
+        HashMap<String, Bone> lookup = new HashMap<>();
+        for (Bone bone : bones) lookup.putIfAbsent(bone.getName(), bone);
+        for (Group group : geometry.groups.values())
+            for (Vertex vertex : group.vertices)
+            {
+                if (vertex.attachBone == null || vertex.attachPosition == null) continue;
+                Bone bone = lookup.get(vertex.attachBone);
+                if (bone == null) continue;
+                vertex.position = bone.skinPoseMatrix.transformPosition(new Vector3f(vertex.attachPosition));
+                if (vertex.normal != null && vertex.attachNormal != null)
+                    vertex.normal = MeshGeometry.cleanNormal(
+                        bone.skinPoseMatrix.transformDirection(new Vector3f(vertex.attachNormal)));
+                vertex.attachBone = null;
+            }
+    }
+
     /** Largest dimension of a set of points' bounding box. */
     private static float getMaxDimension(Iterable<Vector3f> points)
     {
@@ -309,6 +334,8 @@ public class MeshBuilder
     {
         if (geometry.getTriangleCount() == 0)
             throw new IllegalArgumentException("Model doesn't contain any triangles!");
+
+        if (template != null) retargetAttached(geometry, template.getBones());
 
         for (Group group : geometry.groups.values())
             for (Vertex vertex : group.vertices)
