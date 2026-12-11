@@ -62,6 +62,16 @@ public class ImportCallbacks
      */
     private static boolean askSize(MeshBuilder.Options options, RMesh template)
     {
+        return askSize(options, template, null);
+    }
+
+    /**
+     * @param file the model being imported; a glTF/GLB (eg. a piece modelled around an exported costume
+     *             in Blender) is normally already in the template's units, so "Keep the file's units"
+     *             is preselected for it instead of "Fit to the original mesh"
+     */
+    private static boolean askSize(MeshBuilder.Options options, RMesh template, File file)
+    {
         float templateSize = 0.0f;
         if (template != null && template.getNumVerts() != 0)
         {
@@ -75,9 +85,13 @@ public class ImportCallbacks
             custom = "Fit to a size (units)...", factor = "Multiply by a factor...";
         Object[] choices = templateSize > 0.0f ? new Object[] { fit, keep, custom, factor } :
             new Object[] { keep, custom, factor };
+        String lower = file == null ? "" : file.getName().toLowerCase(java.util.Locale.ROOT);
+        boolean gltf = lower.endsWith(".glb") || lower.endsWith(".gltf");
+        Object initial = gltf ? keep : choices[0];
         Object choice = JOptionPane.showInputDialog(Toolkit.INSTANCE,
-            "Model size (LBP units: Sackboy is ~80 tall, a layer ~100 thick)", "Model Importer",
-            JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+            "Model size (LBP units: Sackboy is ~80 tall, a layer ~100 thick)" + (gltf ?
+                "\nglTF/GLB: keep the file's units if it was made around an exported mesh/skeleton." : ""),
+            "Model Importer", JOptionPane.QUESTION_MESSAGE, null, choices, initial);
         if (choice == null) return false;
         if (choice == fit) options.fitToTemplate = true;
         else if (choice == custom || choice == factor)
@@ -187,7 +201,7 @@ public class ImportCallbacks
         {
             SerializedResource resource = new SerializedResource(original);
             RMesh template = resource.loadResource(RMesh.class);
-            if (!askSize(options, template)) return;
+            if (!askSize(options, template, file)) return;
             textureFile = askTexture(entry.getSource());
             mesh = MeshImporter.importModel(file.toPath(), template, builder);
             if (textureFile != null)
@@ -312,7 +326,7 @@ public class ImportCallbacks
                 options.skeleton = SkeletonType.valueOf((String) choice);
         }
 
-        if (!askSize(options, template)) return;
+        if (!askSize(options, template, file)) return;
 
         byte[] output;
         RMesh mesh;

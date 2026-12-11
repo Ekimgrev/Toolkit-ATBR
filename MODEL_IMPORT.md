@@ -78,8 +78,8 @@ Running it with no arguments prints the option list.
 | `-r, --revision <rev>` | Revision, eg. `0x272`, `569` or `0x272:0x4c44:0x2` (head:branchId:branchRevision). Used for headerless templates and when there's no template; overrides a template's own revision (compression flags follow it). Default `0x272` |
 | `--raw` / `--full` | Write a headerless payload (for Replace > Decompressed) / a full resource. Default: same as the template |
 | `--scale <f>` | Multiply all positions by f |
-| `--fit-size <units>` | Rescale so the largest side is `<units>` |
-| `--fit-template` | Rescale to the template mesh's size |
+| `--fit-size <units>` | Rescale (about the model's centre) so the largest side is `<units>` |
+| `--fit-template` | Rescale (about the model's centre) to the template mesh's size; don't use it for a piece already modelled in the template's space |
 | `--rotate <x,y,z>` | Rotate by Euler angles in degrees, applied first (normals too) |
 | `--center` | Centre the bounding box on the origin |
 | `--sit <axis>` | Shift the model to one side of an axis, eg. `-y` |

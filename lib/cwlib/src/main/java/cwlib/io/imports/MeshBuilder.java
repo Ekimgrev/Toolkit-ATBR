@@ -337,10 +337,21 @@ public class MeshBuilder
         if (fit > 0.0f && modelSize > 0.0f)
         {
             float factor = fit / modelSize;
+            // Scale about the model's own centre so it stays where it was placed. Scaling about
+            // the origin (the feet, for a costume) also moved it by (factor - 1) x its position,
+            // so a horn fitted to a helmet's size floated far above the head.
+            Vector3f fitMin = new Vector3f(Float.POSITIVE_INFINITY), fitMax = new Vector3f(Float.NEGATIVE_INFINITY);
+            for (Vector3f p : getPositions(geometry)) { fitMin.min(p); fitMax.max(p); }
+            Vector3f pivot = fitMin.add(fitMax).mul(0.5f);
             for (Group group : geometry.groups.values())
-                for (Vertex vertex : group.vertices) vertex.position.mul(factor);
-            ResourceSystemLog.println(String.format("Rescaled model by %.4f (%.3f -> %.3f units).",
+                for (Vertex vertex : group.vertices)
+                    vertex.position.sub(pivot).mul(factor).add(pivot);
+            ResourceSystemLog.println(String.format("Rescaled model by %.4f about its centre (%.3f -> %.3f units).",
                 factor, modelSize, fit));
+            if (this.options.fitSize <= 0.0f && (factor > 1.5f || factor < 1.0f / 1.5f))
+                warn(String.format("Fit to template rescaled the model by %.2fx to match the template's largest side. " +
+                                   "If the model was made in the template's own space (eg. a piece modelled around " +
+                                   "an exported costume), keep the file's units instead.", factor));
             modelSize = fit;
         }
         else if (templateSize > 0.0f && modelSize > 0.0f &&
