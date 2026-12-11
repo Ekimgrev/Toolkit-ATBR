@@ -925,9 +925,9 @@
             </MenuItem>
             <MenuItem class="javax.swing.JPopupMenu$Separator" name="dumpSep">
             </MenuItem>
-            <Menu class="javax.swing.JMenu" name="jMenu1">
+            <Menu class="javax.swing.JMenu" name="toolsArchives">
               <Properties>
-                <Property name="text" type="java.lang.String" value="Archive Utilities"/>
+                <Property name="text" type="java.lang.String" value="Archives"/>
               </Properties>
               <SubComponents>
                 <MenuItem class="javax.swing.JMenuItem" name="fileArchiveIntegrityCheck">
@@ -959,7 +959,7 @@
                 </MenuItem>
               </SubComponents>
             </Menu>
-            <Menu class="javax.swing.JMenu" name="jMenu2">
+            <Menu class="javax.swing.JMenu" name="toolsFiles">
               <Properties>
                 <Property name="text" type="java.lang.String" value="File Utilities"/>
               </Properties>

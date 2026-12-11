@@ -76,7 +76,6 @@ import java.nio.file.Paths;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 // Plus regex and hashmaps.
 import java.util.HashMap;
 import java.util.regex.Pattern;
@@ -106,130 +105,11 @@ public class Toolkit extends javax.swing.JFrame
         this.initComponents(); 
         this.addTooltips();
 
-        // File > New > From Template (see TemplateCallbacks / TEMPLATES.md).
-        JMenu fromTemplate = new JMenu("From Template");
-        fromTemplate.setToolTipText("Make an LBP3 PS4 mod from a built-in template");
-        JMenuItem templateSticker = new JMenuItem("Sticker...");
-        templateSticker.setToolTipText("An image becomes a sticker");
-        templateSticker.addActionListener(e -> TemplateCallbacks.sticker());
-        JMenuItem templateModel = new JMenuItem("Model...");
-        templateModel.setToolTipText("An OBJ/glTF model and its texture become a decoration or a placeable object");
-        templateModel.addActionListener(e -> TemplateCallbacks.model());
-        JMenuItem templateMouth = new JMenuItem("Magic Mouth...");
-        templateMouth.setToolTipText("An audio clip becomes a Magic Mouth's voice clip");
-        templateMouth.addActionListener(e -> TemplateCallbacks.magicMouth());
-        JMenuItem templateMoon = new JMenuItem("Moon Song (Pod Sackbot Glitch)...");
-        templateMoon.setToolTipText("An audio clip becomes the song a Sackbot plays on your Pod's moon");
-        templateMoon.addActionListener(e -> TemplateCallbacks.moonSong());
-        fromTemplate.add(templateSticker);
-        fromTemplate.add(templateModel);
-        fromTemplate.add(templateMouth);
-        JMenuItem templateShirt = new JMenuItem("Custom Shirt (LBP Loves Chile)...");
-        templateShirt.setToolTipText("Your base and logo images on every character's LBP Loves Chile shirt " +
-                                     "(needs your LBP3 game data loaded)");
-        templateShirt.addActionListener(e -> TemplateCallbacks.customShirt());
-        fromTemplate.add(templateMoon);
-        fromTemplate.add(templateShirt);
-        this.menuFileMenu.addSeparator();
-        this.menuFileMenu.add(fromTemplate);
-
-        // Tools > Templates: retail template bases are built from the user's own game files.
-        JMenu templateTools = new JMenu("Templates");
-        JMenuItem buildBases = new JMenuItem("Build Template Bases from My Game Files...");
-        buildBases.setToolTipText("Rip the retail template bases (screw, sandwich, egg sticker) from your loaded " +
-                                  "LBP3 PS4 .map and .farc files into your template cache");
-        buildBases.addActionListener(e -> TemplateCallbacks.buildBases());
-        templateTools.add(buildBases);
-        this.toolsMenu.add(templateTools);
-
-        // Edit > Find by GUID (Ctrl+G).
-        JMenuItem findGuid = new JMenuItem("Find by GUID...");
-        findGuid.setName("findByGuid");
-        findGuid.setToolTipText("Select an entry in the loaded FileDBs / mods by its GUID (1022588, g1022588, 0xF9A7C)");
-        findGuid.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.CTRL_DOWN_MASK));
-        findGuid.addActionListener(e -> toolkit.functions.GuidSearch.prompt());
-        this.editMenu.add(findGuid);
-
-        this.readOnlyMenuItem = new JCheckBoxMenuItem("Read Only");
-        this.readOnlyMenuItem.setToolTipText("Stop Save, Save As over this file, and Install Mod(s) from overwriting it. Use Save As to write a copy somewhere else.");
-        this.readOnlyMenuItem.addActionListener(e ->
-        {
-            FileData selected = ResourceSystem.getSelectedDatabase();
-            if (selected == null || selected.getFile() == null) return;
-            ReadOnlyFiles.setReadOnly(selected.getFile(), this.readOnlyMenuItem.isSelected());
-            this.updateWorkspace();
-        });
-        // After Save / Save As in the File menu (jSeparator4 is the divider under Save).
-        int saveAsIndex = -1;
-        for (int i = 0; i < this.fileMenu.getMenuComponentCount(); ++i)
-        {
-            if (this.fileMenu.getMenuComponent(i) == this.saveMenu)
-            {
-                saveAsIndex = i;
-                break;
-            }
-        }
-        if (saveAsIndex >= 0)
-            this.fileMenu.insert(this.readOnlyMenuItem, saveAsIndex + 1);
-        else
-            this.fileMenu.add(this.readOnlyMenuItem);
-
-        JMenuItem quickHashFolder = new JMenuItem("Quick Hash Folder...");
-        quickHashFolder.setToolTipText("Pack every plan in a folder into one hash-referenced mod");
-        quickHashFolder.addActionListener(e -> toolkit.functions.UtilityCallbacks.quickHashFolder());
-        JMenuItem molViewer = new JMenuItem("MOL Viewer...");
-        molViewer.setName("molViewer");
-        molViewer.setToolTipText("Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
-                                 "right-click a mesh > View Model to open one from here");
-        molViewer.addActionListener(e -> toolkit.functions.ViewModel.openEmpty());
-        JMenuItem levelBackup = new JMenuItem("Level Backup to Level File...");
-        levelBackup.setName("levelBackupToLevel");
-        levelBackup.setToolTipText("Turn an LBP level backup into a level file (.bin) you can open here and export as JSON");
-        levelBackup.addActionListener(e -> LevelBackupDialog.open(this));
-        JMenuItem stopExternal = new JMenuItem("Stop External Edits");
-        stopExternal.setName("stopExternalEdits");
-        stopExternal.setToolTipText("Stop re-importing textures you opened with Edit in External Editor");
-        stopExternal.addActionListener(e -> toolkit.functions.ExternalEdit.stopAllAction());
-        int installIndex = -1;
-        for (int i = 0; i < this.toolsMenu.getMenuComponentCount(); ++i)
-        {
-            if (this.toolsMenu.getMenuComponent(i) == this.installProfileMod)
-            {
-                installIndex = i;
-                break;
-            }
-        }
-        if (installIndex >= 0)
-        {
-            this.toolsMenu.insert(quickHashFolder, installIndex);
-            this.toolsMenu.insert(stopExternal, installIndex + 1);
-            this.toolsMenu.insert(molViewer, installIndex + 2);
-            this.toolsMenu.insert(levelBackup, installIndex + 3);
-        }
-        else
-        {
-            this.toolsMenu.add(quickHashFolder);
-            this.toolsMenu.add(stopExternal);
-            this.toolsMenu.add(molViewer);
-            this.toolsMenu.add(levelBackup);
-        }
-
-        // Help > Welcome / Quickstart (the first-run popup, see WelcomeDialog / QUICKSTART.md).
-        JMenu helpMenu = new JMenu("Help");
-        JMenuItem welcome = new JMenuItem("Welcome / Quickstart");
-        welcome.setToolTipText("First steps, and a link to the Quickstart guide");
-        welcome.addActionListener(e -> new WelcomeDialog(this).setVisible(true));
-        helpMenu.add(welcome);
-        JMenuItem checkUpdates = new JMenuItem("Check for Updates...");
-        checkUpdates.setName("checkForUpdates");
-        checkUpdates.setToolTipText("Look for a newer Toolkit-ATBR release on GitHub (you have v" +
-            toolkit.functions.UpdateChecker.CURRENT_VERSION + ")");
-        checkUpdates.addActionListener(e -> UpdateDialog.checkInBackground(this, true));
-        helpMenu.add(checkUpdates);
-        JMenuBar bar = this.getJMenuBar();
-        int debugIndex = -1;
-        for (int i = 0; i < bar.getMenuCount(); i++) if (bar.getMenu(i) == this.debugMenu) debugIndex = i;
-        if (debugIndex >= 0) bar.add(helpMenu, debugIndex); else bar.add(helpMenu);
+        this.addTemplateMenus();
+        this.addFindByGuid();
+        this.addReadOnlyMenuItem();
+        this.organizeToolsMenu();
+        this.addHelpMenu();
 
         this.fileDataTabs.addMouseListener(new MouseAdapter()
         {
@@ -379,6 +259,168 @@ public class Toolkit extends javax.swing.JFrame
         PrintStream out = new CustomPrintStream(new TextAreaOutputStream(console));
         System.setOut(out);
         System.setErr(out);
+    }
+
+    /** File > New > From Template (see TemplateCallbacks / TEMPLATES.md). */
+    private void addTemplateMenus()
+    {
+        JMenu fromTemplate = new JMenu("From Template");
+        fromTemplate.setToolTipText("Make an LBP3 PS4 mod from a built-in template");
+        fromTemplate.add(menuItem("Sticker...", null, "An image becomes a sticker", e -> TemplateCallbacks.sticker()));
+        fromTemplate.add(menuItem("Model...", null,
+            "An OBJ/glTF model and its texture become a decoration or a placeable object", e -> TemplateCallbacks.model()));
+        fromTemplate.add(menuItem("Magic Mouth...", null, "An audio clip becomes a Magic Mouth's voice clip",
+            e -> TemplateCallbacks.magicMouth()));
+        fromTemplate.add(menuItem("Moon Song (Pod Sackbot Glitch)...", null,
+            "An audio clip becomes the song a Sackbot plays on your Pod's moon", e -> TemplateCallbacks.moonSong()));
+        fromTemplate.add(menuItem("Custom Shirt (LBP Loves Chile)...", null,
+            "Your base and logo images on every character's LBP Loves Chile shirt (needs your LBP3 game data loaded)",
+            e -> TemplateCallbacks.customShirt()));
+        this.menuFileMenu.addSeparator();
+        this.menuFileMenu.add(fromTemplate);
+    }
+
+    /** Edit > Find by GUID (Ctrl+G). */
+    private void addFindByGuid()
+    {
+        JMenuItem findGuid = menuItem("Find by GUID...", "findByGuid",
+            "Select an entry in the loaded FileDBs / mods by its GUID (1022588, g1022588, 0xF9A7C)",
+            e -> toolkit.functions.GuidSearch.prompt());
+        findGuid.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        this.editMenu.add(findGuid);
+    }
+
+    /** File > Read Only, straight after Save. */
+    private void addReadOnlyMenuItem()
+    {
+        this.readOnlyMenuItem = new JCheckBoxMenuItem("Read Only");
+        this.readOnlyMenuItem.setToolTipText("Stop Save, Save As over this file, and Install Mod(s) from overwriting it. Use Save As to write a copy somewhere else.");
+        this.readOnlyMenuItem.addActionListener(e ->
+        {
+            FileData selected = ResourceSystem.getSelectedDatabase();
+            if (selected == null || selected.getFile() == null) return;
+            ReadOnlyFiles.setReadOnly(selected.getFile(), this.readOnlyMenuItem.isSelected());
+            this.updateWorkspace();
+        });
+        int saveIndex = this.fileMenu.getComponentZOrder(this.saveMenu);
+        if (saveIndex >= 0)
+            this.fileMenu.insert(this.readOnlyMenuItem, saveIndex + 1);
+        else
+            this.fileMenu.add(this.readOnlyMenuItem);
+    }
+
+    /**
+     * Lays out the Tools menu. The generated menu in initComponents() holds the same items in the
+     * order they were first written; this rebuilds it as: everyday actions on top, viewers and
+     * converters next, then submenus for archives, files, databases, templates and developer tools.
+     * Items that hide themselves (Install Mod(s), the scene graph exports) are kept in groups that
+     * always have another visible item, so a separator never dangles.
+     */
+    private void organizeToolsMenu()
+    {
+        this.toolsMenu.removeAll();
+
+        // Everyday actions.
+        this.toolsMenu.add(this.installProfileMod);
+        this.toolsMenu.add(menuItem("Quick Hash Folder...", "quickHashFolder",
+            "Pack every plan in a folder into one hash-referenced mod",
+            e -> toolkit.functions.UtilityCallbacks.quickHashFolder()));
+        this.toolsMenu.add(menuItem("Level Backup to Level File...", "levelBackupToLevel",
+            "Turn an LBP level backup into a level file (.bin) you can open here and export as JSON",
+            e -> LevelBackupDialog.open(this)));
+        this.toolsMenu.addSeparator();
+
+        // Viewers and editors.
+        this.toolsMenu.add(menuItem("MOL Viewer...", "molViewer",
+            "Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
+            "right-click a mesh > View Model to open one from here",
+            e -> toolkit.functions.ViewModel.openEmpty()));
+        this.toolsMenu.add(menuItem("VoIP Clip Converter...", "voipConverter",
+            "Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop",
+            e -> toolkit.functions.VoipCallbacks.convert()));
+        this.toolsMenu.add(menuItem("Stop External Edits", "stopExternalEdits",
+            "Stop re-importing textures you opened with Edit in External Editor",
+            e -> toolkit.functions.ExternalEdit.stopAllAction()));
+        this.toolsMenu.addSeparator();
+
+        // Submenus. The items are the ones created in initComponents(), relabelled and regrouped.
+        this.toolsArchives.setText("Archives");
+        this.toolsArchives.setToolTipText("Check, merge and convert file archives (.farc)");
+        this.fileArchiveIntegrityCheck.setText("FARC Integrity Check...");
+        this.mergeFARCs.setText("Merge Archives...");
+        this.swapProfilePlatform.setText("Swap FAR4 Endianness (PS3/PS4)...");
+        this.toolsArchives.removeAll();
+        this.toolsArchives.add(this.fileArchiveIntegrityCheck);
+        this.toolsArchives.add(this.mergeFARCs);
+        this.toolsArchives.add(this.swapProfilePlatform);
+        this.toolsMenu.add(this.toolsArchives);
+
+        this.toolsFiles.setText("File Utilities");
+        this.toolsFiles.setToolTipText("Convert, compress and decompress single files");
+        this.convertTexture.setText("PNG/JPG to TEX...");
+        this.decompressResource.setText("Decompress Resource...");
+        this.openCompressinator.setText("Compressinator...");
+        this.toolsFiles.removeAll();
+        this.toolsFiles.add(this.convertTexture);
+        this.toolsFiles.add(this.decompressResource);
+        this.toolsFiles.add(this.openCompressinator);
+        this.toolsMenu.add(this.toolsFiles);
+
+        JMenu databases = new JMenu("Database & Dependencies");
+        databases.setToolTipText("Dependency tables, FileDB comparisons and dependency lists");
+        this.fixDependencyTable.setText("Calculate Dependency Table...");
+        this.generateDiff.setText("Get FileDB Diffs...");
+        this.collectAllLevelDependencies.setText("List Dependencies of All Levels (RLevel)");
+        this.collectAllItemDependencies.setText("List Dependencies of All Plans (RPlan)");
+        this.customCollector.setText("List Dependencies by Extension...");
+        databases.add(this.fixDependencyTable);
+        databases.add(this.generateDiff);
+        databases.addSeparator();
+        databases.add(this.collectAllLevelDependencies);
+        databases.add(this.collectAllItemDependencies);
+        databases.add(this.customCollector);
+        this.toolsMenu.add(databases);
+
+        JMenu templateTools = new JMenu("Templates");
+        templateTools.setToolTipText("Set up the retail bases the templates need");
+        templateTools.add(menuItem("Build Template Bases from My Game Files...", null,
+            "Rip the retail template bases (screw, sandwich, egg sticker) from your loaded LBP3 PS4 .map and .farc " +
+            "files into your template cache", e -> TemplateCallbacks.buildBases()));
+        this.toolsMenu.add(templateTools);
+        this.toolsMenu.addSeparator();
+
+        JMenu developer = new JMenu("Developer");
+        developer.setToolTipText("Shader compiling and scene graph dumps");
+        this.openGfxCompiler.setText("Gfx Compiler...");
+        developer.add(this.openGfxCompiler);
+        developer.add(this.exportWorld);
+        developer.add(this.exportSceneGraph);
+        this.toolsMenu.add(developer);
+    }
+
+    private static JMenuItem menuItem(String text, String name, String tooltip, java.awt.event.ActionListener action)
+    {
+        JMenuItem item = new JMenuItem(text);
+        if (name != null) item.setName(name);
+        item.setToolTipText(tooltip);
+        item.addActionListener(action);
+        return item;
+    }
+
+    /** Help > Welcome / Quickstart and Check for Updates, before the Debug menu. */
+    private void addHelpMenu()
+    {
+        JMenu helpMenu = new JMenu("Help");
+        helpMenu.add(menuItem("Welcome / Quickstart", null, "First steps, and a link to the Quickstart guide",
+            e -> new WelcomeDialog(this).setVisible(true)));
+        helpMenu.add(menuItem("Check for Updates...", "checkForUpdates",
+            "Look for a newer Toolkit-ATBR release on GitHub (you have v" +
+            toolkit.functions.UpdateChecker.CURRENT_VERSION + ")",
+            e -> UpdateDialog.checkInBackground(this, true)));
+        JMenuBar bar = this.getJMenuBar();
+        int debugIndex = -1;
+        for (int i = 0; i < bar.getMenuCount(); i++) if (bar.getMenu(i) == this.debugMenu) debugIndex = i;
+        if (debugIndex >= 0) bar.add(helpMenu, debugIndex); else bar.add(helpMenu);
     }
 
     private void disable3DView()
@@ -1242,11 +1284,11 @@ public class Toolkit extends javax.swing.JFrame
         openCompressinator = new javax.swing.JMenuItem();
         openGfxCompiler = new javax.swing.JMenuItem();
         dumpSep = new javax.swing.JPopupMenu.Separator();
-        jMenu1 = new javax.swing.JMenu();
+        toolsArchives = new javax.swing.JMenu();
         fileArchiveIntegrityCheck = new javax.swing.JMenuItem();
         mergeFARCs = new javax.swing.JMenuItem();
         swapProfilePlatform = new javax.swing.JMenuItem();
-        jMenu2 = new javax.swing.JMenu();
+        toolsFiles = new javax.swing.JMenu();
         convertTexture = new javax.swing.JMenuItem();
         decompressResource = new javax.swing.JMenuItem();
         collectionD = new javax.swing.JMenu();
@@ -2388,13 +2430,9 @@ public class Toolkit extends javax.swing.JFrame
             }
         });
         toolsMenu.add(openGfxCompiler);
-        javax.swing.JMenuItem voipConverter = new javax.swing.JMenuItem("VoIP Clip Converter...");
-        voipConverter.setToolTipText("Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop");
-        voipConverter.addActionListener(evt -> toolkit.functions.VoipCallbacks.convert());
-        toolsMenu.add(voipConverter);
         toolsMenu.add(dumpSep);
 
-        jMenu1.setText("Archive Utilities");
+        toolsArchives.setText("Archives");
 
         fileArchiveIntegrityCheck.setText("FARC Integrity Check");
         fileArchiveIntegrityCheck.setToolTipText("Verify that all data in the FARC matches hash table");
@@ -2403,7 +2441,7 @@ public class Toolkit extends javax.swing.JFrame
                 fileArchiveIntegrityCheckActionPerformed(evt);
             }
         });
-        jMenu1.add(fileArchiveIntegrityCheck);
+        toolsArchives.add(fileArchiveIntegrityCheck);
 
         mergeFARCs.setText("Merge Archives");
         mergeFARCs.setToolTipText("Merge two archives together");
@@ -2412,7 +2450,7 @@ public class Toolkit extends javax.swing.JFrame
                 mergeFARCsActionPerformed(evt);
             }
         });
-        jMenu1.add(mergeFARCs);
+        toolsArchives.add(mergeFARCs);
 
         swapProfilePlatform.setText("Swap FAR4 Endianness (PS3/PS4)");
         swapProfilePlatform.setToolTipText("Switch big/littlefart endianness, used for converting profile saves between PS3 and PS4");
@@ -2421,11 +2459,11 @@ public class Toolkit extends javax.swing.JFrame
                 swapProfilePlatformActionPerformed(evt);
             }
         });
-        jMenu1.add(swapProfilePlatform);
+        toolsArchives.add(swapProfilePlatform);
 
-        toolsMenu.add(jMenu1);
+        toolsMenu.add(toolsArchives);
 
-        jMenu2.setText("File Utilities");
+        toolsFiles.setText("File Utilities");
 
         convertTexture.setText("PNG/JPG to TEX");
         convertTexture.addActionListener(new java.awt.event.ActionListener() {
@@ -2433,7 +2471,7 @@ public class Toolkit extends javax.swing.JFrame
                 convertTextureActionPerformed(evt);
             }
         });
-        jMenu2.add(convertTexture);
+        toolsFiles.add(convertTexture);
 
         decompressResource.setText("Decompress Resource");
         decompressResource.addActionListener(new java.awt.event.ActionListener() {
@@ -2441,9 +2479,9 @@ public class Toolkit extends javax.swing.JFrame
                 decompressResourceActionPerformed(evt);
             }
         });
-        jMenu2.add(decompressResource);
+        toolsFiles.add(decompressResource);
 
-        toolsMenu.add(jMenu2);
+        toolsMenu.add(toolsFiles);
 
         collectionD.setText("Collectors");
         collectionD.setToolTipText("");
@@ -4175,8 +4213,8 @@ public class Toolkit extends javax.swing.JFrame
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;
-    private javax.swing.JMenu jMenu1;
-    private javax.swing.JMenu jMenu2;
+    private javax.swing.JMenu toolsArchives;
+    private javax.swing.JMenu toolsFiles;
     private javax.swing.JMenuItem jMenuItem1;
     private javax.swing.JPopupMenu.Separator jSeparator1;
     private javax.swing.JPopupMenu.Separator jSeparator10;

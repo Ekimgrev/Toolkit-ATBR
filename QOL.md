@@ -38,7 +38,7 @@ A chunk entry in a loaded archive or mod also has right-click > **Export > JSON*
 
 Packs every plan in a folder into **one** `.mod`, the same way the restore mods do: the plans and any **custom (hash)** files they use are copied in by SHA1, and **GUID** references (base game / DLC) stay references.
 
-**GUI:** **Tools > Quick Hash Folder…** (just above **Install Mod(s)**). Pick the folder, then where to save the `.mod`.
+**GUI:** **Tools > Quick Hash Folder…** (next to **Install Mod(s)**). Pick the folder, then where to save the `.mod`.
 
 **CLI:**
 
@@ -95,7 +95,7 @@ Exporting a **decompressed** asset now defaults to the original name plus `.dec`
 This applies to:
 
 * Right-click **Extract… > Decompress** (one file or a batch)
-* **Tools > File Utilities > Decompress Resource**
+* **Tools > File Utilities > Decompress Resource...**
 * **Profile > Extract Profile** (debug extract of the decompressed `RBigProfile`), default name `profile.bpr.dec`
 
 **Replace > Decompressed** is an import, so its file names are not changed.

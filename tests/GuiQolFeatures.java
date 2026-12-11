@@ -88,7 +88,7 @@ public class GuiQolFeatures
                 {
                     fileUtils = submenu;
                     for (Component u : submenu.getMenuComponents())
-                        if (u instanceof JMenuItem m && "Decompress Resource".equals(m.getText()))
+                        if (u instanceof JMenuItem m && "Decompress Resource...".equals(m.getText()))
                             decompress = m;
                 }
             }
@@ -101,11 +101,11 @@ public class GuiQolFeatures
         }
         check(quickHash != null, "Tools > Quick Hash Folder... is present");
         check(readOnly != null, "File > Read Only is present");
-        check(decompress != null, "Tools > File Utilities > Decompress Resource is present");
+        check(decompress != null, "Tools > File Utilities > Decompress Resource... is present");
         check(ExportNames.decompressed("foo.plan").equals("foo.plan.dec"),
             "default decompressed name is foo.plan.dec");
 
-        // Confirm Quick Hash sits above Install Mod(s)
+        // Confirm Install Mod(s) and Quick Hash Folder are both on the top level of Tools
         if (tools != null && quickHash != null)
         {
             List<String> labels = new ArrayList<>();
@@ -113,7 +113,7 @@ public class GuiQolFeatures
                 if (c instanceof JMenuItem m) labels.add(m.getText());
             int q = labels.indexOf("Quick Hash Folder...");
             int i = labels.indexOf("Install Mod(s)");
-            check(q >= 0 && i >= 0 && q < i, "Quick Hash Folder is listed above Install Mod(s)");
+            check(q >= 0 && i >= 0 && i < q, "Install Mod(s) and Quick Hash Folder... are both top-level, Install first");
             OUT.println("  Tools items: " + labels);
         }
 
