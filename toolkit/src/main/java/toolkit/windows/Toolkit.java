@@ -220,6 +220,12 @@ public class Toolkit extends javax.swing.JFrame
         welcome.setToolTipText("First steps, and a link to the Quickstart guide");
         welcome.addActionListener(e -> new WelcomeDialog(this).setVisible(true));
         helpMenu.add(welcome);
+        JMenuItem checkUpdates = new JMenuItem("Check for Updates...");
+        checkUpdates.setName("checkForUpdates");
+        checkUpdates.setToolTipText("Look for a newer Toolkit-ATBR release on GitHub (you have v" +
+            toolkit.functions.UpdateChecker.CURRENT_VERSION + ")");
+        checkUpdates.addActionListener(e -> UpdateDialog.checkInBackground(this, true));
+        helpMenu.add(checkUpdates);
         JMenuBar bar = this.getJMenuBar();
         int debugIndex = -1;
         for (int i = 0; i < bar.getMenuCount(); i++) if (bar.getMenu(i) == this.debugMenu) debugIndex = i;

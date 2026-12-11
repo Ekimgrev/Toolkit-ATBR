@@ -18,6 +18,7 @@ public class SettingsManager extends JDialog
     private final JCheckBox displayWarningOnZeroEntryCheckbox = new JCheckBox("Zero Entry Confirmation");
     private final JCheckBox addToArchiveOnCopyCheckbox = new JCheckBox("Add to Archive on Copy");
     private final JCheckBox showWelcomeCheckbox = new JCheckBox("Show Welcome Popup on Startup");
+    private final JCheckBox checkForUpdatesCheckbox = new JCheckBox("Check for Updates on Startup");
     private final JCheckBox reviewPlansCheckbox = new JCheckBox("Review Plans Before Saving");
     private final JTextField externalEditorField = new JTextField(32);
     private final JButton browseEditorButton = new JButton("Browse...");
@@ -67,6 +68,9 @@ public class SettingsManager extends JDialog
         this.addOption(content, c, this.showWelcomeCheckbox,
             "Show the Welcome / Quickstart popup when Toolkit starts. Its \"Don't show this again\" box changes the " +
             "same setting.");
+        this.addOption(content, c, this.checkForUpdatesCheckbox,
+            "When Toolkit starts, look on GitHub for a newer release and offer to download it. Nothing is sent " +
+            "besides the request itself. You can also use Help > Check for Updates...");
 
         content.add(section("Templates"), c);
         c.gridy++;
@@ -113,6 +117,7 @@ public class SettingsManager extends JDialog
         this.displayWarningOnZeroEntryCheckbox.setName("settingZeroWarning");
         this.addToArchiveOnCopyCheckbox.setName("settingAddToArchiveOnCopy");
         this.showWelcomeCheckbox.setName("settingShowWelcome");
+        this.checkForUpdatesCheckbox.setName("settingCheckForUpdates");
         this.reviewPlansCheckbox.setName("settingReviewPlans");
         this.externalEditorField.setName("settingExternalEditor");
         this.browseEditorButton.setName("settingExternalEditorBrowse");
@@ -183,6 +188,7 @@ public class SettingsManager extends JDialog
         this.displayWarningOnZeroEntryCheckbox.setSelected(config.displayWarningOnZeroEntry);
         this.addToArchiveOnCopyCheckbox.setSelected(config.addToArchiveOnCopy);
         this.showWelcomeCheckbox.setSelected(config.showWelcome);
+        this.checkForUpdatesCheckbox.setSelected(config.checkForUpdates);
         this.reviewPlansCheckbox.setSelected(config.reviewTemplatePlans);
         this.externalEditorField.setText(config.externalEditorPath == null ? "" : config.externalEditorPath);
         this.guidReferencesCombo.setSelectedIndex(Math.max(0, java.util.Arrays.asList(GUID_VALUES).indexOf(config.guidReferences)));
@@ -199,6 +205,7 @@ public class SettingsManager extends JDialog
         config.displayWarningOnZeroEntry = this.displayWarningOnZeroEntryCheckbox.isSelected();
         config.addToArchiveOnCopy = this.addToArchiveOnCopyCheckbox.isSelected();
         config.showWelcome = this.showWelcomeCheckbox.isSelected();
+        config.checkForUpdates = this.checkForUpdatesCheckbox.isSelected();
         config.reviewTemplatePlans = this.reviewPlansCheckbox.isSelected();
         config.externalEditorPath = this.externalEditorField.getText().trim();
         config.guidReferences = GUID_VALUES[Math.max(0, this.guidReferencesCombo.getSelectedIndex())];
