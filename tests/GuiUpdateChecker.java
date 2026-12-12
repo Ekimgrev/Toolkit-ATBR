@@ -34,6 +34,21 @@ public class GuiUpdateChecker
     static volatile String releaseJson;
     static byte[] jarBytes;
 
+    /** A tiny but real jar (manifest + one entry), so the replace flow's jar check passes. */
+    static byte[] realJar(String marker) throws Exception
+    {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        java.util.jar.Manifest mf = new java.util.jar.Manifest();
+        mf.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+        try (java.util.jar.JarOutputStream jos = new java.util.jar.JarOutputStream(bos, mf))
+        {
+            jos.putNextEntry(new java.util.zip.ZipEntry("marker.txt"));
+            jos.write(marker.getBytes(StandardCharsets.UTF_8));
+            jos.closeEntry();
+        }
+        return bos.toByteArray();
+    }
+
     static void check(boolean ok, String what)
     {
         OUT.println((ok ? "PASS " : "FAIL ") + what);
@@ -72,9 +87,9 @@ public class GuiUpdateChecker
         // ---- versions
         check(UpdateChecker.CURRENT_VERSION.matches("\\d+\\.\\d+\\.\\d+"), "The build's version is one clean number: " + UpdateChecker.CURRENT_VERSION);
         check(newer("v0.2.1", "v0.2.0"), "v0.2.1 is newer than v0.2.0");
-        check(UpdateChecker.CURRENT_VERSION.equals("0.4.0"), "This build reports 0.4.0 (release v0.4.0)");
-        check(!newer("v0.4.0", UpdateChecker.CURRENT_VERSION) && !newer(UpdateChecker.CURRENT_VERSION, "v0.4.0"), "Release v0.4.0 is not an update for this build (up to date)");
-        check(newer(UpdateChecker.CURRENT_VERSION, "0.3.0") && newer("v0.4.1", UpdateChecker.CURRENT_VERSION), "0.4.0 is newer than 0.3.0, and v0.4.1 would be an update");
+        check(UpdateChecker.CURRENT_VERSION.equals("0.4.1"), "This build reports 0.4.1 (release v0.4.1)");
+        check(!newer("v0.4.1", UpdateChecker.CURRENT_VERSION) && !newer(UpdateChecker.CURRENT_VERSION, "v0.4.1"), "Release v0.4.1 is not an update for this build (up to date)");
+        check(newer(UpdateChecker.CURRENT_VERSION, "0.4.0") && newer("v0.4.2", UpdateChecker.CURRENT_VERSION), "0.4.1 is newer than 0.4.0, and v0.4.2 would be an update");
         check(!newer("v0.2.0", "v0.2.1"), "v0.2.0 is not newer than v0.2.1");
         check(newer("v0.10.0", "v0.2.0"), "v0.10.0 is newer than v0.2.0 (numbers, not text)");
         check(!newer("v0.2.0", "0.2.0") && !newer("0.2.0", "v0.2.0"), "Equal versions, with or without v, are not updates");
@@ -140,6 +155,7 @@ public class GuiUpdateChecker
         System.setProperty("toolkit.noUpdateCheck", "x"); // nothing may phone GitHub while the window is built
         System.setProperty("toolkit.update.noBrowser", "1");
         System.setProperty("toolkit.update.noExit", "1");
+        System.setProperty(UpdateChecker.NO_REPLACE_PROPERTY, "1"); // the replace flow has its own section below
         Config.initialize();
         check(Config.instance.checkForUpdates && "".equals(Config.instance.skippedUpdateVersion), "New config: checkForUpdates on, skippedUpdateVersion empty");
         toolkit.Launcher.installLookAndFeel();
@@ -251,6 +267,107 @@ public class GuiUpdateChecker
         if (done != null) onEdt(() -> button(done, "Done").doClick());
         Thread.sleep(300);
         check(!d3.isShowing(), "Done closes everything");
+
+        // ---- Replace Current Toolkit & Restart (Linux helper script is run for real in tests/UpdaterEndToEnd).
+        System.clearProperty(UpdateChecker.NO_REPLACE_PROPERTY);
+        System.setProperty(UpdateChecker.NO_HELPER_PROPERTY, "1"); // write the script, don't start it
+        Path installDir = Files.createDirectory(work.resolve("install dir"));
+        Path running = installDir.resolve("toolkit-atbr-linux-amd64.jar");
+        byte[] oldJar = realJar("old");
+        Files.write(running, oldJar);
+        System.setProperty(UpdateChecker.RUNNING_JAR_PROPERTY, running.toString());
+        check(UpdateChecker.runningJar() != null && UpdateChecker.runningJar().equals(running.toAbsolutePath().normalize()),
+            "A writable .jar is offered for replacing");
+        byte[] newJar = realJar("new");
+        byte[] savedBytes = jarBytes;
+        jarBytes = newJar;
+        releaseJson = releaseJson(port, "v9.9.0");
+        Release r3 = UpdateChecker.fetchLatest(url);
+        Asset linux3 = UpdateChecker.pickAsset(r3, "Linux", "amd64");
+
+        // Cancel in the choice: nothing downloaded.
+        EventQueue.invokeLater(() -> new UpdateDialog(tk, r3, linux3, dl).setVisible(true));
+        JDialog d4 = waitDialog(d -> "updateDialog".equals(d.getName()));
+        EventQueue.invokeLater(() -> button(d4, "Download Update").doClick());
+        JDialog choice = waitDialog(d -> "updateInstallChoice".equals(d.getName()));
+        check(choice != null, "Download Update asks how to install when Toolkit runs from a writable jar");
+        List<String> cb = choice == null ? List.of() : find(choice, JButton.class).stream().map(JButton::getText).toList();
+        check(cb.equals(List.of("Cancel", "Save to a Different File", "Replace Current Toolkit & Restart")), "Choices: " + cb);
+        check(choice != null && textOf(choice, "updateInstallChoiceText").contains(running.toString()), "The question names the jar that would be replaced");
+        shot(shots, choice, "update-install-choice.png");
+        onEdt(() -> button(choice, "Cancel").doClick());
+        Thread.sleep(500);
+        check(d4.isShowing() && !Files.exists(UpdateChecker.stagingFile(running)), "Cancel downloads nothing and leaves the update dialog open");
+
+        // Save to a Different File: the old behaviour.
+        Path dl2 = work.resolve("downloads2");
+        onEdt(() -> d4.dispose());
+        EventQueue.invokeLater(() -> new UpdateDialog(tk, r3, linux3, dl2).setVisible(true));
+        JDialog d5 = waitDialog(d -> "updateDialog".equals(d.getName()));
+        EventQueue.invokeLater(() -> button(d5, "Download Update").doClick());
+        JDialog choice2 = waitDialog(d -> "updateInstallChoice".equals(d.getName()));
+        onEdt(() -> button(choice2, "Save to a Different File").doClick());
+        JDialog done2 = waitDialog(d -> "updateDownloaded".equals(d.getName()));
+        check(done2 != null && Files.exists(dl2.resolve("toolkit-atbr-v9.9.0-linux-amd64.jar")), "Save to a Different File saves a separate jar");
+        check(java.util.Arrays.equals(Files.readAllBytes(running), oldJar), "...and the running jar is untouched");
+        if (done2 != null) onEdt(() -> button(done2, "Done").doClick());
+        Thread.sleep(300);
+
+        // Replace: stages a valid jar next to the running one and writes the helper script.
+        EventQueue.invokeLater(() -> new UpdateDialog(tk, r3, linux3, dl2).setVisible(true));
+        JDialog d6 = waitDialog(d -> "updateDialog".equals(d.getName()));
+        EventQueue.invokeLater(() -> button(d6, "Download Update").doClick());
+        JDialog choice3 = waitDialog(d -> "updateInstallChoice".equals(d.getName()));
+        onEdt(() -> button(choice3, "Replace Current Toolkit & Restart").doClick());
+        UpdateDialog ud6 = (UpdateDialog) d6;
+        for (int i = 0; i < 100 && ud6.updaterScript == null; i++) Thread.sleep(100);
+        Path script = ud6.updaterScript;
+        check(script != null && Files.isRegularFile(script) && script.getFileName().toString().startsWith("toolkit-atbr-updater-") &&
+              script.getFileName().toString().endsWith(".sh"), "Replace writes a toolkit-atbr-updater-*.sh helper in the temp folder: " + script);
+        String scriptText = script == null ? "" : Files.readString(script);
+        check(scriptText.contains(running.toAbsolutePath().toString()) && scriptText.contains("--cleanup-updater") &&
+              scriptText.contains("kill -0") && scriptText.contains("PID=" + ProcessHandle.current().pid()),
+            "The script waits for this process, names the jar and passes --cleanup-updater");
+        Path staged = UpdateChecker.stagingFile(running);
+        check(Files.isRegularFile(staged) && java.util.Arrays.equals(Files.readAllBytes(staged), newJar) && UpdateChecker.isValidJar(staged),
+            "The new jar is staged intact next to the running one: " + staged.getFileName());
+        check(java.util.Arrays.equals(Files.readAllBytes(running), oldJar), "The running jar isn't touched until Toolkit has exited");
+        Thread.sleep(300);
+        check(!d6.isShowing(), "The update dialog closes (Toolkit would exit now)");
+        if (script != null) Files.deleteIfExists(script);
+        Files.deleteIfExists(staged);
+
+        // A download that isn't a jar is refused before anything is replaced.
+        jarBytes = savedBytes; // 300 KB of junk starting with PK
+        releaseJson = releaseJson(port, "v9.9.0");
+        Release r4 = UpdateChecker.fetchLatest(url);
+        Asset linux4 = UpdateChecker.pickAsset(r4, "Linux", "amd64");
+        EventQueue.invokeLater(() -> new UpdateDialog(tk, r4, linux4, dl2).setVisible(true));
+        JDialog d7 = waitDialog(d -> "updateDialog".equals(d.getName()));
+        EventQueue.invokeLater(() -> button(d7, "Download Update").doClick());
+        JDialog choice4 = waitDialog(d -> "updateInstallChoice".equals(d.getName()));
+        onEdt(() -> button(choice4, "Replace Current Toolkit & Restart").doClick());
+        JDialog bad = waitDialog(d -> d.isModal() && find(d, JLabel.class).stream().anyMatch(l -> l.getText() != null && l.getText().contains("isn't a valid Toolkit jar")));
+        check(bad != null, "A download that isn't a jar shows an error");
+        if (bad != null) onEdt(bad::dispose);
+        Thread.sleep(300);
+        check(java.util.Arrays.equals(Files.readAllBytes(running), oldJar) && !Files.exists(UpdateChecker.stagingFile(running)) && ((UpdateDialog) d7).updaterScript == null,
+            "...nothing was replaced and no staged file is left");
+        onEdt(d7::dispose);
+        System.clearProperty(UpdateChecker.RUNNING_JAR_PROPERTY);
+        System.setProperty(UpdateChecker.NO_REPLACE_PROPERTY, "1");
+        check(UpdateChecker.runningJar() == null, "Not running from a jar: no replace option");
+        System.clearProperty(UpdateChecker.NO_REPLACE_PROPERTY);
+        Path ro = Files.createDirectory(work.resolve("ro"));
+        Path roJar = Files.write(ro.resolve("t.jar"), oldJar);
+        System.setProperty(UpdateChecker.RUNNING_JAR_PROPERTY, roJar.toString());
+        boolean roSet = ro.toFile().setWritable(false);
+        boolean skipRo = !roSet || Files.isWritable(ro) || "root".equals(System.getProperty("user.name"));
+        check(skipRo || UpdateChecker.runningJar() == null, "A read-only folder: no replace option" + (skipRo ? " (skipped: can't make it read-only here)" : ""));
+        ro.toFile().setWritable(true);
+        System.clearProperty(UpdateChecker.RUNNING_JAR_PROPERTY);
+        System.setProperty(UpdateChecker.NO_REPLACE_PROPERTY, "1");
+        jarBytes = savedBytes;
 
         // Settings toggle.
         EventQueue.invokeLater(() -> new SettingsManager(tk).setVisible(true));

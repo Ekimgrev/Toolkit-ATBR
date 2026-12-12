@@ -155,12 +155,24 @@ uses the Toolkit's look.
 
 ## Settings
 
-**File > Settings** holds the preferences, grouped under **General** (Debug Mode, Legacy File
-Dialogue, the delete/zero confirmations, Add to Archive on Copy, Show Welcome Popup on Startup),
-**Templates** (Review Plans Before Saving), **Experimental** (Enable Experimental Features, off by default: shows unfinished tools such as Music Sequencer MIDI export), **Replacing Resources** (what to do with references by
-hash to a replaced resource: ask, always GUID or always hash; see below) and **External Editing** (the External Editor program,
-with Browse...). They're saved to `config.json` when the dialog closes. The old experimental
-**Enable 3D** option is gone; the MOL Viewer doesn't need it.
+**File > Settings...** is a compact, resizable dialog (it stays inside the usable screen, above the taskbar)
+with three tabs that scroll when they need to:
+**General** (Startup: Show Welcome Popup, Check for Updates; Files and Troubleshooting: Legacy File Dialogue,
+Debug Mode; **Experimental**: Enable Experimental Features, off by default, which shows unfinished tools such
+as Music Sequencer MIDI export), **Editing** (Confirmations: delete, zero, add to archive on copy; Replacing
+Resources: what to do with references by hash to a replaced resource, ask, always GUID or always hash; see
+below) and **Tools & Language** (External Editing: the External Editor program with Browse...; Templates:
+Review Plans Before Saving; Language). Everything is saved to `config.json` when the dialog closes.
+The old experimental **Enable 3D** option is gone; the MOL Viewer doesn't need it.
+
+## Updating Toolkit
+
+Help > Check for Updates... (and the check on startup) shows what's new. **Download Update** asks how to
+install it when Toolkit runs from a jar it can write to: **Replace Current Toolkit & Restart** downloads the
+new jar, closes Toolkit, installs it over the running one and starts the new version for you (a small helper
+script in your temp folder does this and is deleted by the new Toolkit when it starts; on Windows the old jar is
+kept as a .bak while it swaps and restored if anything fails), or **Save to a Different File** to keep this
+Toolkit and save the new one as a separate jar. Save your work first.
 
 ## Copy Hash / Copy GUID and references by GUID
 

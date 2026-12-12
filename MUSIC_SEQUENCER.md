@@ -5,7 +5,7 @@ Export an LBP3 Music Sequencer as a Standard MIDI File (Format 1, 96 PPQ).
 - Right-click a **.plan** or level **.bin** > **Export... > Music Sequencer to MIDI (.mid)...**
 - **Tools > Export Music Sequencer to MIDI...** picks a `.plan`, `.bin` or `.mod` from disk (in a mod, the first plan or level with music is used).
 
-Music Sequencer MIDI export is **experimental**: turn on **File > Settings > Experimental > Enable Experimental Features** (off by default) to see these menu items. The change applies as soon as the Settings dialog closes.
+Music Sequencer MIDI export is **experimental**: turn on **File > Settings... > General > Enable Experimental Features** (off by default) to see these menu items. The change applies as soon as the Settings dialog closes.
 
 ## How the sequencer maps to MIDI
 

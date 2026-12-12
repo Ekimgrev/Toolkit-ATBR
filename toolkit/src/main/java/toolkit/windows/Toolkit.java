@@ -814,6 +814,7 @@ public class Toolkit extends javax.swing.JFrame
                                      (entry != null && entry.getSource() == ResourceSystem.getSelectedDatabase());
 
         int contextSize = 0;
+        boolean addMidiExport = false;
 
         if (isLoadedResource)
         {
@@ -843,7 +844,7 @@ public class Toolkit extends javax.swing.JFrame
                 case PLAN:
                 {
                     Swing.createMenuItem(
-                        "Edit Item Details",
+                        "Edit Item Details...",
                         "Edit the properties of this item",
                         EditCallbacks::editItem,
                         this.entryContext);
@@ -1028,15 +1029,9 @@ public class Toolkit extends javax.swing.JFrame
                     {
                         this.exportGroup.add(this.exportBackupGroup);
                         // Experimental (File > Settings > Enable Experimental Features), and only for plans /
-                        // levels that actually contain a Music Sequencer or instruments.
-                        if (Config.instance != null && Config.instance.enableExperimentalFeatures &&
-                            toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry))
-                        Swing.createMenuItem(
-                            "Music Sequencer to MIDI (.mid)...",
-                            "Export the Music Sequencer(s) and instruments in this plan or level as a MIDI file " +
-                            "(tempo, board position, chained notes; LBP instrument IDs kept in the track names)",
-                            e -> toolkit.functions.MusicSequencerCallbacks.exportSelected(),
-                            this.exportGroup).setName("exportMusicSequencerMidi");
+                        // levels that actually contain a Music Sequencer or instruments. Added last, after JSON.
+                        addMidiExport = Config.instance != null && Config.instance.enableExperimentalFeatures &&
+                            toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry);
                         break;
                     }
                     case VOIP_RECORDING:
@@ -1062,6 +1057,14 @@ public class Toolkit extends javax.swing.JFrame
             {
                 this.exportGroup.add(this.exportJSONContext);
             }
+
+            if (addMidiExport)
+                Swing.createMenuItem(
+                    "Music Sequencer to MIDI (.mid)...",
+                    "Export the Music Sequencer(s) and instruments in this plan or level as a MIDI file " +
+                    "(tempo, board position, chained notes; LBP instrument IDs kept in the track names)",
+                    e -> toolkit.functions.MusicSequencerCallbacks.exportSelected(),
+                    this.exportGroup).setName("exportMusicSequencerMidi");
 
             if (this.exportGroup.getMenuComponentCount() != 0)
                 this.entryContext.add(this.exportGroup);
@@ -1149,7 +1152,7 @@ public class Toolkit extends javax.swing.JFrame
                 {
                     if (this.editFieldsContext == null)
                     {
-                        this.editFieldsContext = new JMenuItem("Advanced Plan Editor…");
+                        this.editFieldsContext = new JMenuItem("Advanced Plan Editor...");
                         this.editFieldsContext.setName("advancedPlanEditor");
                         this.editFieldsContext.setToolTipText("Opens every field of this resource (a plan, mesh, material...) as a tree you can edit, " +
                             "with a description of what the parts and fields mean. Saves like Replace > JSON, without exporting and importing JSON");
@@ -1443,7 +1446,7 @@ public class Toolkit extends javax.swing.JFrame
         debugMenu = new javax.swing.JMenu();
         jMenuItem1 = new javax.swing.JMenuItem();
 
-        changeResourceRevisionGroup.setText("Change Revision");
+        changeResourceRevisionGroup.setText("Change Revision...");
 
         changeResourceRevisionLBP1Context.setText("LBP1");
         changeResourceRevisionLBP1Context.addActionListener(new java.awt.event.ActionListener() {
@@ -2303,7 +2306,7 @@ public class Toolkit extends javax.swing.JFrame
 
         gamedataMenu.setText("Gamedata");
 
-        loadDB.setText("FileDB (.MAP)");
+        loadDB.setText("FileDB (.MAP)...");
         loadDB.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 loadDBActionPerformed(evt);
@@ -2311,7 +2314,7 @@ public class Toolkit extends javax.swing.JFrame
         });
         gamedataMenu.add(loadDB);
 
-        loadArchive.setText("File Archive (.FARC)");
+        loadArchive.setText("File Archive (.FARC)...");
         loadArchive.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 loadArchiveActionPerformed(evt);
@@ -2323,7 +2326,7 @@ public class Toolkit extends javax.swing.JFrame
 
         savedataMenu.setText("Savedata");
 
-        loadBigProfile.setText("Big Profile");
+        loadBigProfile.setText("Big Profile...");
         loadBigProfile.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 loadBigProfileActionPerformed(evt);
@@ -2331,7 +2334,7 @@ public class Toolkit extends javax.swing.JFrame
         });
         savedataMenu.add(loadBigProfile);
 
-        loadProfileBackup.setText("Profile Backup");
+        loadProfileBackup.setText("Profile Backup...");
         loadProfileBackup.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 loadProfileBackupActionPerformed(evt);
@@ -2339,7 +2342,7 @@ public class Toolkit extends javax.swing.JFrame
         });
         savedataMenu.add(loadProfileBackup);
 
-        loadVitaProfile.setText("Vita Profile (Readonly)");
+        loadVitaProfile.setText("Vita Profile (Readonly)...");
         loadVitaProfile.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 loadVitaProfileActionPerformed(evt);
@@ -2354,7 +2357,7 @@ public class Toolkit extends javax.swing.JFrame
 
         loadGroupMenu.add(savedataMenu);
 
-        loadMod.setText("Mod");
+        loadMod.setText("Mod...");
         loadMod.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 loadModActionPerformed(evt);
@@ -2365,7 +2368,7 @@ public class Toolkit extends javax.swing.JFrame
         fileMenu.add(loadGroupMenu);
         fileMenu.add(jSeparator9);
 
-        manageProfile.setText("Profiles");
+        manageProfile.setText("Profiles...");
         manageProfile.setToolTipText("Manage boot profiles and settings");
         manageProfile.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2374,7 +2377,8 @@ public class Toolkit extends javax.swing.JFrame
         });
         fileMenu.add(manageProfile);
 
-        manageSettings.setText("Settings");
+        manageSettings.setText("Settings...");
+        manageSettings.setToolTipText("Preferences: startup, confirmations, external editor, language and experimental features");
         manageSettings.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 manageSettingsActionPerformed(evt);
@@ -2442,7 +2446,7 @@ public class Toolkit extends javax.swing.JFrame
 
         archiveMenu.setText("Archive");
 
-        manageArchives.setText("Manage Archives");
+        manageArchives.setText("Manage Archives...");
         manageArchives.setToolTipText("Add/Remove/Save loaded archives");
         manageArchives.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2506,7 +2510,7 @@ public class Toolkit extends javax.swing.JFrame
 
         profileMenu.setText("Profile");
 
-        extractBigProfile.setText("Extract Profile");
+        extractBigProfile.setText("Extract Profile...");
         extractBigProfile.setToolTipText("Extract RBigProfile from save, mostly used for debugging.");
         extractBigProfile.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2516,7 +2520,7 @@ public class Toolkit extends javax.swing.JFrame
         profileMenu.add(extractBigProfile);
         profileMenu.add(jSeparator1);
 
-        editProfileSlots.setText("Edit Slots");
+        editProfileSlots.setText("Edit Slots...");
         editProfileSlots.setToolTipText("Edit and add levels to this profile");
         editProfileSlots.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2525,7 +2529,7 @@ public class Toolkit extends javax.swing.JFrame
         });
         profileMenu.add(editProfileSlots);
 
-        editProfileItems.setText("Edit Items");
+        editProfileItems.setText("Edit Items...");
         editProfileItems.setToolTipText("Edit and add collected items to this profile");
         editProfileItems.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2538,7 +2542,7 @@ public class Toolkit extends javax.swing.JFrame
 
         modMenu.setText("Mod");
 
-        openModMetadata.setText("Edit");
+        openModMetadata.setText("Edit...");
         openModMetadata.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 openModMetadataActionPerformed(evt);

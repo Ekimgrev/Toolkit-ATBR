@@ -197,16 +197,16 @@ public class GuiFieldTreeEditor
         FileEntry mol = meshEntry;
 
         JPopupMenu menu = rightClick(tk, m.getTree(), node(m, "gamedata/test/horn.mol"));
-        JMenuItem editFields = menuItem(menu, "Advanced Plan Editor…");
+        JMenuItem editFields = menuItem(menu, "Advanced Plan Editor...");
         check(editFields != null && editFields.getToolTipText() != null && editFields.getToolTipText().length() > 20,
             "A mesh's right-click menu has Advanced Plan Editor with a tooltip: " + names(menu));
         onEdt(() -> menu.setVisible(false));
         JPopupMenu planMenu = rightClick(tk, m.getTree(), node(m, "gamedata/test/horn.plan"));
-        check(menuItem(planMenu, "Advanced Plan Editor…") != null, "...and so does a plan's");
+        check(menuItem(planMenu, "Advanced Plan Editor...") != null, "...and so does a plan's");
         onEdt(() -> planMenu.setVisible(false));
 
         JPopupMenu meshMenu2 = rightClick(tk, m.getTree(), node(m, "gamedata/test/horn.mol"));
-        JMenuItem editMesh = menuItem(meshMenu2, "Advanced Plan Editor…");
+        JMenuItem editMesh = menuItem(meshMenu2, "Advanced Plan Editor...");
         onEdt(() -> meshMenu2.setVisible(false));
         EventQueue.invokeLater(editMesh::doClick);
         FieldTreeDialog opened = null;

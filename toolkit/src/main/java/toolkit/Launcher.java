@@ -35,8 +35,10 @@ public class Launcher
         return url == null ? null : new javax.swing.ImageIcon(url).getImage();
     }
 
-    public static void main(String[] args)
+    public static void main(String[] originalArgs)
     {
+        // A fresh Toolkit started by the in-place updater deletes the helper script it was started from.
+        String[] args = toolkit.functions.UpdateChecker.handleCleanupArgs(originalArgs);
         installLookAndFeel();
         ResourceSystem.GUI_MODE = true;
         EventQueue.invokeLater(() ->

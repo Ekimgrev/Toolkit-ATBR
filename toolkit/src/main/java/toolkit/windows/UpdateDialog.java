@@ -118,7 +118,7 @@ public final class UpdateDialog extends JDialog
         });
         openPage.addActionListener(e -> openUrl(release.pageUrl()));
         cancel.addActionListener(e -> cancelled = true);
-        download.addActionListener(e -> startDownload(progress));
+        download.addActionListener(e -> chooseInstall(progress));
 
         pack();
         setLocationRelativeTo(owner);
@@ -130,7 +130,58 @@ public final class UpdateDialog extends JDialog
         dispose();
     }
 
-    private void startDownload(JPanel progress)
+    /** Where the helper script was written by the last Replace Current Toolkit & Restart (read by tests). */
+    public volatile Path updaterScript;
+
+    /**
+     * Download Update: when Toolkit runs from a writable .jar, asks whether to replace the running Toolkit
+     * (download, close, swap the jar, start the new one) or save the new jar to a different file (the old
+     * behaviour). Otherwise it goes straight to the save.
+     */
+    private void chooseInstall(JPanel progress)
+    {
+        Path running = UpdateChecker.runningJar();
+        if (running == null) { startDownload(progress, null); return; }
+
+        JDialog ask = new JDialog(this, "Install update", true);
+        ask.setName("updateInstallChoice");
+        JButton replace = new JButton("Replace Current Toolkit & Restart"), saveAs = new JButton("Save to a Different File"),
+            cancelChoice = new JButton("Cancel");
+        replace.setName("updateReplace");
+        saveAs.setName("updateSaveSeparate");
+        cancelChoice.setName("updateChoiceCancel");
+        replace.setToolTipText("Download " + release.tag() + ", close Toolkit, install it over " + running.getFileName() +
+            " and start the new version automatically");
+        saveAs.setToolTipText("Keep the current Toolkit as it is and save " + release.tag() + " as a separate jar");
+        cancelChoice.setToolTipText("Don't download anything");
+        JLabel text = new JLabel("<html><body style='width: 440px'><h3>How do you want to install " + esc(release.tag()) + "?</h3>" +
+            "<p><b>Replace Current Toolkit &amp; Restart</b> downloads the update, then closes Toolkit, installs it over<br>" +
+            "<b>" + esc(running.toString()) + "</b><br>and starts the new version for you. Your settings carry over. " +
+            "Save your work first.</p>" +
+            "<p><b>Save to a Different File</b> keeps this Toolkit as it is and saves the new version next to it " +
+            "as a separate jar that you can launch yourself.</p></body></html>");
+        text.setName("updateInstallChoiceText");
+        text.setBorder(BorderFactory.createEmptyBorder(8, 12, 4, 12));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        row.add(cancelChoice);
+        row.add(saveAs);
+        row.add(replace);
+        ask.add(text, BorderLayout.CENTER);
+        ask.add(row, BorderLayout.SOUTH);
+        ask.getRootPane().setDefaultButton(replace);
+        int[] picked = { 0 }; // 0 = cancel, 1 = replace, 2 = save separately
+        replace.addActionListener(e -> { picked[0] = 1; ask.dispose(); });
+        saveAs.addActionListener(e -> { picked[0] = 2; ask.dispose(); });
+        cancelChoice.addActionListener(e -> ask.dispose());
+        ask.pack();
+        ask.setLocationRelativeTo(this);
+        ask.setVisible(true);
+        if (picked[0] == 1) startDownload(progress, running);
+        else if (picked[0] == 2) startDownload(progress, null);
+    }
+
+    /** replaceTarget = the running jar to replace once downloaded, or null to just save the download. */
+    private void startDownload(JPanel progress, Path replaceTarget)
     {
         downloading = true;
         cancelled = false;
@@ -139,7 +190,7 @@ public final class UpdateDialog extends JDialog
         later.setEnabled(false);
         openPage.setEnabled(false);
         progress.setVisible(true);
-        status.setText("Downloading " + asset.name() + "...");
+        status.setText("Downloading " + asset.name() + (replaceTarget != null ? " (Toolkit will restart when it's done)..." : "..."));
         bar.setIndeterminate(true);
         pack();
 
@@ -149,7 +200,7 @@ public final class UpdateDialog extends JDialog
             String error = null;
             try
             {
-                result = UpdateChecker.download(asset, release.version(), downloadDir, (done, total) ->
+                UpdateChecker.Progress shown = (done, total) ->
                     SwingUtilities.invokeLater(() ->
                     {
                         if (total > 0)
@@ -159,18 +210,20 @@ public final class UpdateDialog extends JDialog
                             bar.setString(mb(done) + " / " + mb(total));
                         }
                         else bar.setString(mb(done));
-                    }), () -> cancelled);
+                    });
+                result = replaceTarget != null ? UpdateChecker.stage(asset, replaceTarget, shown, () -> cancelled)
+                    : UpdateChecker.download(asset, release.version(), downloadDir, shown, () -> cancelled);
             }
             catch (UpdateException e) { error = e.getMessage(); }
             Path finalResult = result;
             String finalError = error;
-            SwingUtilities.invokeLater(() -> finished(progress, finalResult, finalError));
+            SwingUtilities.invokeLater(() -> finished(progress, finalResult, finalError, replaceTarget));
         }, "Toolkit update download");
         worker.setDaemon(true);
         worker.start();
     }
 
-    private void finished(JPanel progress, Path result, String error)
+    private void finished(JPanel progress, Path result, String error, Path replaceTarget)
     {
         downloading = false;
         if (error != null)
@@ -196,7 +249,37 @@ public final class UpdateDialog extends JDialog
             return;
         }
         downloaded = result;
+        if (replaceTarget != null)
+        {
+            replaceAndRestart(progress, result, replaceTarget);
+            return;
+        }
         showDownloaded(result);
+        dispose();
+    }
+
+    /** The staged jar is a valid jar: start the helper that swaps it in once this process has exited, then exit. */
+    private void replaceAndRestart(JPanel progress, Path staged, Path target)
+    {
+        try
+        {
+            updaterScript = UpdateChecker.prepareReplace(staged, target);
+        }
+        catch (Exception ex)
+        {
+            try { java.nio.file.Files.deleteIfExists(staged); } catch (java.io.IOException ignored) { }
+            progress.setVisible(false);
+            download.setEnabled(true);
+            skip.setEnabled(true);
+            later.setEnabled(true);
+            openPage.setEnabled(true);
+            pack();
+            JOptionPane.showMessageDialog(this, "Couldn't start the updater: " + ex.getMessage() +
+                "\n\nNothing was replaced. You can use Save to a Different File instead.", "Update", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (Config.instance != null) Config.save();
+        if (System.getProperty("toolkit.update.noExit") == null) System.exit(0);
         dispose();
     }
 
