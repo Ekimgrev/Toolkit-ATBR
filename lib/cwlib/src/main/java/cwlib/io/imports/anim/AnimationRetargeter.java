@@ -56,6 +56,41 @@ public final class AnimationRetargeter
 
     private AnimationRetargeter() { }
 
+    /**
+     * The revision a new .anim is written at when there's no real game .anim to copy it from:
+     * r891 (0x37b), compression 7, the revision of a working LBP3 PS4 Animation Tweaker's .anim.
+     */
+    public static final cwlib.types.data.Revision PS4_ANIM_REVISION = new cwlib.types.data.Revision(0x37b);
+    public static final byte PS4_ANIM_COMPRESSION = 7;
+
+    /**
+     * The revision to write a new .anim at: the preferred one (taken from a real .anim) when it's a
+     * packed-format .anim revision (0x378 to 0x3b1, the layout LBP3 PS4 Animation Tweakers use),
+     * otherwise {@link #PS4_ANIM_REVISION}. A mesh's or plan's revision (e.g. 0x21803f9) isn't used.
+     */
+    public static cwlib.types.data.Revision animRevision(cwlib.types.data.Revision preferred)
+    {
+        if (preferred != null && preferred.getVersion() >= 0x378 && preferred.getVersion() <= 0x3b1) return preferred;
+        return PS4_ANIM_REVISION;
+    }
+
+    /** Sackboy's face (morph) rest weights: his 29 morphs, neutral face (morph 0 on, 13/14 at 0.2). */
+    public static final int SACKBOY_MORPHS = 29;
+    public static float[] sackboyFaceRest()
+    {
+        float[] w = new float[SACKBOY_MORPHS];
+        w[0] = 1.0f; w[13] = 0.2f; w[14] = 0.2f;
+        return w;
+    }
+
+    /** Whether a skeleton is Sackboy's 43-bone Dummy01/Bip01 rig. */
+    public static boolean isSackboy(TargetSkeleton t)
+    {
+        if (t == null || t.size() != 43) return false;
+        return t.hashes[0] == RAnimation.calculateAnimationHash("Dummy01") &&
+            Arrays.stream(t.hashes).anyMatch(h -> h == RAnimation.calculateAnimationHash("Bip01 Head"));
+    }
+
     public static Result retarget(SourceRig src, TargetSkeleton tgt, Map<String, String> sourceToTarget, Options opt)
     {
         if (src.clips.isEmpty()) throw new IllegalStateException("The file has no animation clips");
@@ -269,7 +304,9 @@ public final class AnimationRetargeter
         a.numFrames = (short) frames;
         a.fps = (short) fps;
         a.loopStart = 0;
-        a.morphCount = 0;
+        // Sackboy's mesh has 29 face morphs: hold a neutral face instead of leaving the morphs out.
+        boolean sackboy = isSackboy(tgt);
+        a.morphCount = (byte) (sackboy ? SACKBOY_MORPHS : 0);
         a.fat = false;
         a.posOffset = new Vector4f(0, 0, 0, 1);
         a.posScale = new Vector4f(1, 1, 1, 1);
@@ -278,7 +315,7 @@ public final class AnimationRetargeter
         a.posBonesAnimated = bytes(pos);
         a.scaledBonesAnimated = new byte[0];
         a.morphsAnimated = new byte[0];
-        a.packedMorph = new float[0];
+        a.packedMorph = sackboy ? sackboyFaceRest() : new float[0];
         a.packedRotation = new Vector4f[nt + rot.size() * (frames - 1)];
         a.packedPosition = new Vector4f[nt + pos.size() * (frames - 1)];
         a.packedScale = new Vector4f[nt];

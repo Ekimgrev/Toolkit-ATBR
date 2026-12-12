@@ -2,6 +2,8 @@ package toolkit.templates;
 
 import cwlib.enums.InventoryObjectType;
 import cwlib.enums.Part;
+import cwlib.enums.SwitchType;
+import cwlib.enums.ToolType;
 import cwlib.enums.ResourceType;
 import cwlib.io.imports.ReferenceUpdater;
 import cwlib.io.imports.TextureEncoder;
@@ -18,7 +20,14 @@ import cwlib.resources.RTexture;
 import cwlib.singleton.ResourceSystem;
 import cwlib.structs.inventory.InventoryItemDetails;
 import cwlib.structs.things.Thing;
+import cwlib.structs.things.components.CompactComponent;
 import cwlib.structs.things.parts.PAnimationTweak;
+import cwlib.structs.things.parts.PGroup;
+import cwlib.structs.things.parts.PMicrochip;
+import cwlib.structs.things.parts.PPos;
+import cwlib.structs.things.parts.PSequencer;
+import cwlib.structs.things.parts.PSwitch;
+import cwlib.types.data.NetworkPlayerID;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.GUID;
 import cwlib.types.data.ResourceDescriptor;
@@ -27,6 +36,7 @@ import cwlib.types.data.SHA1;
 import cwlib.types.databases.FileDBRow;
 import cwlib.types.databases.FileEntry;
 import cwlib.types.mods.Mod;
+import org.joml.Vector4f;
 import cwlib.util.UserGameFiles;
 
 import javax.swing.ImageIcon;
@@ -59,8 +69,20 @@ public final class CustomAnimationTweaker
     public static final int ICON_SIZE = 256;
     /** The Popit colour of the real Animation Tweaker items. */
     public static final int DEFAULT_COLOUR = 8289379;
-    public static final Revision DEFAULT_ANIM_REVISION = new Revision(0x21803f9);
-    public static final byte ANIM_COMPRESSION = 7;
+    /** r891 (0x37b), compression 7: the .anim revision of a working LBP3 PS4 Animation Tweaker. */
+    public static final Revision DEFAULT_ANIM_REVISION = AnimationRetargeter.PS4_ANIM_REVISION;
+    public static final byte ANIM_COMPRESSION = AnimationRetargeter.PS4_ANIM_COMPRESSION;
+
+    /**
+     * Goodies Bag placement of a saved Animation Tweaker object (from a working LBP3 PS4 one):
+     * a USER_OBJECT, no tool type, sub type 0, flags 0, location 0, this category key. The game's own
+     * Animation Tweaker (g231773) is a Tools Bag gadget, which is placed as a bare tweaker that only
+     * shows up on a circuit board, so its inventory details are never kept.
+     */
+    public static final long GOODIES_LOCATION = 0, GOODIES_CATEGORY = 3423480070L;
+    /** The tweak part's target for Sackboy (from a working LBP3 PS4 Animation Tweaker). */
+    public static final int SACKBOY_ANIM_TO_OVERRIDE = 46, SACKBOY_CONTAINER_TYPE = 6;
+    public static final long SACKBOY_TWEAK_MESH = 1087;
 
     public static final String WARNING_TEXT = "Only Mixamo animations for Sackboy are guaranteed to work.";
     public static final String WARNING_DETAIL = "LBP3's other characters (OddSock, Toggle and Swoop) aren't humanoid, so " +
@@ -342,8 +364,12 @@ public final class CustomAnimationTweaker
                 animation.morphsAnimated = new byte[0];
                 log.add("Face: the base animation's " + animation.morphCount + " face (morph) rest weights are held");
             }
-            Revision revision = base.animRevision != null ? base.animRevision : target.revision() != null ? target.revision() : DEFAULT_ANIM_REVISION;
-            byte compression = base.animRevision != null ? base.animCompression : ANIM_COMPRESSION;
+            // A real game .anim's (packed-format) revision is copied; otherwise r891 / compression 7, never a
+            // plan's or mesh's revision such as 0x21803f9 (the game's own tweaker has no .anim to copy).
+            Revision preferred = base.animRevision != null ? base.animRevision : target.revision();
+            Revision revision = AnimationRetargeter.animRevision(preferred);
+            byte compression = revision == base.animRevision ? base.animCompression : ANIM_COMPRESSION;
+            log.add(String.format("Animation revision: 0x%x, compression %d", revision.getHead(), compression));
             animData = SerializedResource.compress(animation.build(revision, compression));
             log.add("Animation: " + request.animationFile.getName() + " retargeted onto " + target.label() + ": " + result.summary());
             warnings.addAll(result.warnings);
@@ -431,6 +457,10 @@ public final class CustomAnimationTweaker
             if (tweak.animEnd < tweak.animStart) throw new IllegalArgumentException("The animation's end must be after its start.");
             tweak.animPos = tweak.animStart;
         }
+        for (PAnimationTweak tweak : base.tweaks) sackboyTweak(tweak);
+        log.add("Tweak target: Sackboy (anim to override " + SACKBOY_ANIM_TO_OVERRIDE + ", container type " + SACKBOY_CONTAINER_TYPE +
+            ", tweak mesh g" + SACKBOY_TWEAK_MESH + ")");
+        base.things = goodiesBag(base, request.base, request.details.author, log);
         PAnimationTweak first = base.tweaks.get(0);
         log.add(String.format(Locale.ROOT, "Playback: speed %.3g, blend %.3gs, %s to %s of the clip, %s, %s", first.animSpeed, first.animBlendTime,
             pct(first.animStart), pct(first.animEnd), first.animLoop ? "loops" : "plays once",
@@ -472,8 +502,126 @@ public final class CustomAnimationTweaker
             "Made with New from Template (custom animation tweaker)" : request.details.description;
         if (!request.details.author.isEmpty()) mod.getConfig().author = request.details.author;
         mod.setIcon(new ImageIcon(preview.getScaledInstance(128, 128, java.awt.Image.SCALE_SMOOTH)));
-        log.add("New item: install the mod into a profile, then find it in your Popit (My Objects) and place it to play the animation on Sackboy");
+        log.add("New item: install the mod into a profile, then find it in your Popit's Goodies Bag (My Objects) and place it to play the animation on Sackboy");
         return new ModTemplates.Output(mod, log, preview, planRow, null, warnings);
+    }
+
+    /** Points a tweak part at Sackboy, like a working Animation Tweaker (the game's own tweaker is unbound). */
+    public static void sackboyTweak(PAnimationTweak tweak)
+    {
+        tweak.animToOverride = SACKBOY_ANIM_TO_OVERRIDE;
+        tweak.containerType = SACKBOY_CONTAINER_TYPE;
+        tweak.subContainerIndex = 0;
+        tweak.type = 0;
+        tweak.tweakMeshFile = new GUID(SACKBOY_TWEAK_MESH);
+        tweak.cachedMeshFile = new GUID(SACKBOY_TWEAK_MESH);
+        tweak.containerFile = null;
+        if (tweak.actorName == null) tweak.actorName = "";
+        tweak.animPlaying = true;
+    }
+
+    /**
+     * Makes the plan a Goodies Bag object laid out like a saved Animation Tweaker: inventory details of
+     * a USER_OBJECT (never the Tools Bag gadget type of the game's g231773), and each tweak Thing a
+     * microchip (switch, microchip with its circuit board Thing, animation sequencer, group) inside a
+     * capture group, adding whatever the base lacks. Returns the plan's Things.
+     */
+    public static Thing[] goodiesBag(Base base, BaseKind kind, String author, List<String> log)
+    {
+        InventoryItemDetails d = base.plan.inventoryData;
+        String before = d.type + ", sub type " + d.subType + ", tool " + d.toolType + ", flags " + d.flags;
+        d.type = EnumSet.of(InventoryObjectType.USER_OBJECT);
+        d.subType = 0;
+        d.toolType = ToolType.NONE;
+        d.flags = 0;
+        d.location = GOODIES_LOCATION;
+        d.category = GOODIES_CATEGORY;
+        d.locationTag = "";
+        d.categoryTag = "";
+        d.locationIndex = -1;
+        d.categoryIndex = -1;
+        d.primaryIndex = 0;
+        d.levelUnlockSlotID = new cwlib.structs.slot.SlotID();
+        if (d.colour == -1 || d.colour == 0) d.colour = DEFAULT_COLOUR;
+        log.add("Goodies Bag: USER_OBJECT, sub type 0, tool type NONE, flags 0 (the base was " + before + ")");
+
+        ArrayList<Thing> things = new ArrayList<>();
+        int uid = 0;
+        for (Thing t : base.things) if (t != null) { things.add(t); uid = Math.max(uid, t.UID); }
+        ArrayList<String> added = new ArrayList<>();
+        for (Thing t : new ArrayList<>(things))
+        {
+            if (!t.hasPart(Part.ANIMATION_TWEAK)) continue;
+            t.hidden = false;
+            if (kind == BaseKind.RETAIL && t.planGUID == null) t.planGUID = new GUID(BASE_PLAN);
+            if (!t.hasPart(Part.POS)) { t.setPart(Part.POS, new PPos()); added.add("position"); }
+            PSwitch sw = t.hasPart(Part.SWITCH) ? t.getPart(Part.SWITCH) : null;
+            if (sw == null) { sw = new PSwitch(); t.setPart(Part.SWITCH, sw); added.add("microchip switch"); }
+            sw.type = SwitchType.MICROCHIP;
+            PMicrochip chip = t.hasPart(Part.MICROCHIP) ? t.getPart(Part.MICROCHIP) : null;
+            if (chip == null)
+            {
+                chip = new PMicrochip();
+                chip.hideInPlayMode = true;
+                chip.wiresVisible = true;
+                chip.offset = new Vector4f(0, 250, 50, 0);
+                chip.name = "";
+                chip.components = new CompactComponent[0];
+                chip.circuitBoardSizeX = 420;
+                chip.circuitBoardSizeY = 105;
+                t.setPart(Part.MICROCHIP, chip);
+                added.add("microchip");
+            }
+            if (chip.circuitBoardThing == null || !things.contains(chip.circuitBoardThing))
+            {
+                Thing board = new Thing(++uid);
+                PSwitch boardSwitch = new PSwitch();
+                boardSwitch.type = SwitchType.CIRCUIT_BOARD;
+                board.setPart(Part.SWITCH, boardSwitch);
+                board.parent = t;
+                board.groupHead = t;
+                board.planGUID = t.planGUID;
+                things.add(board);
+                chip.circuitBoardThing = board;
+                added.add("circuit board");
+            }
+            if (!t.hasPart(Part.SEQUENCER))
+            {
+                PSequencer seq = new PSequencer();
+                seq.tempo = 125;
+                seq.echoTime = 2;
+                seq.echoMix = 0.5f;
+                seq.reverbSettings = 3;
+                seq.numChannels = 1;
+                seq.isPlaying = true;
+                seq.animationSequencer = true;
+                seq.behavior = 2;
+                t.setPart(Part.SEQUENCER, seq);
+                added.add("animation sequencer");
+            }
+            if (!t.hasPart(Part.GROUP))
+            {
+                PGroup group = new PGroup();
+                if (t.planGUID != null) group.planDescriptor = new ResourceDescriptor(t.planGUID, ResourceType.PLAN);
+                group.aliveFrames = 11;
+                group.flags = 2;
+                t.setPart(Part.GROUP, group);
+                added.add("group");
+            }
+            if (t.groupHead == null)
+            {
+                // A saved object's capture group (like the game writes when you capture an object).
+                Thing capture = new Thing(++uid);
+                PGroup group = new PGroup();
+                if (author != null && author.matches("[A-Za-z][A-Za-z0-9_\\-]{2,15}")) group.creator = new NetworkPlayerID(author);
+                capture.setPart(Part.GROUP, group);
+                t.groupHead = capture;
+                things.add(capture);
+                added.add("capture group");
+            }
+        }
+        if (!added.isEmpty()) log.add("Saved-object layout: added " + String.join(", ", new LinkedHashSet<>(added)) + " (the base didn't have them)");
+        return things.toArray(new Thing[0]);
     }
 
     private static String pct(float f) { return Math.round(f * 100) + "%"; }

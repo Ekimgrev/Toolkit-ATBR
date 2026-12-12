@@ -1,6 +1,8 @@
 import configurations.Config;
 import cwlib.enums.InventoryObjectType;
 import cwlib.enums.Part;
+import cwlib.enums.SwitchType;
+import cwlib.enums.ToolType;
 import cwlib.enums.ResourceType;
 import cwlib.io.imports.TextureEncoder;
 import cwlib.io.imports.anim.*;
@@ -12,6 +14,9 @@ import cwlib.structs.inventory.UserCreatedDetails;
 import cwlib.structs.things.Thing;
 import cwlib.structs.things.parts.PAnimationTweak;
 import cwlib.structs.things.parts.PPos;
+import cwlib.structs.things.parts.PSequencer;
+import cwlib.structs.things.parts.PMicrochip;
+import cwlib.structs.things.parts.PSwitch;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.GUID;
 import cwlib.types.data.ResourceDescriptor;
@@ -401,7 +406,98 @@ public class GuiCustomAnimationTweakerTemplate
         check(same && finite(anim) && finite(back), label + ": .anim round-trips (" + anim.bones.length + " bones, " + anim.numFrames +
             " frames at " + anim.fps + " fps, " + anim.morphCount + " morphs) with no NaN/Inf");
         ModTemplates.saveAndCheck(out, output.toPath().resolveSibling(output.getName() + ".reopen.mod").toFile());
-        return new Built(out, planRow, animRow, plan, tweaks, anim, planRes);
+        Built built = new Built(out, planRow, animRow, plan, tweaks, anim, planRes);
+        goodies(label, built, animRes);
+        return built;
+    }
+
+    /** Regressions from the first PS4 test: Goodies Bag, Sackboy tweak target, microchip layout, PS4 .anim. */
+    static void goodies(String label, Built b, SerializedResource animRes)
+    {
+        InventoryItemDetails d = b.plan().inventoryData;
+        check(d.type.equals(EnumSet.of(InventoryObjectType.USER_OBJECT)) && d.subType == 0 && d.toolType == ToolType.NONE && d.flags == 0 &&
+              d.location == CustomAnimationTweaker.GOODIES_LOCATION && d.category == CustomAnimationTweaker.GOODIES_CATEGORY &&
+              d.locationIndex == -1 && d.categoryIndex == -1 && d.titleKey == 0,
+            label + ": Goodies Bag object (USER_OBJECT, sub type 0, tool type NONE, flags 0, location 0, category " + d.category + "), not Tools Bag");
+        boolean tweak = !b.tweaks().isEmpty();
+        for (PAnimationTweak t : b.tweaks())
+            tweak &= t.animToOverride == 46 && t.containerType == 6 && t.subContainerIndex == 0 && t.type == 0 && t.containerFile == null &&
+                     t.tweakMeshFile != null && t.tweakMeshFile.getValue() == 1087 && t.cachedMeshFile != null && t.cachedMeshFile.getValue() == 1087 &&
+                     t.actorName != null && t.anim != null;
+        check(tweak, label + ": tweak targets Sackboy (anim to override 46, container type 6, tweak/cached mesh g1087) with the .anim set");
+        boolean layout = true;
+        Set<Integer> all = new HashSet<>();
+        for (Thing t : b.plan().getThings()) if (t != null) all.add(t.UID);
+        for (Thing t : b.plan().getThings())
+        {
+            if (t == null || !t.hasPart(Part.ANIMATION_TWEAK)) continue;
+            PSwitch sw = t.getPart(Part.SWITCH);
+            PMicrochip chip = t.getPart(Part.MICROCHIP);
+            PSequencer seq = t.getPart(Part.SEQUENCER);
+            Thing board = chip == null || chip.circuitBoardThing == null ? null : byUid(b.plan(), chip.circuitBoardThing.UID);
+            Thing head = t.groupHead == null ? null : byUid(b.plan(), t.groupHead.UID);
+            boolean ok = sw != null && sw.type == SwitchType.MICROCHIP && board != null &&
+                      board.hasPart(Part.SWITCH) && ((PSwitch) board.getPart(Part.SWITCH)).type == SwitchType.CIRCUIT_BOARD &&
+                      board.parent != null && board.parent.UID == t.UID && seq != null && seq.animationSequencer && t.hasPart(Part.GROUP) && t.hasPart(Part.POS) &&
+                      head != null && head.hasPart(Part.GROUP) && !t.hidden;
+            if (!ok) OUT.println("     layout: switch " + (sw == null ? null : sw.type) + ", board " + board + ", board parent " + (board == null || board.parent == null ? null : board.parent.UID) +
+                ", sequencer " + (seq != null && seq.animationSequencer) + ", group " + t.hasPart(Part.GROUP) + ", head " + head + ", things " + all);
+            layout &= ok;
+        }
+        check(layout, label + ": tweak Thing is a microchip (switch, circuit board Thing, animation sequencer, group) inside a capture group");
+        RAnimation a = b.anim();
+        int v = animRes.getRevision().getVersion();
+        check(v >= 0x378 && v <= 0x3b1 && animRes.getCompressionFlags() == 7,
+            label + ": .anim is packed-format revision 0x" + Integer.toHexString(animRes.getRevision().getHead()) + ", compression " + animRes.getCompressionFlags());
+        boolean links = true;
+        for (int p = 0; p < a.bones.length; p++)
+        {
+            List<Integer> kids = new ArrayList<>();
+            for (int c = 0; c < a.bones.length; c++) if (a.bones[c].parent == p) kids.add(c);
+            Collections.reverse(kids);
+            List<Integer> chain = new ArrayList<>();
+            for (int c = a.bones[p].firstChild; c >= 0 && c < a.bones.length && chain.size() <= a.bones.length; c = a.bones[c].nextSibling) chain.add(c);
+            links &= chain.equals(kids);
+        }
+        check(links, label + ": .anim bone tree links (first child / next sibling) are complete and in the game's order");
+    }
+
+    /**
+     * A stand-in for the game's own Animation Tweaker (g231773) as Build Template Bases extracts it: a Tools Bag
+     * gadget (GADGET, a tool type, sub type, flags), one bare Thing with an unbound tweak part and no .anim.
+     */
+    static File makeRetailGadget(Path work, String name) throws Exception
+    {
+        Thing thing = new Thing(1);
+        thing.setPart(Part.POS, new PPos());
+        PAnimationTweak tweak = new PAnimationTweak();
+        tweak.anim = null;
+        tweak.animToOverride = 0;
+        tweak.containerType = 0;
+        tweak.actorName = null;
+        thing.setPart(Part.ANIMATION_TWEAK, tweak);
+        InventoryItemDetails d = new InventoryItemDetails();
+        d.type = EnumSet.of(InventoryObjectType.GADGET);
+        d.subType = 0x200;
+        d.toolType = ToolType.CURSOR;
+        d.flags = 3;
+        d.titleKey = 1234; d.descriptionKey = 5678;
+        d.location = 99; d.category = 77;
+        d.icon = new ResourceDescriptor(new GUID(15525), ResourceType.TEXTURE);
+        RPlan plan = new RPlan(REV, (byte) 7, thing, d);
+        byte[] planData = SerializedResource.compress(plan.build(REV, (byte) 7));
+        Mod mod = new Mod();
+        mod.add("gamedata/tools/animation_tweaker.plan", planData, new GUID(CustomAnimationTweaker.BASE_PLAN));
+        mod.getConfig().title = "Retail gadget stand-in";
+        File file = work.resolve(name).toFile();
+        if (!mod.save(file)) throw new IllegalStateException("couldn't save the retail gadget stand-in");
+        return file;
+    }
+
+    static Thing byUid(RPlan plan, int uid)
+    {
+        for (Thing t : plan.getThings()) if (t != null && t.UID == uid) return t;
+        return null;
     }
 
     static boolean near(float[] a, float[] b)
@@ -516,6 +612,31 @@ public class GuiCustomAnimationTweakerTemplate
         File retailMod = build(work, r, "retail-based");
         b = verify("Retail base", retailMod, retail);
         check(b.planRow().getGUID().getValue() != CustomAnimationTweaker.BASE_PLAN, "Retail base: the game's plan GUID (g231773) isn't overridden");
+
+        // The game's own Animation Tweaker (Tools Bag gadget, no .anim, unbound tweak): what the first PS4 test used.
+        Path gadgetBases = work.resolve("bases-gadget");
+        Files.createDirectories(gadgetBases);
+        File gadget = makeRetailGadget(work, "retail-gadget.mod");
+        Files.copy(gadget.toPath(), gadgetBases.resolve(CustomAnimationTweaker.BASE_FILE), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        System.setProperty(TemplateBases.PROPERTY, gadgetBases.toString());
+        File skeleton = work.resolve("skeleton-21803f9.anim").toFile();
+        Files.write(skeleton.toPath(), SerializedResource.compress(retargetGlb(glb(), work, new AnimationRetargeter.Options()).build(REV, (byte) 7)));
+        r = request("Retail Gadget", CustomAnimationTweaker.BaseKind.RETAIL, null, CustomAnimationTweaker.SourceKind.IMPORT, glbFile);
+        r.skeletonFile = skeleton;
+        out = CustomAnimationTweaker.build(r);
+        File gadgetMod = work.resolve("retail-gadget-based.mod").toFile();
+        ModTemplates.saveAndCheck(out.mod(), gadgetMod);
+        b = verify("Retail Tools Bag gadget base", gadgetMod, gadget);
+        SerializedResource gAnim = new SerializedResource(b.mod().extract(b.animRow().getSHA1()));
+        check(gAnim.getRevision().getHead() == 0x37b && gAnim.getCompressionFlags() == 7,
+            "Retail gadget: .anim written at r891 (0x37b) / compression 7, not the skeleton's 0x21803f9");
+        Thing gt = null; for (Thing th : b.plan().getThings()) if (th.hasPart(Part.ANIMATION_TWEAK)) gt = th;
+        check(gt != null && gt.planGUID != null && gt.planGUID.getValue() == CustomAnimationTweaker.BASE_PLAN &&
+              ((cwlib.structs.things.parts.PGroup) gt.getPart(Part.GROUP)).planDescriptor != null && b.plan().getThings().length == 3,
+            "Retail gadget: tweak Thing marked as from g231773 with its group, plus circuit board and capture group Things (3 Things)");
+        check(b.plan().inventoryData.titleKey == 0 && b.plan().inventoryData.descriptionKey == 0 && "Retail Gadget".equals(b.plan().inventoryData.userCreatedDetails.name),
+            "Retail gadget: the game's name keys dropped, your name used");
+        check(String.join("\n", out.log()).contains("Goodies Bag"), "Retail gadget: log says it's a Goodies Bag object");
     }
 
     static File writeTemp(Path work, byte[] data) throws Exception
@@ -555,6 +676,54 @@ public class GuiCustomAnimationTweakerTemplate
         check(sameBones, "Real: retargeted onto the base's own .anim skeleton (" + realAnim.bones.length + " Sackboy bones, same hashes)");
         check(b.anim().morphCount == realAnim.morphCount, "Real: the base's " + realAnim.morphCount + " face morph rest weights held");
         check(b.anim().numFrames > 300 && b.anim().rotBonesAnimated.length >= 20, "Real: " + b.anim().numFrames + " frames, " + b.anim().rotBonesAnimated.length + " bones animated");
+
+        // Every field that matters matches the working PS4 Animation Tweaker.
+        InventoryItemDetails rd = rp.inventoryData, gd = b.plan().inventoryData;
+        check(rd.type.equals(gd.type) && rd.subType == gd.subType && rd.toolType == gd.toolType && rd.flags == gd.flags &&
+              rd.location == gd.location && rd.category == gd.category && rd.locationIndex == gd.locationIndex && rd.categoryIndex == gd.categoryIndex &&
+              rd.colour == gd.colour, "Real: inventory type / sub type / tool type / flags / location / category / colour equal the PS4 tweaker's");
+        PAnimationTweak gtw = b.tweaks().get(0);
+        check(gtw.animToOverride == realTweak.animToOverride && gtw.containerType == realTweak.containerType &&
+              gtw.tweakMeshFile.equals(realTweak.tweakMeshFile) && gtw.cachedMeshFile.equals(realTweak.cachedMeshFile) &&
+              gtw.subContainerIndex == realTweak.subContainerIndex && gtw.type == realTweak.type && Objects.equals(gtw.actorName, realTweak.actorName),
+            "Real: tweak animToOverride / containerType / tweak + cached mesh / sub container / type / actor equal the PS4 tweaker's");
+        SerializedResource realAnimRes = new SerializedResource(real.extract(realTweak.anim.getSHA1()));
+        SerializedResource genAnimRes = new SerializedResource(b.mod().extract(b.animRow().getSHA1()));
+        check(genAnimRes.getRevision().getHead() == realAnimRes.getRevision().getHead() && genAnimRes.getCompressionFlags() == realAnimRes.getCompressionFlags(),
+            "Real: .anim revision 0x" + Integer.toHexString(genAnimRes.getRevision().getHead()) + " / compression " + genAnimRes.getCompressionFlags() + " equal the PS4 tweaker .anim's");
+        boolean links = true;
+        for (int i = 0; i < realAnim.bones.length; i++)
+            links &= b.anim().bones[i].parent == realAnim.bones[i].parent && b.anim().bones[i].firstChild == realAnim.bones[i].firstChild &&
+                     b.anim().bones[i].nextSibling == realAnim.bones[i].nextSibling;
+        check(links, "Real: every bone's parent / first child / next sibling equal the PS4 tweaker .anim's");
+        check(b.anim().fps == realAnim.fps && b.anim().loopStart == realAnim.loopStart && b.anim().scaledBonesAnimated.length == realAnim.scaledBonesAnimated.length &&
+              b.anim().packedScale.length == realAnim.packedScale.length && b.anim().locators.length == 0,
+            "Real: .anim fps / loop start / scale tracks / locators like the PS4 tweaker .anim");
+
+        // The game's own Animation Tweaker as the base (Tools Bag gadget, no .anim), Sackboy .glb as the skeleton.
+        File sackboyGlb = new File("/workspace/anim-debug/sackboy.glb");
+        if (sackboyGlb.isFile())
+        {
+            Path gadgetBases = work.resolve("bases-gadget-real");
+            Files.createDirectories(gadgetBases);
+            File gadget = makeRetailGadget(work, "retail-gadget-real.mod");
+            Files.copy(gadget.toPath(), gadgetBases.resolve(CustomAnimationTweaker.BASE_FILE), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            System.setProperty(TemplateBases.PROPERTY, gadgetBases.toString());
+            CustomAnimationTweaker.Request gr = request("Retail Mixamo", CustomAnimationTweaker.BaseKind.RETAIL, null, CustomAnimationTweaker.SourceKind.IMPORT, PRIVATE_FBX);
+            gr.skeletonFile = sackboyGlb;
+            Built g = verify("Retail gadget + sackboy.glb + Mixamo .fbx", build(work, gr, "real-retail-gadget"), gadget);
+            SerializedResource gres = new SerializedResource(g.mod().extract(g.animRow().getSHA1()));
+            boolean same = g.anim().bones.length == realAnim.bones.length;
+            for (int i = 0; same && i < realAnim.bones.length; i++)
+                same = g.anim().bones[i].animHash == realAnim.bones[i].animHash && g.anim().bones[i].parent == realAnim.bones[i].parent &&
+                       g.anim().bones[i].firstChild == realAnim.bones[i].firstChild && g.anim().bones[i].nextSibling == realAnim.bones[i].nextSibling;
+            check(same && g.anim().morphCount == realAnim.morphCount && gres.getRevision().getHead() == realAnimRes.getRevision().getHead() &&
+                  gres.getCompressionFlags() == realAnimRes.getCompressionFlags(),
+                "Real retail gadget: .anim bones, " + g.anim().morphCount + " face morphs and revision 0x" + Integer.toHexString(gres.getRevision().getHead()) + " match the PS4 tweaker .anim");
+            InventoryItemDetails xd = g.plan().inventoryData;
+            check(xd.type.equals(rd.type) && xd.toolType == rd.toolType && xd.subType == rd.subType && xd.flags == rd.flags && xd.category == rd.category && xd.location == rd.location,
+                "Real retail gadget: Goodies Bag inventory details equal the PS4 tweaker's");
+        }
 
         // The converted .anim fed back in as an .anim.
         File anim = work.resolve("real-converted.anim").toFile();

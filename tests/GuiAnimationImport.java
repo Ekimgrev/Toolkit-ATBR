@@ -1,11 +1,13 @@
 import configurations.Config;
 import cwlib.io.imports.anim.*;
 import cwlib.resources.RAnimation;
+import cwlib.structs.animation.AnimBone;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.Revision;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import toolkit.windows.AnimationImportDialog;
+import toolkit.functions.AnimationImportCallbacks;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -423,6 +425,56 @@ public class GuiAnimationImport
             checkResult("mixamo-sample.fbx", real, sackboy, mr, rr);
         }
         else OUT.println("  skip private reference files not present (/workspace/anim-debug)");
+
+        // ---------- PS4 .anim format (regressions from the first PS4 test) ----------
+        OUT.println("PS4 .anim format");
+        check(AnimationImportCallbacks.DEFAULT_REVISION.getHead() == 0x37b && AnimationRetargeter.PS4_ANIM_COMPRESSION == 7,
+            "new .anim default revision is r891 (0x37b), compression 7 (not 0x21803f9)");
+        check(AnimationRetargeter.animRevision(null).getHead() == 0x37b && AnimationRetargeter.animRevision(new Revision(0x21803f9)).getHead() == 0x37b &&
+              AnimationRetargeter.animRevision(new Revision(0x272)).getHead() == 0x37b && AnimationRetargeter.animRevision(new Revision(0x38c)).getHead() == 0x38c,
+            "a plan/mesh revision (0x21803f9) or pre-packed revision (0x272) is never used for a new .anim; a packed .anim revision (0x38c) is kept");
+        {
+            AnimBone[] bones = synth.animBones();
+            boolean links = true;
+            for (int p = 0; p < bones.length; p++)
+            {
+                List<Integer> kids = new ArrayList<>();
+                for (int c = 0; c < bones.length; c++) if (synth.parents[c] == p) kids.add(c);
+                Collections.reverse(kids);
+                List<Integer> chain = new ArrayList<>();
+                for (int c = bones[p].firstChild; c != -1 && chain.size() <= bones.length; c = bones[c].nextSibling) chain.add(c);
+                links &= chain.equals(kids);
+            }
+            check(links, "bone links like the game's: first child = highest-index child, next sibling = the child before it");
+            RAnimation built = AnimationRetargeter.retarget(s1, synth, m1, new AnimationRetargeter.Options()).animation;
+            RAnimation back = new SerializedResource(AnimationImportCallbacks.build(built, AnimationRetargeter.animRevision(null), (byte) 7)).loadResource(RAnimation.class);
+            boolean same = back.bones.length == built.bones.length;
+            for (int i = 0; same && i < back.bones.length; i++)
+                same = back.bones[i].parent == built.bones[i].parent && back.bones[i].firstChild == built.bones[i].firstChild && back.bones[i].nextSibling == built.bones[i].nextSibling;
+            check(same, "parent / first child / next sibling survive the r891 .anim");
+        }
+        File privateTweaker = new File("/workspace/anim-debug/anim-tweaker.bin");
+        if (sackboy != null && privateTweaker.isFile())
+        {
+            cwlib.types.mods.Mod tw = new cwlib.types.mods.Mod(privateTweaker);
+            RAnimation ref = null; Revision refRev = null;
+            for (cwlib.types.databases.FileDBRow row : tw)
+                if (row.getPath().endsWith(".anim"))
+                {
+                    SerializedResource res = new SerializedResource(tw.extract(row.getSHA1()));
+                    ref = res.loadResource(RAnimation.class); refRev = res.getRevision();
+                }
+            SourceRig real = FbxAnimationReader.read(Files.readAllBytes(PRIVATE_FBX.toPath()));
+            RAnimation a = AnimationRetargeter.retarget(real, sackboy, BoneMapping.auto(real.names(), new HashSet<>(Arrays.asList(sackboy.names))), new AnimationRetargeter.Options()).animation;
+            boolean bonesSame = ref != null && a.bones.length == ref.bones.length;
+            for (int i = 0; bonesSame && i < a.bones.length; i++)
+                bonesSame = a.bones[i].animHash == ref.bones[i].animHash && a.bones[i].parent == ref.bones[i].parent &&
+                            a.bones[i].firstChild == ref.bones[i].firstChild && a.bones[i].nextSibling == ref.bones[i].nextSibling;
+            check(bonesSame, "sackboy.glb skeleton: all 43 bones' hash / parent / first child / next sibling match the working PS4 tweaker .anim");
+            check(ref != null && a.morphCount == ref.morphCount && a.packedMorph.length == ref.morphCount && a.fps == ref.fps,
+                "Sackboy target: " + a.morphCount + " face morphs held (like the PS4 .anim), " + a.fps + " fps");
+            check(refRev != null && AnimationRetargeter.animRevision(null).getHead() == refRev.getHead(), "default .anim revision equals the PS4 tweaker .anim's (0x" + (refRev == null ? "?" : Integer.toHexString(refRev.getHead())) + ")");
+        }
 
         // ---------- GUI ----------
         OUT.println("Import dialog");

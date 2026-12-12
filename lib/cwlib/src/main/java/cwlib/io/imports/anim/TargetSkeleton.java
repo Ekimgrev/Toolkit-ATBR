@@ -128,20 +128,19 @@ public final class TargetSkeleton
         return t;
     }
 
-    /** AnimBones with parent / first child / next sibling links. */
+    /** AnimBones with parent / first child / next sibling links (in the game's order). */
     public AnimBone[] animBones()
     {
         AnimBone[] out = new AnimBone[names.length];
         for (int i = 0; i < out.length; i++) out[i] = new AnimBone(hashes[i], parents[i], -1, -1);
-        int[] last = new int[out.length];
-        Arrays.fill(last, -1);
+        // Linked like the game's own .anim files: first child = the highest-index child, and each
+        // child's next sibling = the child before it (e.g. Bip01 Spine > Spine1 (7) > R Thigh (6) > L Thigh (5)).
         for (int i = 0; i < out.length; i++)
         {
             int p = parents[i];
             if (p < 0) continue;
-            if (out[p].firstChild == -1) out[p].firstChild = i;
-            else out[last[p]].nextSibling = i;
-            last[p] = i;
+            out[i].nextSibling = out[p].firstChild;
+            out[p].firstChild = i;
         }
         return out;
     }

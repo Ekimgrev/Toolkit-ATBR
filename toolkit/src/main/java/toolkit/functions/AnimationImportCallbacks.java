@@ -21,8 +21,8 @@ import java.nio.file.Files;
 /** Replace > Animation (.fbx / .glb), New > Animation and Tools > Import Animation to .anim File. */
 public final class AnimationImportCallbacks
 {
-    /** LBP3 PS4 revision used when the target skeleton doesn't carry one. */
-    public static final Revision DEFAULT_REVISION = new Revision(0x21803f9);
+    /** Revision for a new .anim when the target skeleton isn't a packed-format .anim: r891 (0x37b), like LBP3 PS4 tweaker animations. */
+    public static final Revision DEFAULT_REVISION = AnimationRetargeter.PS4_ANIM_REVISION;
 
     private AnimationImportCallbacks() { }
 
@@ -64,8 +64,8 @@ public final class AnimationImportCallbacks
         if (r == null) return;
         try
         {
-            Revision rev = d.getTargetRevision() == null ? DEFAULT_REVISION : d.getTargetRevision();
-            DatabaseCallbacks.newEntry(build(r.animation, rev, CompressionFlags.USE_ALL_COMPRESSION));
+            Revision rev = AnimationRetargeter.animRevision(d.getTargetRevision());
+            DatabaseCallbacks.newEntry(build(r.animation, rev, AnimationRetargeter.PS4_ANIM_COMPRESSION));
             report(r, "Added the animation");
         }
         catch (Exception ex) { fail(ex); }
@@ -82,8 +82,8 @@ public final class AnimationImportCallbacks
         if (out == null) return;
         try
         {
-            Revision rev = d.getTargetRevision() == null ? DEFAULT_REVISION : d.getTargetRevision();
-            Files.write(out.toPath(), build(r.animation, rev, CompressionFlags.USE_ALL_COMPRESSION));
+            Revision rev = AnimationRetargeter.animRevision(d.getTargetRevision());
+            Files.write(out.toPath(), build(r.animation, rev, AnimationRetargeter.PS4_ANIM_COMPRESSION));
             report(r, "Saved " + out.getName());
         }
         catch (Exception ex) { fail(ex); }
