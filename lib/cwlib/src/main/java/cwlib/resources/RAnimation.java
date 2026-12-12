@@ -294,9 +294,8 @@ public class RAnimation implements Resource
             float x = (float) xrot / 0x7FFF;
             float y = ((float) stream.i16()) / 0x7FFF;
             float z = ((float) stream.i16()) / 0x7FFF;
-            float w =
-                (float) Math.sqrt(1 - ((Math.pow(x, 2)) + (Math.pow(y, 2) + (Math.pow(z
-                    , 2)))));
+            // clamped: 16-bit rounding can push x^2+y^2+z^2 just past 1 (which gave NaN)
+            float w = (float) Math.sqrt(Math.max(0.0, 1 - (x * x + y * y + z * z)));
 
             packedRotation[i] = new Vector4f(x, y, z, flag ? -w : w);
         }

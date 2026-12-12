@@ -345,6 +345,10 @@ public class Toolkit extends javax.swing.JFrame
         this.toolsMenu.add(menuItem("VoIP Clip Converter...", "voipConverter",
             "Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop",
             e -> toolkit.functions.VoipCallbacks.convert()));
+        this.toolsMenu.add(menuItem("Import Animation to .anim File...", "importAnimation",
+            "Retarget a Mixamo .fbx/.glb animation onto Sackboy and save it as an .anim file " +
+            "(only Mixamo animations for Sackboy are guaranteed to work)",
+            e -> toolkit.functions.AnimationImportCallbacks.toFile()));
         this.toolsMenu.add(menuItem("Stop External Edits", "stopExternalEdits",
             "Stop re-importing textures you opened with Edit in External Editor",
             e -> toolkit.functions.ExternalEdit.stopAllAction()));
@@ -762,6 +766,7 @@ public class Toolkit extends javax.swing.JFrame
     }
 
     private JMenuItem replaceVoipContext;
+    private JMenuItem replaceAnimationContext;
     private JMenuItem externalEditContext;
     private JMenuItem viewModelContext;
 
@@ -1133,6 +1138,16 @@ public class Toolkit extends javax.swing.JFrame
                     this.replaceGroup.add(this.replaceVoipContext);
                 }
                 this.replaceVoipContext.setVisible(type == ResourceType.VOIP_RECORDING);
+                if (this.replaceAnimationContext == null)
+                {
+                    this.replaceAnimationContext = new JMenuItem("Animation (.fbx / .glb)...");
+                    this.replaceAnimationContext.setName("replaceAnimation");
+                    this.replaceAnimationContext.setToolTipText("Retargets a Mixamo .fbx/.glb animation onto this animation's skeleton " +
+                        "(only Mixamo animations for Sackboy are guaranteed to work)");
+                    this.replaceAnimationContext.addActionListener(e -> toolkit.functions.AnimationImportCallbacks.replaceSelected());
+                    this.replaceGroup.add(this.replaceAnimationContext);
+                }
+                this.replaceAnimationContext.setVisible(type == ResourceType.ANIMATION && isLoadedResource);
                 this.replaceJSONContext.setVisible(type == ResourceType.TRANSLATION || (type != ResourceType.INVALID
                                                                                         && type != ResourceType.STREAMING_CHUNK
                                                                                         && info.getMethod() == SerializationType.BINARY && info.getResource() != null));
@@ -1661,8 +1676,8 @@ public class Toolkit extends javax.swing.JFrame
         });
         newResourceGroup.add(newTextureContext);
 
-        newAnimationContext.setText("Animation");
-        newAnimationContext.setToolTipText("Import animation from glTF2.0 file");
+        newAnimationContext.setText("Animation (.fbx / .glb)...");
+        newAnimationContext.setToolTipText("Import a Mixamo .fbx/.glb animation retargeted onto Sackboy (only Mixamo animations for Sackboy are guaranteed to work)");
         newAnimationContext.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 newAnimationContextActionPerformed(evt);
@@ -3806,36 +3821,7 @@ public class Toolkit extends javax.swing.JFrame
 
     private void newAnimationContextActionPerformed(java.awt.event.ActionEvent evt)
     {// GEN-FIRST:event_newAnimationContextActionPerformed
-        File file = FileChooser.openFile("animation.glb", "glb", false);
-        if (file == null)
-            return;
-
-        byte[] resource = null;
-        try
-        {
-            AnimationImporter importer = new AnimationImporter(file.getAbsolutePath());
-            RAnimation animation = importer.getAnimation();
-            resource = SerializedResource.compress(animation.build(new Revision(0x132),
-                CompressionFlags.USE_NO_COMPRESSION));
-        }
-        catch (IllegalStateException ex)
-        {
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, ex.getMessage(), "Animation Importer",
-                JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        catch (Exception ex)
-        {
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, "Animation failed to convert!",
-                "Animation Importer",
-                JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        if (resource == null)
-            return;
-
-        DatabaseCallbacks.newEntry(resource);
+        toolkit.functions.AnimationImportCallbacks.newEntry();
     }// GEN-LAST:event_newAnimationContextActionPerformed
 
     private void exportJSONContextActionPerformed(java.awt.event.ActionEvent evt)

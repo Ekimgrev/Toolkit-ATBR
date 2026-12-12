@@ -272,3 +272,13 @@ and `java -cp toolkit.jar tests/TextureTest.java [screw.mod 206489]`.
   platforms.
 * One texture per model (the whole mesh uses the copied material). Only the diffuse texture is
   replaced; normal/specular maps aren't generated (templates flatten a template's own ones).
+
+## Animation import (.fbx / .glb)
+
+**Only Mixamo animations for Sackboy are guaranteed to work.** LBP3's other characters (OddSock, Toggle, Swoop) aren't humanoid, and other rigs are matched by name guesses (best effort; check the mapping table).
+
+- Right-click an `.anim` > **Replace > Animation (.fbx / .glb)...** retargets onto that animation's own skeleton and keeps its revision.
+- **New > Animation (.fbx / .glb)...** adds a new entry; **Tools > Import Animation to .anim File...** saves an `.anim` to disk. These use `template.anim` from your game files folder as the skeleton when it is there, or an `.anim`, `.mol` or Sackboy `.glb` (Export > glTF) you pick.
+- Download from Mixamo as **FBX Binary** (with or without skin) at 30 fps; `.glb`/`.gltf` works too. No Blender needed.
+- Options: clip, FPS (resampled), Loop (drops a repeated last frame), In place (removes horizontal hip motion), hip motion scale (on top of the automatic Sackboy/Mixamo hip-height ratio), the bone mapping table with Auto-Map, and presets saved in `config.json`.
+- Not yet checked on a PS4. Mixamo finger joints past the first knuckle, HeadTop_End and toe ends are ignored (Sackboy has one bone per finger). FBX keys are sampled linearly.

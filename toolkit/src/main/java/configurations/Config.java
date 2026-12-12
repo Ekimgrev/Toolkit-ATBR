@@ -52,6 +52,9 @@ public class Config
     /** Bookmarked files and folders (Bookmarks menu). */
     public List<Bookmark> bookmarks = new ArrayList<>();
 
+    /** Import Animation bone-mapping presets: preset name -> (source bone -> target bone). */
+    public Map<String, Map<String, String>> animationMappingPresets = new LinkedHashMap<>();
+
     public static Profile newProfile()
     {
         Profile profile = new Profile();

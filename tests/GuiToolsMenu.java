@@ -75,7 +75,7 @@ public class GuiToolsMenu
         subs.forEach((k, v) -> OUT.println("    " + k + ": " + v));
 
         check(top.equals(List.of("Install Mod(s)", "Quick Hash Folder...", "Level Backup to Level File...", "-",
-                "MOL Viewer...", "VoIP Clip Converter...", "Stop External Edits", "-",
+                "MOL Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
                 "> Archives", "> File Utilities", "> Database & Dependencies", "> Templates", "-", "> Developer")),
             "Tools has the expected sections");
         check(subs.get("Archives").equals(List.of("FARC Integrity Check...", "Merge Archives...", "Swap FAR4 Endianness (PS3/PS4)...")),
