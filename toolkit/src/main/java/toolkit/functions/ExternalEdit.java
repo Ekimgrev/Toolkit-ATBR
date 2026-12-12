@@ -185,6 +185,7 @@ public final class ExternalEdit
         File dir = directory();
         Files.createDirectories(dir.toPath());
         String base = entry.getName().replaceAll("\\.[^.]*$", "").replaceAll("[^A-Za-z0-9._-]", "_");
+        base = toolkit.utilities.SafeFilenames.sanitize(base);
         File file = new File(dir, base + ".png");
         for (int n = 2; inUse(file); ++n)
             file = new File(dir, base + "-" + n + ".png");

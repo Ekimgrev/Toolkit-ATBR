@@ -44,6 +44,7 @@ public class FileChooser
                                         boolean multiple)
     {
         int returnValue = JFileChooser.CANCEL_OPTION;
+        name = SafeFilenames.sanitizeSuggestion(name);
         setupFilter(name, extensions, multiple, false);
 
         if (!saveFile)
@@ -53,8 +54,9 @@ public class FileChooser
 
         if (returnValue == JFileChooser.APPROVE_OPTION)
         {
-            if (multiple) return chooser.getSelectedFiles();
-            else return new File[] { chooser.getSelectedFile() };
+            File[] chosen = multiple ? chooser.getSelectedFiles()
+                : new File[] { chooser.getSelectedFile() };
+            return saveFile ? safeSaveTargets(chosen) : chosen;
         }
         else
             System.out.println("File operation was cancelled by user.");
@@ -69,7 +71,7 @@ public class FileChooser
         if (ext != null)
             extensions = ext.split(",");
         if (name != null)
-            name = getHomePath(name);
+            name = getHomePath(SafeFilenames.sanitizeSuggestion(name));
         File[] files = null;
         if (Config.instance.useLegacyFileDialogue)
             return openFileLegacy(name, extensions, saveFile, multiple);
@@ -117,7 +119,20 @@ public class FileChooser
             for (int i = 0; i < files.length; ++i)
                 files[i] = new File(paths[i]);
         }
-        return files;
+        return saveFile ? safeSaveTargets(files) : files;
+    }
+
+    /**
+     * Save dialogs: if the chosen file name has characters Windows can't save (for example the
+     * user typed them), replace them so the export doesn't fail.
+     */
+    public static File[] safeSaveTargets(File[] files)
+    {
+        if (files == null) return null;
+        File[] safe = new File[files.length];
+        for (int i = 0; i < files.length; ++i)
+            safe[i] = SafeFilenames.sanitizeFile(files[i]);
+        return safe;
     }
 
     private static boolean setupFilter(String name, final String[] extensions, boolean mult,

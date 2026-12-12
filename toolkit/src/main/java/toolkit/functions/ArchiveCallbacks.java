@@ -234,8 +234,10 @@ public class ArchiveCallbacks
                     }
                     String name = decompress ? ExportNames.decompressed(node.getName()) :
                         node.getName();
-                    String output =
-                        Paths.get(path, node.getFilePath(), name).toString();
+                    // Folder hierarchy kept, but every folder and file name made safe for Windows.
+                    String relative = (node.getFilePath() == null ? "" : node.getFilePath()) + "/" + name;
+                    String output = toolkit.utilities.SafeFilenames.childPath(new java.io.File(path), relative)
+                        .getAbsolutePath();
                     File file = new File(output);
                     if (file.getParentFile() != null)
                         file.getParentFile().mkdirs();

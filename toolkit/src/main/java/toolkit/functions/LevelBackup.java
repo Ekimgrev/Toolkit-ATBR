@@ -97,7 +97,7 @@ public final class LevelBackup
             if (safe.length() > 60) safe = safe.substring(0, 60).trim();
             while (safe.endsWith(".")) safe = safe.substring(0, safe.length() - 1);
             if (safe.isEmpty()) safe = "level-" + hash.toString().substring(0, 8);
-            return safe;
+            return toolkit.utilities.SafeFilenames.sanitize(safe);
         }
 
         /** "2 of 3 (1 missing)", "none" ... for the dialog. */

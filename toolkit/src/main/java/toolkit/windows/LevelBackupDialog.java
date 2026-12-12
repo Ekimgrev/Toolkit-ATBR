@@ -218,7 +218,7 @@ public final class LevelBackupDialog extends JDialog
         if (outputField.getText().isBlank())
         {
             File parent = file.isDirectory() ? file : file.getParentFile();
-            outputField.setText(new File(parent, file.getName() + " level").getAbsolutePath());
+            outputField.setText(new File(parent, toolkit.utilities.SafeFilenames.sanitize(file.getName() + " level")).getAbsolutePath());
         }
         updateButtons();
     }
