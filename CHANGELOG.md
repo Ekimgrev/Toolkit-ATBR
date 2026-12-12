@@ -3,6 +3,8 @@
 A fork of [craftworld-foolkit](https://github.com/LBPHaxMods/craftworld-foolkit) for LittleBigPlanet 3 on PS4. Changes since upstream `7dc4cfa`. This project is independent and is not submitted back to LBPHaxMods.
 
 ## Unreleased
+
+## v0.4.0 - 2026-12-12
 - **Enable Experimental Features setting; Music Sequencer MIDI export is experimental.** New **File > Settings > Experimental > Enable Experimental Features** checkbox (off by default, saved in `config.json`). **Tools > Export Music Sequencer to MIDI...** and right-click a plan / level > **Export... > Music Sequencer to MIDI (.mid)...** only appear while it's on (the right-click item still only on plans / levels that contain a Music Sequencer). Changing the setting takes effect as soon as the Settings dialog closes. The MOL Viewer and the 3D Animation Skeleton Preview are normal features and stay visible.
 - **MOL Viewer banner reworded.** The amber banner now reads "Note: In-game shaders aren't included in this preview, so lighting and materials may look different in LBP." instead of calling 3D viewing experimental.
 - **Music Sequencer MIDI export: instrument sounds from the user's review.** Sine Wave uses the GM2 / Roland GS Sine Wave (bank MSB CC 0 = 8, CC 32 = 0, program 80; plain GM synths fall back to program 80), Triangle Wave program 82 (Calliope), Mime 38 (Synth Bass 1), Worm 39 (Synth Bass 2), Mosquito 51 (Synth Strings 2), Ray Gun 81 (Saw Lead). Pulse Wave stays 80; other instruments unchanged.

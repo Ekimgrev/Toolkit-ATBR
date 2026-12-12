@@ -37,7 +37,7 @@ public final class UpdateChecker
      * The release this build is. THE one place to change it: set it to the new tag (without
      * the leading v) when cutting a release, eg. "0.3.0" for the tag v0.3.0.
      */
-    public static final String CURRENT_VERSION = "0.3.0";
+    public static final String CURRENT_VERSION = "0.4.0";
 
     public static final String LATEST_RELEASE_URL = "https://api.github.com/repos/Ekimgrev/Toolkit-ATBR/releases/latest";
     public static final String URL_PROPERTY = "toolkit.updateUrl";

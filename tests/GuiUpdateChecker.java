@@ -72,6 +72,9 @@ public class GuiUpdateChecker
         // ---- versions
         check(UpdateChecker.CURRENT_VERSION.matches("\\d+\\.\\d+\\.\\d+"), "The build's version is one clean number: " + UpdateChecker.CURRENT_VERSION);
         check(newer("v0.2.1", "v0.2.0"), "v0.2.1 is newer than v0.2.0");
+        check(UpdateChecker.CURRENT_VERSION.equals("0.4.0"), "This build reports 0.4.0 (release v0.4.0)");
+        check(!newer("v0.4.0", UpdateChecker.CURRENT_VERSION) && !newer(UpdateChecker.CURRENT_VERSION, "v0.4.0"), "Release v0.4.0 is not an update for this build (up to date)");
+        check(newer(UpdateChecker.CURRENT_VERSION, "0.3.0") && newer("v0.4.1", UpdateChecker.CURRENT_VERSION), "0.4.0 is newer than 0.3.0, and v0.4.1 would be an update");
         check(!newer("v0.2.0", "v0.2.1"), "v0.2.0 is not newer than v0.2.1");
         check(newer("v0.10.0", "v0.2.0"), "v0.10.0 is newer than v0.2.0 (numbers, not text)");
         check(!newer("v0.2.0", "0.2.0") && !newer("0.2.0", "v0.2.0"), "Equal versions, with or without v, are not updates");
