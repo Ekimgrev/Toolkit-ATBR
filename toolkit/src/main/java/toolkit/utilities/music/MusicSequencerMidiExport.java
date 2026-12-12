@@ -460,6 +460,11 @@ public final class MusicSequencerMidiExport
         else if (lane.info.drums)
             meta(track, 0, 0x01, "lbp:drum kit - pitches are the kit's own LBP note numbers, not General MIDI drums");
         else
+            if (lane.info.gmBankMsb != 0)
+            {
+                shortMsg(track, 0, ShortMessage.CONTROL_CHANGE, ch, 0, lane.info.gmBankMsb);
+                shortMsg(track, 0, ShortMessage.CONTROL_CHANGE, ch, 32, 0);
+            }
             shortMsg(track, 0, ShortMessage.PROGRAM_CHANGE, ch, lane.info.gmProgram, 0);
 
         // Collect notes.

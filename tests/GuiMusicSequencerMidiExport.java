@@ -433,6 +433,43 @@ public class GuiMusicSequencerMidiExport
         }
         catch (MusicSequencerMidiExport.NoMusicException ex) { check(true, "no music: clean error (" + ex.getMessage() + ")"); }
 
+        // ---- GM program assignments from the user's review
+        {
+            String[][] want = { { "ray gun", "81" }, { "mosquito", "51" }, { "mime", "38" }, { "worm", "39" },
+                { "triangle wave", "82" }, { "sine wave", "80" }, { "pulse wave", "80" }, { "square wave", "80" }, { "robot", "103" } };
+            for (String[] w : want)
+                check(toolkit.utilities.music.InstrumentNames.gmProgram(w[0]) == Integer.parseInt(w[1]),
+                    "gm: " + w[0] + " -> " + w[1] + " (got " + toolkit.utilities.music.InstrumentNames.gmProgram(w[0]) + ")");
+            // sine wave instrument exported: CC0 = 8 before program 80
+            Thing sineT = instrument(40, 129084, note(0, 60, 96, true));
+            Thing triT = instrument(41, 129089, note(0, 62, 96, true));
+            Thing seqS = new Thing(42);
+            PSequencer psS = new PSequencer(); psS.tempo = 120; psS.musicSequencer = true; seqS.setPart(Part.SEQUENCER, psS);
+            PMicrochip ckS = new PMicrochip(); ckS.name = "waves"; ckS.circuitBoardThing = new Thing(43);
+            ckS.components = new CompactComponent[] { comp(sineT, 1, -1, 1.4667f), comp(triT, 1, -3, 1.4667f) };
+            seqS.setPart(Part.MICROCHIP, ckS);
+            MusicSequencerMidiExport.Result sr = MusicSequencerMidiExport.export(new ArrayList<>(java.util.List.of(seqS, ckS.circuitBoardThing, sineT, triT)), "waves", null);
+            Sequence ss = MidiSystem.getSequence(new ByteArrayInputStream(sr.toBytes()));
+            boolean sineBank = false, triOk = false;
+            for (Track t : ss.getTracks())
+            {
+                int bank = -1, bankTick = -1, prog = -1, progTick = -1;
+                for (int i = 0; i < t.size(); i++)
+                    if (t.get(i).getMessage() instanceof ShortMessage m)
+                    {
+                        if (m.getCommand() == ShortMessage.CONTROL_CHANGE && m.getData1() == 0) { bank = m.getData2(); bankTick = (int) t.get(i).getTick(); }
+                        if (m.getCommand() == ShortMessage.PROGRAM_CHANGE) { prog = m.getData1(); progTick = (int) t.get(i).getTick(); }
+                    }
+                String nm = "";
+                for (int i = 0; i < t.size(); i++)
+                    if (t.get(i).getMessage() instanceof MetaMessage mm && mm.getType() == 3) nm = new String(mm.getData());
+                if (nm.contains("g129084")) sineBank = bank == 8 && prog == 80 && bankTick <= progTick;
+                if (nm.contains("g129089")) triOk = prog == 82 && bank == -1;
+            }
+            check(sineBank, "gm: sine wave track has CC0 = 8 before program 80");
+            check(triOk, "gm: triangle wave track program 82, no bank select");
+        }
+
         // ---- private sequencer mod
         if (PRIVATE.isFile())
         {

@@ -31,6 +31,8 @@ public final class InstrumentNames
         public SHA1 sha1;
         public boolean drums;
         public int gmProgram;
+        /** GM2 / Roland GS bank select MSB (CC 0); 0 = plain GM bank. */
+        public int gmBankMsb;
         /** The .rinst's database row when it was found. */
         public FileEntry entry;
     }
@@ -107,6 +109,7 @@ public final class InstrumentNames
         String key = (name + " " + (info.path == null ? "" : info.path)).toLowerCase(Locale.ROOT);
         info.drums = key.contains("drum") || key.matches(".*\\bkit\\b.*");
         info.gmProgram = gmProgram(key);
+        info.gmBankMsb = key.contains("sine") && !info.drums ? 8 : 0; // GM2/GS Sine Wave: bank 8, program 80
         return info;
     }
 
@@ -134,9 +137,9 @@ public final class InstrumentNames
             { "pizzicato", "45" }, { "col legno", "45" }, { "synth strings", "50" }, { "strings", "48" },
             { "choir", "52" }, { "brass", "61" }, { "clarinet", "71" }, { "bassoon", "70" },
             { "glass harmonica", "92" }, { "saw", "81" }, { "square", "80" }, { "pulse", "80" },
-            { "sine", "80" }, { "triangle", "80" }, { "ghost", "91" }, { "mime", "85" }, { "static", "126" },
-            { "noise", "122" }, { "ray gun", "127" }, { "robot", "103" }, { "woodpecker", "115" },
-            { "worm", "102" }, { "mosquito", "102" }, { "tennis", "116" }, { "baiyon", "88" },
+            { "sine", "80" }, { "triangle", "82" }, { "ghost", "91" }, { "mime", "38" }, { "static", "126" },
+            { "noise", "122" }, { "ray gun", "81" }, { "robot", "103" }, { "woodpecker", "115" },
+            { "worm", "39" }, { "mosquito", "51" }, { "tennis", "116" }, { "baiyon", "88" },
         };
         for (String[] r : rules) if (key.contains(r[0])) return Integer.parseInt(r[1]);
         return 0;
