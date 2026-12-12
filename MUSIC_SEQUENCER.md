@@ -40,3 +40,5 @@ A kit's `.rinst` holds up to 8 samples and 9 **split notes** (raw MIDI numbers, 
 | 0-11 | [0,12) | h_2.smp | hi-hat |
 
 The sample's file name picks the GM family; notes the song uses get distinct GM notes, so two zones of one family land on different notes. Without the kit's .rinst or samples in the mod or loaded databases, this standard layout (shared by most LBP kits) is used and a warning is shown. The table is stored in the drum track as `lbp:drumkit` and `lbp:drummap id=... lbp=12 gm=36 zone=6 sample=... family=Kick` text events.
+
+When a song plays a drum sample at several pitches, all notes of the same GM family are ordered by LBP pitch and spread over the family's GM notes from low to high (a single pitch uses the family's usual note, eg. kick 36; more pitches than GM notes share notes). A recognized drum never keeps its raw LBP number. The lbp:drummap events list every LBP note.

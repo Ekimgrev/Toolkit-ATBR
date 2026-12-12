@@ -365,6 +365,67 @@ public class GuiMusicSequencerMidiExport
                 "rinst: without the .rinst the standard LBP drum layout is used, with a warning");
         }
 
+        // ---- drum kit with many pitches inside one zone (Acoustic Kit style)
+        {
+            Mod mod = new Mod();
+            String base = "gamedata/audio/music/samples/test/";
+            String[] smp = { "silence.smp", "crash_1.smp", "hh_closed.smp", "tom_mid.smp", "rim.smp", "snare_1.smp", "kick_1.smp", "h_2.smp" };
+            int[] splits = { 87, 84, 60, 48, 36, 30, 24, 12, 0 };
+            RInstrument kitR = new RInstrument();
+            System.arraycopy(splits, 0, kitR.getSplitNotes(), 0, 9);
+            for (int i = 0; i < 8; i++)
+            {
+                mod.add(base + smp[i], new byte[] { 1 }, new GUID(960 + i));
+                kitR.getSampleGUIDs()[i] = new GUID(960 + i);
+            }
+            mod.add("gamedata/audio/music/instruments/percussion/a_kit_test.rinst",
+                SerializedResource.compress(kitR.build(new Revision(0x272), (byte) 0)), new GUID(970));
+            int[] kicks = { 12, 14, 16, 17, 20, 21, 23 };
+            int[] toms = { 36, 38, 40, 42, 43, 45, 46, 47 };
+            int[] hats = { 48, 49, 50, 51 };
+            java.util.List<Note> ns = new ArrayList<>();
+            int x = 0;
+            for (int[] grp : new int[][] { kicks, toms, hats, { 78 } })
+                for (int y : grp) ns.add(note(x++, y, 100, true));
+            Thing kitT = instrument(30, 970, ns.toArray(new Note[0]));
+            Thing seqK = new Thing(31);
+            PSequencer pk = new PSequencer(); pk.tempo = 132; pk.musicSequencer = true; seqK.setPart(Part.SEQUENCER, pk);
+            PMicrochip ck = new PMicrochip(); ck.name = "big kit"; ck.circuitBoardThing = new Thing(32);
+            ck.components = new CompactComponent[] { comp(kitT, 1, -1, 1.4667f) };
+            seqK.setPart(Part.MICROCHIP, ck);
+            MusicSequencerMidiExport.Result br = MusicSequencerMidiExport.export(new ArrayList<>(java.util.List.of(seqK, ck.circuitBoardThing, kitT)), "bigkit", mod);
+            DrumKitMapper.Result bm = br.drumMaps.get("g970");
+            StringBuilder kb = new StringBuilder(), tb = new StringBuilder(), hb = new StringBuilder();
+            boolean kickOk = bm != null, tomOk = bm != null, hatOk = bm != null, mono = true;
+            int prev = -1;
+            if (bm != null)
+            {
+                for (int y : kicks) { int g = bm.map(y); kb.append(y).append("->").append(g).append(' '); if (g != 35 && g != 36) kickOk = false; }
+                for (int y : toms)
+                {
+                    int g = bm.map(y); tb.append(y).append("->").append(g).append(' ');
+                    if (!java.util.List.of(41, 43, 45, 47, 48, 50).contains(g)) tomOk = false;
+                    if (g == 42 || g == 44 || g < prev) mono = false;
+                    prev = g;
+                }
+                for (int y : hats) { int g = bm.map(y); hb.append(y).append("->").append(g).append(' '); if (g != 42 && g != 44) hatOk = false; }
+            }
+            OUT.println("big kit kicks: " + kb + "| toms: " + tb + "| hats: " + hb + "| crash 78->" + (bm == null ? "?" : bm.map(78)) + " warnings=" + br.warnings);
+            check(kickOk, "big kit: every kick pitch -> GM 35/36, never raw 12-23");
+            check(tomOk && mono, "big kit: every tom pitch -> a GM tom, monotonic, never 42/44");
+            check(hatOk, "big kit: closed hi-hat pitches -> GM 42/44");
+            check(bm != null && (bm.map(78) == 49 || bm.map(78) == 57), "big kit: crash -> GM crash");
+            check(br.warnings.stream().noneMatch(w -> w.contains("No free GM") || w.contains("shares it")), "big kit: no overflow or collision warnings " + br.warnings);
+            Sequence bs = MidiSystem.getSequence(new ByteArrayInputStream(br.toBytes()));
+            boolean rawLeft = false;
+            for (Track t : bs.getTracks())
+                for (int i = 0; i < t.size(); i++)
+                    if (t.get(i).getMessage() instanceof ShortMessage m && m.getCommand() == ShortMessage.NOTE_ON && m.getData2() > 0 && m.getChannel() == 9
+                        && !java.util.List.of(35, 36, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 57).contains(m.getData1())) rawLeft = true;
+            check(!rawLeft, "big kit: channel 10 has only GM drum notes");
+            check(bm != null && bm.notes.size() == 20, "big kit: every LBP note is in the drummap table");
+        }
+
         try
         {
             MusicSequencerMidiExport.export(new ArrayList<>(java.util.List.of(new Thing(9))), "empty", null);

@@ -56,9 +56,30 @@ public final class MusicSequencerCallbacks
             StringBuilder sb = new StringBuilder("Saved " + out.getName() + "\n\n" + result.summary());
             for (String w : result.warnings) sb.append("\n").append(w);
             ResourceSystem.println(TITLE, "Exported " + result.tracks + " track(s), " + result.notes + " note(s) to " + out);
-            JOptionPane.showMessageDialog(Toolkit.INSTANCE, sb.toString(), TITLE, JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(Toolkit.INSTANCE, scrollable(sb.toString()), TITLE, JOptionPane.INFORMATION_MESSAGE);
         }
         catch (Exception ex) { fail(ex); }
+    }
+
+    /** Summary text in a scrollable box (up to about 600x360), so long summaries never overflow the screen. */
+    static javax.swing.JComponent scrollable(String text)
+    {
+        javax.swing.JTextArea area = new javax.swing.JTextArea(text);
+        area.setEditable(false);
+        area.setFont(new javax.swing.JLabel().getFont());
+        area.setOpaque(false);
+        area.setCaretPosition(0);
+        int lines = text.split("\n", -1).length;
+        javax.swing.JScrollPane pane = new javax.swing.JScrollPane(area,
+            javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+            javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        pane.setBorder(null);
+        java.awt.Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
+        int w = Math.min(600, Math.max(360, screen.width - 120));
+        int h = Math.min(360, Math.max(120, screen.height - 200));
+        if (lines <= 14) h = Math.min(h, Math.max(80, lines * 20 + 16));
+        pane.setPreferredSize(new java.awt.Dimension(w, h));
+        return pane;
     }
 
     private static void fail(Exception ex)

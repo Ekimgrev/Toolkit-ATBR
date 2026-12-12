@@ -180,8 +180,10 @@ public final class DrumKitMapper
         Map<Integer, List<Integer>> byZone = new LinkedHashMap<>();
         for (int n : sorted) byZone.computeIfAbsent(zoneOf(splits, n), k -> new ArrayList<>()).add(n);
 
-        // Pass 1: the zone's first (lowest) note, preferring GM notes in the family, gets one note each.
-        List<int[]> pending = new ArrayList<>(); // lbp, zone
+        // Recognized families: every LBP note of one family (across zones) is spread monotonically over the
+        // family's GM notes, low LBP -> low GM. More LBP notes than GM notes share GM notes; never a raw LBP number.
+        Map<String, List<Entry>> byFamily = new LinkedHashMap<>();
+        Map<String, Family> families = new LinkedHashMap<>();
         for (Map.Entry<Integer, List<Integer>> z : byZone.entrySet())
         {
             String path = z.getKey() < paths.length ? paths[z.getKey()] : null;
@@ -195,6 +197,11 @@ public final class DrumKitMapper
                 e.family = fam == null ? null : fam.name;
                 e.gmNote = n;
                 r.notes.put(n, e);
+                if (fam != null)
+                {
+                    byFamily.computeIfAbsent(fam.name, k -> new ArrayList<>()).add(e);
+                    families.put(fam.name, fam);
+                }
             }
             if (fam == null)
             {
@@ -202,29 +209,27 @@ public final class DrumKitMapper
                     ? "No sample for zone " + z.getKey() + " of " + instrumentId + "; notes " + z.getValue() + " keep their LBP numbers."
                     : "Sample " + path.substring(path.lastIndexOf('/') + 1) + " isn't a known drum name; notes "
                         + z.getValue() + " keep their LBP numbers.");
-                continue;
             }
-            for (int n : z.getValue())
+        }
+        for (Map.Entry<String, List<Entry>> f : byFamily.entrySet())
+        {
+            List<Entry> es = f.getValue();
+            es.sort(java.util.Comparator.comparingInt(e -> e.lbpNote));
+            int[] gm = families.get(f.getKey()).notes.clone();
+            java.util.Arrays.sort(gm);
+            int n = es.size(), k = gm.length;
+            for (int i = 0; i < n; i++)
             {
-                int gm = -1;
-                for (int g : fam.notes) if (!taken[g]) { gm = g; break; }
-                if (gm < 0)
-                {
-                    r.warnings.add("No free GM " + fam.name + " note left for LBP note " + n + " of " + instrumentId
-                        + "; it keeps its LBP number.");
-                    continue;
-                }
-                taken[gm] = true;
-                Entry e = r.notes.get(n);
-                e.gmNote = gm;
+                int idx;
+                if (k == 1) idx = 0;
+                else if (n == 1) idx = typicalIndex(families.get(f.getKey()), gm);
+                else if (n <= k) idx = i; // distinct, in ascending order
+                else idx = (int) Math.round(i * (k - 1.0) / (n - 1.0));
+                Entry e = es.get(i);
+                e.gmNote = gm[Math.max(0, Math.min(k - 1, idx))];
                 e.remapped = true;
             }
         }
-
-        // Entries that kept their number must not collide with a mapped one.
-        for (Entry e : r.notes.values())
-            if (!e.remapped && e.gmNote >= 0 && e.gmNote < 128 && taken[e.gmNote])
-                r.warnings.add("LBP note " + e.lbpNote + " of " + instrumentId + " keeps its number and shares it with a remapped note.");
         return r;
     }
 
@@ -291,6 +296,13 @@ public final class DrumKitMapper
         warnings.add("Drum kit " + info.id + " (" + info.name + ") " + why + "; used the standard LBP drum layout (kick 12, snare 24, hi-hat 36...) instead.");
         for (String w : r.warnings) if (!warnings.contains(w)) warnings.add(w);
         return r;
+    }
+
+    /** Index (in the ascending GM list) of the family's usual note, used when the song plays it once. */
+    private static int typicalIndex(Family fam, int[] ascending)
+    {
+        for (int i = 0; i < ascending.length; i++) if (ascending[i] == fam.notes[0]) return i;
+        return 0;
     }
 
     /** Text for lbp:drummap events: one line per LBP note. */
