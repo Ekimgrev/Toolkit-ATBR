@@ -109,6 +109,8 @@ public class Toolkit extends javax.swing.JFrame
         this.addFindByGuid();
         this.addReadOnlyMenuItem();
         this.organizeToolsMenu();
+        this.addLanguageMenu();
+        this.addBookmarksMenu();
         this.addHelpMenu();
 
         this.fileDataTabs.addMouseListener(new MouseAdapter()
@@ -219,6 +221,8 @@ public class Toolkit extends javax.swing.JFrame
 
         /* Auto-load configurations from whatever profile is currently enabled. */
 
+        LanguageDefaults.reset();
+        LanguageDefaults.applyStartup();
         Profile profile = Config.instance.getCurrentProfile();
         if (profile == null)
             return;
@@ -405,6 +409,60 @@ public class Toolkit extends javax.swing.JFrame
         item.setToolTipText(tooltip);
         item.addActionListener(action);
         return item;
+    }
+
+    /** File > Language: load, export and choose the default language table. */
+    private void addLanguageMenu()
+    {
+        JMenu language = new JMenu("Language");
+        language.setName("languageMenu");
+        language.setToolTipText("Language tables translate the text keys (LAMS) in plans and slots");
+        JMenuItem load = menuItem("Load Language File...", "loadLanguageFile",
+            "Load a language file (.trans or the readable .json) from disk to translate keys in plans and slots",
+            e -> LanguageDefaults.loadFromDisk());
+        JMenuItem export = menuItem("Export Loaded Language...", "exportLoadedLanguage",
+            "Save the language that's loaded now as a .trans (game format) or a readable .json (key to text)",
+            e -> LanguageDefaults.exportLoaded());
+        JMenuItem choose = menuItem("Set Default Language File...", "setDefaultLanguageFile",
+            "Pick a language file on disk that loads automatically with the current profile. To use a language " +
+            "file inside a mod or FileDB, right-click it > Set as Default Language for This Profile/Archive",
+            e -> LanguageDefaults.chooseDefaultFile());
+        JMenuItem clear = menuItem("Clear Default Language", "clearDefaultLanguage",
+            "Stop loading a language automatically for the current profile and the selected FileDB/mod",
+            e -> JOptionPane.showMessageDialog(this, LanguageDefaults.clearDefault(), "Language", JOptionPane.INFORMATION_MESSAGE));
+        JMenuItem status = new JMenuItem();
+        status.setName("defaultLanguageStatus");
+        status.setEnabled(false);
+        language.add(load);
+        language.add(export);
+        language.addSeparator();
+        language.add(choose);
+        language.add(clear);
+        language.add(status);
+        language.addMenuListener(new javax.swing.event.MenuListener()
+        {
+            public void menuSelected(javax.swing.event.MenuEvent e)
+            {
+                export.setEnabled(ResourceSystem.getLAMS() != null);
+                status.setText(LanguageDefaults.describeDefault());
+            }
+            public void menuDeselected(javax.swing.event.MenuEvent e) { }
+            public void menuCanceled(javax.swing.event.MenuEvent e) { }
+        });
+        export.setEnabled(false);
+        status.setText(LanguageDefaults.describeDefault());
+        int at = this.fileMenu.getComponentZOrder(this.loadGroupMenu);
+        this.fileMenu.insert(language, at >= 0 ? at + 1 : this.fileMenu.getMenuComponentCount());
+    }
+
+    /** The Bookmarks menu, just before Help. */
+    private void addBookmarksMenu()
+    {
+        JMenuBar bar = this.getJMenuBar();
+        int debugIndex = -1;
+        for (int i = 0; i < bar.getMenuCount(); i++) if (bar.getMenu(i) == this.debugMenu) debugIndex = i;
+        JMenu bookmarks = Bookmarks.createMenu();
+        if (debugIndex >= 0) bar.add(bookmarks, debugIndex); else bar.add(bookmarks);
     }
 
     /** Help > Welcome / Quickstart and Check for Updates, before the Debug menu. */
@@ -610,6 +668,7 @@ public class Toolkit extends javax.swing.JFrame
 
     public void updateWorkspace()
     {
+        LanguageDefaults.onWorkspaceUpdate();
         closeTab.setVisible(fileDataTabs.getTabCount() != 0);
         installProfileMod.setVisible(false);
         int archiveCount = ResourceSystem.getArchives().size();
@@ -748,6 +807,16 @@ public class Toolkit extends javax.swing.JFrame
                         "resources in Toolkit, such as in plans and slots",
                         LoadCallbacks::loadTranslationTable,
                         this.entryContext);
+                    Swing.createMenuItem(
+                        "Set as Default Language for This Profile/Archive",
+                        "Loads this language now and every time the current profile, or the FileDB/mod it's in, is opened",
+                        e -> LanguageDefaults.setDefaultFromSelected(),
+                        this.entryContext).setName("setDefaultLanguage");
+                    Swing.createMenuItem(
+                        "Export Language File...",
+                        "Save this language as a .trans (game format) or a readable .json (key to text)",
+                        e -> LanguageDefaults.exportSelected(),
+                        this.entryContext).setName("exportLanguageFile");
                     break;
                 }
                 case PLAN:
@@ -985,6 +1054,10 @@ public class Toolkit extends javax.swing.JFrame
                     this.entryContext.add(this.renameFolder);
             }
         }
+
+        // Bookmark any file or folder.
+        if (isTreeRowSelected && node != null && node.getParent() != null && !isDependencyTree)
+            this.entryContext.add(Bookmarks.contextItem(node));
 
         // Right-click a folder: every plan under it in one hash-referenced mod.
         if (isFolder && !isDependencyTree && ResourceSystem.canExtract())
@@ -2731,6 +2804,7 @@ public class Toolkit extends javax.swing.JFrame
 
         fileDataTabs.setSelectedIndex(fileDataTabs.getTabCount() - 1);
         ResourceSystem.reloadSelectedModel();
+        LanguageDefaults.onWorkspaceUpdate();
     }
 
     public int isDatabaseLoaded(File file)

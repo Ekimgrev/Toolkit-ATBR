@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Config
 {
@@ -44,6 +46,11 @@ public class Config
     public boolean checkForUpdates = true;
     /** The release tag the user chose "Skip This Version" for ("" = none). */
     public String skippedUpdateVersion = "";
+
+    /** Default language table per database/mod/archive file (absolute path), loaded when that file is opened. */
+    public Map<String, LanguageRef> archiveLanguages = new LinkedHashMap<>();
+    /** Bookmarked files and folders (Bookmarks menu). */
+    public List<Bookmark> bookmarks = new ArrayList<>();
 
     public static Profile newProfile()
     {

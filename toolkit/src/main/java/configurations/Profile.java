@@ -10,6 +10,8 @@ public class Profile
     public List<String> databases = new ArrayList<>();
     public List<String> saves = new ArrayList<>();
     public long language = 0;
+    /** Language table loaded automatically with this profile (File > Language, or right-click a language file). */
+    public LanguageRef defaultLanguage = null;
 
     public Profile() { }
 

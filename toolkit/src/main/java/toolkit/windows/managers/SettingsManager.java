@@ -111,6 +111,38 @@ public class SettingsManager extends JDialog
                                 "Paint.NET...). Leave it blank to use your system's default image editor."), c);
         c.gridy++;
 
+        content.add(section("Language"), c);
+        c.gridy++;
+        JPanel languageRow = new JPanel(new BorderLayout(6, 0));
+        JLabel languageLabel = new JLabel(toolkit.functions.LanguageDefaults.describeDefault());
+        languageLabel.setName("settingDefaultLanguage");
+        JButton chooseLanguage = new JButton("Choose File...");
+        chooseLanguage.setName("settingDefaultLanguageChoose");
+        JButton clearLanguage = new JButton("Clear");
+        clearLanguage.setName("settingDefaultLanguageClear");
+        JPanel languageButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        languageButtons.add(chooseLanguage);
+        languageButtons.add(clearLanguage);
+        languageRow.add(languageLabel, BorderLayout.CENTER);
+        languageRow.add(languageButtons, BorderLayout.EAST);
+        content.add(languageRow, c);
+        c.gridy++;
+        content.add(description("The language table loaded automatically with the current profile. To use one that's " +
+                                "inside a mod or FileDB, right-click it and pick Set as Default Language for This Profile/Archive."), c);
+        c.gridy++;
+        chooseLanguage.setToolTipText("Pick a .trans or .json language file on disk");
+        clearLanguage.setToolTipText("Stop loading a language automatically for this profile and the selected FileDB/mod");
+        chooseLanguage.addActionListener(e ->
+        {
+            toolkit.functions.LanguageDefaults.chooseDefaultFile();
+            languageLabel.setText(toolkit.functions.LanguageDefaults.describeDefault());
+        });
+        clearLanguage.addActionListener(e ->
+        {
+            toolkit.functions.LanguageDefaults.clearDefault();
+            languageLabel.setText(toolkit.functions.LanguageDefaults.describeDefault());
+        });
+
         this.isDebugCheckbox.setName("settingDebug");
         this.useLegacyFileDialogueCheckbox.setName("settingLegacyFileDialogue");
         this.displayWarningOnDeletingEntryCheckbox.setName("settingDeleteWarning");

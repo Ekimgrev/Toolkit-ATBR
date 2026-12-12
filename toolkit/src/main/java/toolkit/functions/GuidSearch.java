@@ -116,12 +116,17 @@ public final class GuidSearch
 
     private static void reveal(FileData database, FileEntry entry)
     {
+        revealNode(database, entry.getNode());
+    }
+
+    /** Switches to the database's tab and selects and scrolls to a node (clearing a search that hides it). */
+    public static void revealNode(FileData database, FileNode node)
+    {
         Toolkit toolkit = Toolkit.INSTANCE;
         int index = ResourceSystem.getDatabases().indexOf(database);
         if (index >= 0 && toolkit.fileDataTabs.getSelectedIndex() != index) toolkit.fileDataTabs.setSelectedIndex(index);
 
         JTree tree = database.getTree();
-        FileNode node = entry.getNode();
         if (node != null && !node.isVisible())
         {
             // A search filter hides it: clear the filter.
