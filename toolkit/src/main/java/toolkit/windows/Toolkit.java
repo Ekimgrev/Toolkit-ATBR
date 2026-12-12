@@ -280,6 +280,9 @@ public class Toolkit extends javax.swing.JFrame
         fromTemplate.add(menuItem("Custom Shirt (LBP Loves Chile)...", null,
             "Your base and logo images on every character's LBP Loves Chile shirt (needs your LBP3 game data loaded)",
             e -> TemplateCallbacks.customShirt()));
+        fromTemplate.add(menuItem("Custom Material...", null,
+            "A texture and physics (a preset, the game's own .mat, a .mat file or your own settings) become a Popit material",
+            e -> TemplateCallbacks.customMaterial()));
         this.menuFileMenu.addSeparator();
         this.menuFileMenu.add(fromTemplate);
     }

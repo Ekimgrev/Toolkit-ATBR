@@ -20,7 +20,8 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
 ## In the Toolkit window
 
 **File > New > From Template**, then **Sticker...**, **Model...**, **Magic Mouth...**, **Moon Song...** or
-**Custom Shirt (LBP Loves Chile)...** (see [below](#custom-shirt-lbp-loves-chile)).
+**Custom Shirt (LBP Loves Chile)...** (see [below](#custom-shirt-lbp-loves-chile)) or
+**Custom Material...** (see [below](#custom-material)).
 
 * **Sticker**: pick a PNG/JPG, then fill in title, description, author (a PSN-style ID)
   and the texture size (512 by default, like the retail sticker). Tick **New sticker with
@@ -71,6 +72,7 @@ ship them; it rips them from the game data you load, by the GUIDs in `templates.
 | `screw-decoration.mod` | g206492 `decor_screws.plan` | mesh g206489, gmat g206487 | Model (decoration), `screw` material |
 | `sandwich-object.mod` | g597915 `obj_sandwich.plan` | mesh g274124, gmat g274120 | Model (object), `sandwich` material |
 | `sticker-egg.mod` | g600701 `stick_egg.plan` | texture g199328 | Sticker |
+| `material-wood.mod` | g31701 `palette_primitives_372.plan` (Basic Wood) | gmat g10811, .mat g10717, bevel g10790 | Custom Material |
 
 Each is built like **Export > Mod (hashinate)**: the plan and everything it references that's
 in your loaded data, with dependencies turned into hashes. Built from the same game data, the
@@ -367,3 +369,54 @@ a new icon (logo on base). Install the mod into your profile (Tools > Install Mo
 Errors say what to load when there's no game data, or when the shirts or their textures aren't in
 the loaded `.map`/`.farc`. Tests: `tests/ChileShirtFromGameData.java`, `tests/GuiCustomShirt.java`
 (stand-in data from `tests/MakeChileShirtFixture.java`, kept outside the repo).
+
+## Custom Material
+
+`File > New > From Template > Custom Material...`: a Popit material (a `PRIMITIVE_MATERIAL` plan, in Materials) with your
+texture and physics.
+
+**In the dialog:** name, description and author; **Texture** (PNG, JPG or .tex; it becomes the diffuse texture of the
+material, and the Popit icon unless you pick an **Icon**); **Base material**; **Physics**.
+
+**What a real PS4 material looks like** (checked against a real LBP3 PS4 Basic Wood material mod, plan g31701):
+
+| Part | Real value |
+| --- | --- |
+| Plan | `gamedata/plans/palettes/palette_primitives_372.plan`, revision 0x397, compression 7, type PRIMITIVE_MATERIAL, location and category key 3325975096 |
+| Thing | BODY, POS, GENERATED_MESH, SHAPE (no group): a 200x200 square shape, thickness 90, mass depth 1, bevel size 10, flags 7 |
+| References | all by hash: gmat, bevel (g10790 `general_rounded.bev`), .mat (g10717 `base_wood.mat`), icon |
+| gmat | `gamedata_orbis/gmat/proc_base_wood.gmat` (g10811), revision 0x19c03f9, **10 compiled PS4 shaders**; slot 0 = diffuse (DXT1, flags 0x2) wired to output port 0; slot 1 = bump (DXT5, flags 0x3) wired to port 3; specular = diffuse x a constant |
+| .mat | 71 bytes, revision 0x132: traction 1, density 2, bounce 0.3, friction 0.8 / 1.8, sound WOOD |
+
+**Base material (where the PS4 shader comes from).** Toolkit can't compile a PS4 shader, so the gmat is always a copy:
+
+* **Your game's Basic Wood material** (default): `material-wood.mod`, built from your own game data by
+  Tools > Templates > Build Template Bases from My Game Files (or on the spot with game data loaded). The plan's Thing is
+  kept as it is.
+* **A material .mod / .bin**: any mod holding a material plan (for example a Basic Wood you exported from your game).
+* **A .gmat file**: an ORBIS gmat with a compiled shader; a plan in the real layout is generated around it (no bevel).
+* **Basic**: a generated diffuse-only gmat with **no compiled shader**. It shows in Toolkit's viewer and is fine for testing,
+  but it won't render properly in LBP3 on PS4.
+
+The copied gmat keeps its shaders byte for byte; slot 0 points at your texture and, with **Flat surface** (default), slot 1
+at a flat normal map (untick to copy the base's own bump map; that is a game texture, so don't share such a mod).
+
+**Physics.** Always a `.mat` row of its own (new GUID, referenced by hash), never a game file overridden:
+
+* **A preset:** Wood is exactly the real `base_wood.mat`; Cardboard, Sponge, Polystyrene / Foam, Metal, Glass, Stone,
+  Concrete, Rubber and Dissolve are **approximations** (Toolkit can't read values it doesn't have), flagged as such. Tick
+  *use the game's own .mat* to copy the real `base_<name>.mat` from your loaded game data instead (as a new row).
+  Dark Matter and Sticker Panel depend on shape settings that aren't verified, so use the game's own .mat for those.
+* **The game's own .mat:** any `.mat` in your loaded game data.
+* **A .mat file:** used as it is (checked to be a readable .mat).
+* **Custom physics:** friction, rolling friction, bounciness, density, traction, sound, grabbable, destructible (breakable),
+  dissolves, collidable go into the .mat; **stickable** and **movable (static)** are fields of the plan's shape, which the real
+  0x397 plan can't hold, so choosing them stores the plan at the newer PS4 plan revision (not tested in game).
+* **Same as the base:** the base mod's own .mat.
+
+Output: plan, gmat, diffuse texture, flat bump texture, .mat (and a separate icon only if it differs from the texture), all
+under `custom/materials/<name>/`. It's a new item: install the mod into a profile to get it in the Popit's Materials.
+**Not tested in game**: the layout is checked against the real material, the shader is the game's own, but nobody has
+run a generated material on a PS4 yet. Test: `tests/GuiCustomMaterialTemplate.java` (synthetic data; with a real material
+mod as an argument or in `TOOLKIT_ATBR_MATERIAL_SAMPLE` it also checks the layout, the base build and that no retail row is
+copied unchanged; it skips that without the file, and nothing from it is committed).

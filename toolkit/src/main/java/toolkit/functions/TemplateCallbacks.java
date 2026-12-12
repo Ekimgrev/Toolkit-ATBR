@@ -123,6 +123,32 @@ public final class TemplateCallbacks
             result.warnings().isEmpty() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
     }
 
+    /** File &gt; New &gt; From Template &gt; Custom Material: a Popit material with your texture and physics. */
+    public static void customMaterial()
+    {
+        TemplateCatalog catalog = catalog();
+        if (catalog == null) return;
+        toolkit.windows.CustomMaterialPanel panel = new toolkit.windows.CustomMaterialPanel();
+        JScrollPane scroll = new JScrollPane(panel);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.setPreferredSize(new Dimension(panel.getPreferredSize().width + 30, Math.min(640, panel.getPreferredSize().height + 24)));
+        toolkit.templates.CustomMaterial.Request request;
+        while (true)
+        {
+            int choice = JOptionPane.showConfirmDialog(Toolkit.INSTANCE, scroll, toolkit.windows.CustomMaterialPanel.TITLE,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (choice != JOptionPane.OK_OPTION) return;
+            try { request = panel.toRequest(); break; }
+            catch (IllegalArgumentException ex) { error(ex.getMessage()); }
+        }
+        request.catalog = catalog;
+        File output = askOutput(request.details.title);
+        if (output == null) return;
+        final toolkit.templates.CustomMaterial.Request finished = request;
+        run(() -> toolkit.templates.CustomMaterial.build(finished), output);
+    }
+
     /** Tools &gt; Templates &gt; Build Template Bases from My Game Files. */
     public static void buildBases()
     {
