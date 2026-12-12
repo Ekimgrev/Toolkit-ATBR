@@ -356,6 +356,9 @@ public class Toolkit extends javax.swing.JFrame
             "Retarget a Mixamo .fbx/.glb animation onto Sackboy and save it as an .anim file " +
             "(only Mixamo animations for Sackboy are guaranteed to work)",
             e -> toolkit.functions.AnimationImportCallbacks.toFile()));
+        this.toolsMenu.add(menuItem("Export Music Sequencer to MIDI...", "exportMusicSequencerMidi",
+            "Pick a .plan, .bin or .mod with a Music Sequencer and save it as a MIDI file (.mid)",
+            e -> toolkit.functions.MusicSequencerCallbacks.exportFromFile()));
         this.toolsMenu.add(menuItem("Stop External Edits", "stopExternalEdits",
             "Stop re-importing textures you opened with Edit in External Editor",
             e -> toolkit.functions.ExternalEdit.stopAllAction()));
@@ -1021,6 +1024,12 @@ public class Toolkit extends javax.swing.JFrame
                     case PLAN:
                     {
                         this.exportGroup.add(this.exportBackupGroup);
+                        Swing.createMenuItem(
+                            "Music Sequencer to MIDI (.mid)...",
+                            "Export the Music Sequencer(s) and instruments in this plan or level as a MIDI file " +
+                            "(tempo, board position, chained notes; LBP instrument IDs kept in the track names)",
+                            e -> toolkit.functions.MusicSequencerCallbacks.exportSelected(),
+                            this.exportGroup).setName("exportMusicSequencerMidi");
                         break;
                     }
                     case VOIP_RECORDING:
