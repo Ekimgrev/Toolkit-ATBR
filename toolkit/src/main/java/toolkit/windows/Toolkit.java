@@ -283,6 +283,9 @@ public class Toolkit extends javax.swing.JFrame
         fromTemplate.add(menuItem("Custom Material...", null,
             "A texture and physics (a preset, the game's own .mat, a .mat file or your own settings) become a Popit material",
             e -> TemplateCallbacks.customMaterial()));
+        fromTemplate.add(menuItem("Custom Animation Tweaker...", null,
+            "A Mixamo .fbx / .glb (retargeted onto Sackboy) or an .anim becomes an Animation Tweaker that plays it",
+            e -> TemplateCallbacks.customAnimationTweaker()));
         this.menuFileMenu.addSeparator();
         this.menuFileMenu.add(fromTemplate);
     }

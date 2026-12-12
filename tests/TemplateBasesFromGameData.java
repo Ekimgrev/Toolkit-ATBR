@@ -43,7 +43,7 @@ public class TemplateBasesFromGameData
         Path work = Files.createTempDirectory("bases-test");
         System.setProperty(TemplateBases.PROPERTY, work.resolve("bases").toString());
         TemplateCatalog catalog = TemplateCatalog.load();
-        check(catalog.retailBases.size() == 4, "templates.json lists 4 retail bases");
+        check(catalog.retailBases.size() == 5, "templates.json lists 5 retail bases");
 
         // 1. Without game data: a clear message, no crash.
         ResourceSystem.reset();

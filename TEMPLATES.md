@@ -21,7 +21,8 @@ See also [MODEL_IMPORT.md](MODEL_IMPORT.md) for the importer itself.
 
 **File > New > From Template**, then **Sticker...**, **Model...**, **Magic Mouth...**, **Moon Song...** or
 **Custom Shirt (LBP Loves Chile)...** (see [below](#custom-shirt-lbp-loves-chile)) or
-**Custom Material...** (see [below](#custom-material)).
+**Custom Material...** (see [below](#custom-material)) or
+**Custom Animation Tweaker...** (see [below](#custom-animation-tweaker)).
 
 * **Sticker**: pick a PNG/JPG, then fill in title, description, author (a PSN-style ID)
   and the texture size (512 by default, like the retail sticker). Tick **New sticker with
@@ -73,6 +74,7 @@ ship them; it rips them from the game data you load, by the GUIDs in `templates.
 | `sandwich-object.mod` | g597915 `obj_sandwich.plan` | mesh g274124, gmat g274120 | Model (object), `sandwich` material |
 | `sticker-egg.mod` | g600701 `stick_egg.plan` | texture g199328 | Sticker |
 | `material-wood.mod` | g31701 `palette_primitives_372.plan` (Basic Wood) | gmat g10811, .mat g10717, bevel g10790 | Custom Material |
+| `animation-tweaker.mod` | g231773 (the game's Animation Tweaker) | nothing else required | Custom Animation Tweaker |
 
 Each is built like **Export > Mod (hashinate)**: the plan and everything it references that's
 in your loaded data, with dependencies turned into hashes. Built from the same game data, the
@@ -420,3 +422,49 @@ under `custom/materials/<name>/`. It's a new item: install the mod into a profil
 run a generated material on a PS4 yet. Test: `tests/GuiCustomMaterialTemplate.java` (synthetic data; with a real material
 mod as an argument or in `TOOLKIT_ATBR_MATERIAL_SAMPLE` it also checks the layout, the base build and that no retail row is
 copied unchanged; it skips that without the file, and nothing from it is committed).
+
+## Custom Animation Tweaker
+
+`File > New > From Template > Custom Animation Tweaker...`: an Animation Tweaker (the LBP3 gadget that plays an animation on
+Sackboy) that plays your animation.
+
+> **Only Mixamo animations for Sackboy are guaranteed to work.** LBP3's other characters (OddSock, Toggle and Swoop) aren't
+> humanoid, so Mixamo's humanoid animations are only retargeted onto Sackboy. Other rigs are matched by bone-name guesses
+> (best effort). The dialog shows this warning whenever the source is an .fbx / .glb.
+
+**In the dialog:** name, description and author; an optional **Icon** (PNG, JPG or .tex; blank keeps the base's);
+**Animation source**: a **Mixamo .fbx / .glb** (binary FBX or .glb/.gltf, retargeted onto Sackboy with the importer from
+Import Animation: FPS, Loop, In place, Hip motion scale, **Bone Mapping...** for the mapping table and its saved presets) or
+**an .anim file** you already have; an optional **Target skeleton** (blank uses the base's own .anim, so no separate skeleton
+file is needed); **Keep the base animation's face (morph) rest pose**; the **Base Animation Tweaker**; and **Playback**:
+speed, blend time, start / end (0 to 1 of the clip), loop playback and restart when switched off.
+
+**What a real PS4 Animation Tweaker looks like** (checked against a real LBP3 PS4 Animation Tweaker saved as a user object):
+
+| Part | Real value |
+| --- | --- |
+| Rows | icon `.tex`, the `.anim` and the `.plan`, all referenced by hash |
+| Plan | revision 0x21803f9, compression 7, type USER_OBJECT; 5 Things |
+| Thing 0 | SWITCH (microchip), GROUP (plan g231773, creator Sumo_Digital), MICROCHIP, SEQUENCER (animation sequencer), ANIMATION_TWEAK; plan GUID g231773 |
+| Others | a circuit-board SWITCH child and 3 GROUP Things |
+| ANIMATION_TWEAK | `anim` (by hash), animSpeed 1, animBlendTime 0.258, animLoop, animStart 0 / animEnd 1, animResetOnInactive, animToOverride 46, tweakMeshFile / cachedMeshFile g1087, containerType 6 |
+| .anim | revision 0x37b, compression 7: 43 bones (Sackboy's Bip01 rig plus zip and face bones), 29 face morphs, 30 fps |
+
+**Base Animation Tweaker:**
+
+* **Your game's Animation Tweaker** (default when built or when game data is loaded): `animation-tweaker.mod`, built from
+  your own game data (plan g231773) by Tools > Templates > Build Template Bases from My Game Files.
+* **An Animation Tweaker .mod / .bin**: any mod holding a plan with an animation tweak part (for example one you saved
+  from your profile).
+
+The base's Things are kept as they are (microchip, sequencer, switches, groups); only the tweak part's `anim` is pointed, by
+hash, at the new animation, and the playback fields are written (the play position is reset to the start). A Mixamo
+animation is retargeted onto the base's own .anim (Sackboy's 43 bones), keeping the base's face morph rest weights unless you
+untick that. An .anim from disk is used byte for byte (with a warning if its bones differ from the base's).
+
+Output: the `.anim`, the `.plan` and the icon (yours, or the base's copied) under `custom/animation_tweakers/<name>/`, each with
+a **new GUID**, so no game file is overridden and nothing points at the base's animation. Install the mod into a profile and
+find it in your Popit. **Not tested in game**: the plan is checked against a real Animation Tweaker, but nobody has placed a
+generated one on a PS4 yet. Test: `tests/GuiCustomAnimationTweakerTemplate.java` (synthetic base, .fbx, .glb and .anim
+always; the private real tweaker and Mixamo file under `/workspace/anim-debug/` when present, skipped otherwise; nothing from
+them is committed).

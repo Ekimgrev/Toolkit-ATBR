@@ -126,6 +126,12 @@
         10717,
         10790
       ]
+    },
+    {
+      "file": "animation-tweaker.mod",
+      "name": "Animation Tweaker (the game's Animation Tweaker plan)",
+      "plan": 231773,
+      "requires": []
     }
   ]
 }
