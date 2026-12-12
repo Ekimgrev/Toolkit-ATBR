@@ -1,4 +1,5 @@
 import cwlib.enums.Part;
+import cwlib.types.databases.FileDBRow;
 import cwlib.enums.ResourceType;
 import cwlib.structs.instrument.Note;
 import cwlib.structs.things.Thing;
@@ -8,6 +9,14 @@ import cwlib.structs.things.parts.PMicrochip;
 import cwlib.structs.things.parts.PSequencer;
 import cwlib.types.data.GUID;
 import cwlib.types.data.ResourceDescriptor;
+import cwlib.resources.RPlan;
+import cwlib.types.swing.FileNode;
+import javax.swing.tree.TreePath;
+import javax.swing.*;
+import java.awt.Component;
+import java.awt.EventQueue;
+import toolkit.windows.Toolkit;
+import configurations.Config;
 import toolkit.utilities.music.DrumKitMapper;
 import toolkit.utilities.music.MusicSequencerMidiExport;
 import cwlib.resources.RInstrument;
@@ -29,11 +38,122 @@ import java.util.*;
 public class GuiMusicSequencerMidiExport
 {
     static int failures = 0;
+    static final java.io.PrintStream OUT = System.out;
     static final File PRIVATE = new File("/workspace/music-debug/sequencer.bin");
+
+
+    // ---- right-click menu only on plans with a Music Sequencer
+    static byte[] planBytes(Thing... things) throws Exception
+    {
+        RPlan plan = new RPlan(new Revision(0x021803f9, 0x4d5a, 0x000c), (byte) 0, things, (cwlib.structs.inventory.InventoryItemDetails) null);
+        return SerializedResource.compress(plan.build(new Revision(0x021803f9, 0x4d5a, 0x000c), (byte) 0));
+    }
+
+    static FileNode find(FileNode n, String name)
+    {
+        if (n.getEntry() != null && name.equals(n.getEntry().getName())) return n;
+        for (int i = 0; i < n.getChildCount(); i++) { FileNode f = find((FileNode) n.getChildAt(i), name); if (f != null) return f; }
+        return null;
+    }
+
+    static boolean menuHasMidi(Toolkit tk, FileNode node) throws Exception
+    {
+        JTree tree = node.getSource().getTree();
+        EventQueue.invokeAndWait(() ->
+        {
+            TreePath path = new TreePath(node.getPath());
+            tree.expandPath(path.getParentPath());
+            tree.setSelectionPath(path);
+        });
+        Thread.sleep(800);
+        boolean[] has = new boolean[1];
+        EventQueue.invokeAndWait(() ->
+        {
+            java.lang.reflect.Field sel;
+            try { sel = Toolkit.class.getDeclaredField("isTreeRowSelected"); } catch (Exception ex) { throw new RuntimeException(ex); }
+            sel.setAccessible(true);
+            try { sel.setBoolean(tk, true); } catch (Exception ex) { throw new RuntimeException(ex); }
+            tk.generateEntryContext2(tree);
+            try { has[0] = findItem(tk) != null; } catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+        return has[0];
+    }
+
+    static JMenuItem findItem(Toolkit tk) throws Exception
+    {
+        var f = Toolkit.class.getDeclaredField("entryContext");
+        f.setAccessible(true);
+        JPopupMenu menu = (JPopupMenu) f.get(tk);
+        return walk(menu.getComponents());
+    }
+
+    static JMenuItem walk(Component[] cs)
+    {
+        for (Component c : cs)
+        {
+            if (c instanceof JMenu m) { JMenuItem r = walk(m.getMenuComponents()); if (r != null) return r; }
+            else if (c instanceof JMenuItem i && i.getText() != null && i.getText().startsWith("Music Sequencer to MIDI")) return i;
+        }
+        return null;
+    }
+
+    static void guiChecks(String[] args) throws Exception
+    {
+        File work = java.nio.file.Files.createTempDirectory("gui-music").toFile();
+        File configDir = new File(work, "gui-config");
+        configDir.mkdirs();
+        Config.path = new File(configDir, "config.json").toPath();
+        Config.initialize();
+        Config.instance.useLegacyFileDialogue = true;
+        Config.instance.showWelcome = false;
+
+        Thing plain = new Thing(1);
+        Thing seq = new Thing(1);
+        PSequencer ps = new PSequencer(); ps.tempo = 120; ps.musicSequencer = true;
+        seq.setPart(Part.SEQUENCER, ps);
+        Thing anim = new Thing(1);
+        PSequencer pa = new PSequencer(); pa.animationSequencer = true; anim.setPart(Part.SEQUENCER, pa);
+        Mod mod = new Mod();
+        mod.add("plain.plan", planBytes(plain), new GUID(5001));
+        mod.add("music.plan", planBytes(seq, instrument(2, 129084, note(0, 60, 96, true))), new GUID(5002));
+        mod.add("animation-sequencer.plan", planBytes(anim), new GUID(5003));
+        mod.add("broken.plan", new byte[] { 1, 2, 3, 4, 5 }, new GUID(5004));
+        File modFile = new File(work, "plans.mod");
+        mod.save(modFile);
+
+        cwlib.singleton.ResourceSystem.GUI_MODE = true;
+        EventQueue.invokeAndWait(() -> new Toolkit().run(new String[0]).setVisible(true));
+        Toolkit tk = Toolkit.INSTANCE;
+        Mod[] loaded = new Mod[1];
+        EventQueue.invokeAndWait(() -> { loaded[0] = toolkit.functions.ModCallbacks.loadMod(modFile); tk.addTab(loaded[0]); tk.updateWorkspace(); });
+        Thread.sleep(500);
+        FileNode root = loaded[0].getRoot();
+        FileNode nPlain = find(root, "plain.plan"), nMusic = find(root, "music.plan"),
+            nAnim = find(root, "animation-sequencer.plan"), nBroken = find(root, "broken.plan");
+        check(nPlain != null && nMusic != null, "gui: test plans in the tree");
+        check(!MusicSequencerMidiExport.hasMusicSequencer(nPlain.getEntry()), "detect: plain plan -> false");
+        check(MusicSequencerMidiExport.hasMusicSequencer(nMusic.getEntry()), "detect: music sequencer plan -> true");
+        check(!MusicSequencerMidiExport.hasMusicSequencer(nAnim.getEntry()), "detect: animation sequencer only -> false");
+        check(!MusicSequencerMidiExport.hasMusicSequencer(nBroken.getEntry()), "detect: broken plan -> false, no exception");
+        check(!menuHasMidi(tk, nPlain), "menu: plain plan has no Music Sequencer to MIDI");
+        check(menuHasMidi(tk, nMusic), "menu: music sequencer plan has Music Sequencer to MIDI");
+        check(!menuHasMidi(tk, nAnim), "menu: animation sequencer plan has no Music Sequencer to MIDI");
+        check(!menuHasMidi(tk, nBroken), "menu: broken plan has no Music Sequencer to MIDI and no error");
+        if (PRIVATE.isFile())
+        {
+            Mod[] pm = new Mod[1];
+            EventQueue.invokeAndWait(() -> { pm[0] = toolkit.functions.ModCallbacks.loadMod(PRIVATE); tk.addTab(pm[0]); tk.updateWorkspace(); });
+            Thread.sleep(500);
+            FileNode pn = null;
+            for (FileDBRow row : pm[0]) if (row.getPath().endsWith(".plan")) pn = find(pm[0].getRoot(), row.getName());
+            check(pn != null && menuHasMidi(tk, pn), "menu: sequencer.bin's plan has Music Sequencer to MIDI");
+        }
+    }
+
 
     static void check(boolean ok, String what)
     {
-        System.out.println((ok ? "PASS " : "FAIL ") + what);
+        OUT.println((ok ? "PASS " : "FAIL ") + what);
         if (!ok) failures++;
     }
 
@@ -122,8 +242,11 @@ public class GuiMusicSequencerMidiExport
         return sb.toString();
     }
 
+    static String[] ARGS;
+
     public static void main(String[] args) throws Exception
     {
+        ARGS = args;
         // ---- synthetic sequencer: closed board, 2 rows, chained/glide note, a drum kit, overlap of same pitch
         Thing seq = new Thing(1);
         PSequencer ps = new PSequencer();
@@ -144,7 +267,7 @@ public class GuiMusicSequencerMidiExport
         Thing loose = instrument(7, 129085, note(0, 50, 96, true));
 
         MusicSequencerMidiExport.Result r = MusicSequencerMidiExport.export(
-            new ArrayList<>(List.of(seq, chip.circuitBoardThing, sine, sine2, kit, overlap, loose)), "synthetic", null);
+            new ArrayList<>(java.util.List.of(seq, chip.circuitBoardThing, sine, sine2, kit, overlap, loose)), "synthetic", null);
         Sequence s = MidiSystem.getSequence(new ByteArrayInputStream(r.toBytes()));
         MidiFileFormat fmt = MidiSystem.getMidiFileFormat(new ByteArrayInputStream(r.toBytes()));
         long[] sc = scan(s);
@@ -205,7 +328,7 @@ public class GuiMusicSequencerMidiExport
             PMicrochip ck = new PMicrochip(); ck.name = "kit"; ck.circuitBoardThing = new Thing(22);
             ck.components = new CompactComponent[] { comp(kitT, 1, -1, 1.4667f) };
             seqK.setPart(Part.MICROCHIP, ck);
-            MusicSequencerMidiExport.Result kr = MusicSequencerMidiExport.export(new ArrayList<>(List.of(seqK, ck.circuitBoardThing, kitT)), "kit", mod);
+            MusicSequencerMidiExport.Result kr = MusicSequencerMidiExport.export(new ArrayList<>(java.util.List.of(seqK, ck.circuitBoardThing, kitT)), "kit", mod);
             DrumKitMapper.Result dm = kr.drumMaps.get("g950");
             System.out.println("kit map: " + (dm == null ? null : dm.notes.keySet() + " -> " + dm.notes.values().stream().map(e -> e.gmNote + "/" + e.family).toList()) + " warnings=" + kr.warnings);
             check(dm != null, "rinst: kit loaded from the mod");
@@ -226,7 +349,7 @@ public class GuiMusicSequencerMidiExport
                     if (t.get(i).getMessage() instanceof ShortMessage m && m.getCommand() == ShortMessage.NOTE_ON && m.getData2() > 0 && m.getChannel() == 9) chNotes.add(m.getData1());
                     if (t.get(i).getMessage() instanceof MetaMessage mm && mm.getType() == 1) marks.append(new String(mm.getData())).append('\n');
                 }
-            check(chNotes.equals(new TreeSet<>(List.of(3, 36, 38, 40, 41))), "rinst: channel 10 notes in the MIDI " + chNotes);
+            check(chNotes.equals(new TreeSet<>(java.util.List.of(3, 36, 38, 40, 41))), "rinst: channel 10 notes in the MIDI " + chNotes);
             check(marks.toString().contains("lbp:drummap id=g950 lbp=24 gm=36") && marks.toString().contains("lbp:drumkit id=g950 splits=[87,84,60,48,36,30,24,12,0]"),
                 "rinst: drum remap table written as text events");
             // no databases: falls back to the LBP numbers with a warning
@@ -236,7 +359,7 @@ public class GuiMusicSequencerMidiExport
             PMicrochip cb = new PMicrochip(); cb.name = "kit2"; cb.circuitBoardThing = new Thing(25);
             cb.components = new CompactComponent[] { comp(kitB, 1, -1, 1.4667f) };
             seqB.setPart(Part.MICROCHIP, cb);
-            MusicSequencerMidiExport.Result nr = MusicSequencerMidiExport.export(new ArrayList<>(List.of(seqB, cb.circuitBoardThing, kitB)), "kit2", null);
+            MusicSequencerMidiExport.Result nr = MusicSequencerMidiExport.export(new ArrayList<>(java.util.List.of(seqB, cb.circuitBoardThing, kitB)), "kit2", null);
             DrumKitMapper.Result fb = nr.drumMaps.get("g148321");
             check(fb != null && fb.builtIn && fb.map(12) == 36 && fb.map(24) == 38 && fb.map(40) == 42 && fb.map(31) == 37 && nr.warnings.stream().anyMatch(w -> w.contains("standard LBP drum layout")),
                 "rinst: without the .rinst the standard LBP drum layout is used, with a warning");
@@ -244,7 +367,7 @@ public class GuiMusicSequencerMidiExport
 
         try
         {
-            MusicSequencerMidiExport.export(new ArrayList<>(List.of(new Thing(9))), "empty", null);
+            MusicSequencerMidiExport.export(new ArrayList<>(java.util.List.of(new Thing(9))), "empty", null);
             check(false, "no music: error");
         }
         catch (MusicSequencerMidiExport.NoMusicException ex) { check(true, "no music: clean error (" + ex.getMessage() + ")"); }
@@ -279,9 +402,11 @@ public class GuiMusicSequencerMidiExport
                 "private: channel 10 uses only GM notes 36/38/42/44");
             check(pr.seconds() > 10 && pr.seconds() <= 3360 / 52.5 * 4 * 60 / 240 + 1, "private: duration within the board");
         }
-        else System.out.println("SKIP private sequencer (not on disk)");
+        else OUT.println("SKIP private sequencer (not on disk)");
 
-        System.out.println(failures == 0 ? "ALL PASS" : failures + " FAILURE(S)");
+        try { guiChecks(args); } catch (Throwable tt) { tt.printStackTrace(OUT); check(false, "gui checks ran"); }
+
+        OUT.println(failures == 0 ? "ALL PASS" : failures + " FAILURE(S)");
         System.exit(failures == 0 ? 0 : 1);
     }
 }

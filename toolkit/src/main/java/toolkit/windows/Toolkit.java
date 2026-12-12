@@ -1024,6 +1024,8 @@ public class Toolkit extends javax.swing.JFrame
                     case PLAN:
                     {
                         this.exportGroup.add(this.exportBackupGroup);
+                        // Only for plans / levels that actually contain a Music Sequencer or instruments.
+                        if (toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry))
                         Swing.createMenuItem(
                             "Music Sequencer to MIDI (.mid)...",
                             "Export the Music Sequencer(s) and instruments in this plan or level as a MIDI file " +

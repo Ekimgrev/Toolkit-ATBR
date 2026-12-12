@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Music Sequencer to MIDI (Format 1).
@@ -123,6 +124,48 @@ public final class MusicSequencerMidiExport
     }
 
     // ------------------------------------------------------------------ loading
+
+
+    private static final Map<String, Boolean> DETECTED = new ConcurrentHashMap<>();
+
+    /**
+     * Whether an entry is (or contains) a Music Sequencer or instruments: for the right-click menu. Uses the loaded
+     * resource when there is one, else extracts and parses the entry; the answer is cached by content hash.
+     * Never throws: anything unreadable counts as "no music".
+     */
+    public static boolean hasMusicSequencer(FileEntry entry)
+    {
+        try
+        {
+            if (entry == null) return false;
+            String key = entry.getSHA1() == null ? null : entry.getSHA1().toString();
+            if (key != null)
+            {
+                Boolean cached = DETECTED.get(key);
+                if (cached != null) return cached;
+            }
+            List<Thing> things = null;
+            Object loaded = entry.getInfo() == null ? null : entry.getInfo().getResource();
+            if (loaded != null) things = thingsOf(loaded);
+            if (things == null)
+            {
+                byte[] data = null;
+                try { data = ResourceSystem.extract(entry); } catch (Throwable ignored) { }
+                if (data == null && entry.getSource() != null)
+                {
+                    try { data = entry.getSource().extract(entry.getSHA1()); } catch (Throwable ignored) { }
+                }
+                if (data != null) things = thingsOf(data);
+            }
+            boolean result = hasMusic(things);
+            if (key != null) DETECTED.put(key, result);
+            return result;
+        }
+        catch (Throwable ex)
+        {
+            return false;
+        }
+    }
 
     /** Things of a serialized plan or level, or null when it's neither. */
     public static List<Thing> thingsOf(byte[] data)
