@@ -31,6 +31,8 @@ public final class InstrumentNames
         public SHA1 sha1;
         public boolean drums;
         public int gmProgram;
+        /** The .rinst's database row when it was found. */
+        public FileEntry entry;
     }
 
     /** Built-in names by GUID (LBP2/LBP3 music sequencer instruments). */
@@ -91,6 +93,7 @@ public final class InstrumentNames
             }
             catch (Throwable ignored) { }
         }
+        info.entry = entry;
         if (entry != null)
         {
             info.path = entry.getPath();

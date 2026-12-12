@@ -89,6 +89,8 @@ public final class MusicSequencerMidiExport
         /** Instrument ID (g123 or h...) to friendly name. */
         public final LinkedHashMap<String, String> instruments = new LinkedHashMap<>();
         public final List<String> warnings = new ArrayList<>();
+        /** Drum kit instrument ID to its .rinst based GM drum remap. */
+        public final LinkedHashMap<String, DrumKitMapper.Result> drumMaps = new LinkedHashMap<>();
 
         public double seconds() { return lastTick / (double) PPQ * 60.0 / bpm; }
 
@@ -208,6 +210,7 @@ public final class MusicSequencerMidiExport
         final InstrumentNames.Info info;
         final List<Placement> placements = new ArrayList<>();
         int channel;
+        DrumKitMapper.Result drumMap;
         Lane(String key, String id, InstrumentNames.Info info) { this.key = key; this.id = id; this.info = info; this.name = info.name; }
     }
 
@@ -272,6 +275,26 @@ public final class MusicSequencerMidiExport
         if (groups.isEmpty())
             throw new NoMusicException("No Music Sequencer or instruments in " + (name == null ? "this resource" : name) + ".");
         if (result.sequencers == 1 || result.name.isEmpty()) result.name = groupNames.get(0);
+
+        // Drum kits: remap each kit's notes onto GM percussion from its .rinst, once per kit for the whole song.
+        Map<String, InstrumentNames.Info> kitInfo = new LinkedHashMap<>();
+        Map<String, Set<Integer>> kitNotes = new LinkedHashMap<>();
+        for (List<Lane> lanes : groups)
+            for (Lane lane : lanes)
+            {
+                if (!lane.info.drums) continue;
+                kitInfo.putIfAbsent(lane.id, lane.info);
+                Set<Integer> ys = kitNotes.computeIfAbsent(lane.id, k -> new java.util.TreeSet<>());
+                for (Placement p : lane.placements)
+                    for (Note n : p.instrument.notes) ys.add(n.y & 0x7f);
+            }
+        for (Map.Entry<String, InstrumentNames.Info> k : kitInfo.entrySet())
+        {
+            DrumKitMapper.Result map = DrumKitMapper.forInstrument(k.getValue(), source, kitNotes.get(k.getKey()), result.warnings);
+            if (map != null) result.drumMaps.put(k.getKey(), map);
+        }
+        for (List<Lane> lanes : groups)
+            for (Lane lane : lanes) lane.drumMap = result.drumMaps.get(lane.id);
 
         // Channels: drums on 10 (index 9), the rest round robin over the other 15.
         int next = 0;
@@ -386,7 +409,12 @@ public final class MusicSequencerMidiExport
         meta(track, 0, 0x04, lane.name);
         meta(track, 0, 0x01, "lbp:instrument id=" + lane.id + (lane.info.path != null ? " path=" + lane.info.path : "")
             + " row=" + rowNumber);
-        if (lane.info.drums)
+        if (lane.info.drums && lane.drumMap != null)
+        {
+            meta(track, 0, 0x01, "lbp:drum kit - notes remapped to General MIDI percussion (channel 10) from the .rinst's samples; lbp:drummap lines give LBP note to GM note");
+            for (String m : DrumKitMapper.markers(lane.drumMap)) meta(track, 0, 0x01, m);
+        }
+        else if (lane.info.drums)
             meta(track, 0, 0x01, "lbp:drum kit - pitches are the kit's own LBP note numbers, not General MIDI drums");
         else
             shortMsg(track, 0, ShortMessage.PROGRAM_CHANGE, ch, lane.info.gmProgram, 0);
@@ -421,7 +449,7 @@ public final class MusicSequencerMidiExport
                 pts.sort(Comparator.comparingLong(Point::tick));
                 long off = pts.get(pts.size() - 1).tick + (lastTrip ? TICKS_PER_TRIPLET : TICKS_PER_STEP);
                 Point first = pts.get(0);
-                notes.add(new MidiNote(first.tick, off, first.pitch, clamp(first.volume, 1, 127), pts));
+                notes.add(new MidiNote(first.tick, off, gmPitch(lane, first.pitch), clamp(first.volume, 1, 127), pts));
                 for (Point q : pts) if (q.pitch != first.pitch) bends = true;
                 chain.clear();
                 trip.clear();
@@ -432,7 +460,7 @@ public final class MusicSequencerMidiExport
                 chain.sort(Comparator.comparingLong(Point::tick));
                 Point first = chain.get(0);
                 notes.add(new MidiNote(first.tick, chain.get(chain.size() - 1).tick + TICKS_PER_STEP,
-                    first.pitch, clamp(first.volume, 1, 127), new ArrayList<>(chain)));
+                    gmPitch(lane, first.pitch), clamp(first.volume, 1, 127), new ArrayList<>(chain)));
                 result.warnings.add("An unterminated note in " + lane.name + " was closed after its last point.");
             }
         }
@@ -519,6 +547,8 @@ public final class MusicSequencerMidiExport
     }
 
     // ------------------------------------------------------------------ MIDI helpers
+
+    private static int gmPitch(Lane lane, int pitch) { return lane.drumMap == null ? pitch : lane.drumMap.map(pitch); }
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 

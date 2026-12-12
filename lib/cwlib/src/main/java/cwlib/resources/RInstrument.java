@@ -13,7 +13,7 @@ import cwlib.structs.instrument.Sample;
 
 public class RInstrument implements Resource
 {
-    public static final int BASE_ALLOCATION_SIZE = 0x200;
+    public static final int BASE_ALLOCATION_SIZE = 0x400;
 
     public static final int MAX_SAMPLES = 0x8;
     public static final int MAX_PARAMS = 0x1b;

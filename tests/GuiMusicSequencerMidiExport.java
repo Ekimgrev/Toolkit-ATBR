@@ -8,7 +8,12 @@ import cwlib.structs.things.parts.PMicrochip;
 import cwlib.structs.things.parts.PSequencer;
 import cwlib.types.data.GUID;
 import cwlib.types.data.ResourceDescriptor;
+import toolkit.utilities.music.DrumKitMapper;
 import toolkit.utilities.music.MusicSequencerMidiExport;
+import cwlib.resources.RInstrument;
+import cwlib.types.SerializedResource;
+import cwlib.types.data.Revision;
+import cwlib.types.mods.Mod;
 
 import javax.sound.midi.*;
 import java.io.ByteArrayInputStream;
@@ -165,16 +170,77 @@ public class GuiMusicSequencerMidiExport
                     long tk = t.get(i).getTick();
                     if (m.getCommand() == ShortMessage.NOTE_ON && m.getData1() == 62 && tk == 768) at768 = true;
                     if (m.getCommand() == ShortMessage.NOTE_ON && m.getData1() == 60 && tk == 0) firstAt0 = true;
-                    if (m.getCommand() == ShortMessage.NOTE_ON && m.getData1() == 36 && m.getChannel() == 9) drumCh9 = true;
+                    if (m.getCommand() == ShortMessage.NOTE_ON && m.getData1() == 42 && m.getChannel() == 9) drumCh9 = true;
                     if (m.getCommand() == ShortMessage.PITCH_BEND && m.getData2() != 64) bend = true;
                     if (m.getCommand() == ShortMessage.NOTE_OFF && m.getData1() == 40 && bassOff < 0) bassOff = tk;
                 }
         check(firstAt0, "synthetic: column 1 starts at tick 0");
         check(at768, "synthetic: board X offset (column 3 = bar 3, tick 768)");
-        check(drumCh9, "synthetic: drum kit on channel 10");
+        check(drumCh9, "synthetic: drum kit on channel 10 (standard layout: LBP 36 hi-hat -> GM 42)");
         check(bend, "synthetic: chained pitch change exported as pitch bend");
         check(bassOff == 48, "synthetic: overlapping same pitch cut at the new note-on (tick " + bassOff + ")");
         check(r.lastTick == 768 + 24, "synthetic: duration ends at last note-off (" + r.lastTick + ")");
+
+        // ---- .rinst drum remapping (synthetic kit in an in-memory mod)
+        {
+            Mod mod = new Mod();
+            String base = "gamedata/audio/music/samples/test/";
+            String[] smp = { "silence.smp", "crash_1.smp", "tom_low.smp", "tom_high.smp", "snare_1.smp", "kick_1.smp", "snare_2.smp", "weird_thing.smp" };
+            RInstrument kitR = new RInstrument();
+            int[] splits = kitR.getSplitNotes();
+            int[] want = { 87, 84, 60, 48, 36, 30, 24, 12, 0 };
+            System.arraycopy(want, 0, splits, 0, 9);
+            for (int i = 0; i < 8; i++)
+            {
+                mod.add(base + smp[i], new byte[] { 1 }, new GUID(900 + i));
+                kitR.getSampleGUIDs()[i] = new GUID(900 + i);
+            }
+            mod.add("gamedata/audio/music/instruments/test/test_kit.rinst",
+                SerializedResource.compress(kitR.build(new Revision(0x272), (byte) 0)), new GUID(950));
+            // zone 6 [12,24) = snare_2, zone 5 [24,30) = kick_1, zone 4 [30,36) = snare_1, zone 3 [36,48) = tom_high, zone 7 [0,12) = weird
+            Thing kitT = instrument(20, 950, note(12, 12, 96, true), note(14, 24, 96, true), note(15, 31, 96, true),
+                note(16, 31, 96, true), note(17, 40, 96, true), note(18, 3, 96, true));
+            Thing seqK = new Thing(21);
+            PSequencer pk = new PSequencer(); pk.tempo = 120; pk.musicSequencer = true; seqK.setPart(Part.SEQUENCER, pk);
+            PMicrochip ck = new PMicrochip(); ck.name = "kit"; ck.circuitBoardThing = new Thing(22);
+            ck.components = new CompactComponent[] { comp(kitT, 1, -1, 1.4667f) };
+            seqK.setPart(Part.MICROCHIP, ck);
+            MusicSequencerMidiExport.Result kr = MusicSequencerMidiExport.export(new ArrayList<>(List.of(seqK, ck.circuitBoardThing, kitT)), "kit", mod);
+            DrumKitMapper.Result dm = kr.drumMaps.get("g950");
+            System.out.println("kit map: " + (dm == null ? null : dm.notes.keySet() + " -> " + dm.notes.values().stream().map(e -> e.gmNote + "/" + e.family).toList()) + " warnings=" + kr.warnings);
+            check(dm != null, "rinst: kit loaded from the mod");
+            check(DrumKitMapper.zoneOf(want, 12) == 6 && DrumKitMapper.zoneOf(want, 11) == 7 && DrumKitMapper.zoneOf(want, 87) == 0
+                && DrumKitMapper.zoneOf(want, 36) == 3 && DrumKitMapper.zoneOf(want, 35) == 4, "rinst: zones are [lower split, upper split), high to low");
+            check(dm != null && dm.map(12) == 38 && dm.map(31) == 40, "rinst: two snare zones -> 38 and 40 (distinct) " + (dm == null ? "" : dm.map(12) + "," + dm.map(31)));
+            check(dm != null && dm.map(24) == 36, "rinst: kick zone -> 36");
+                        check(dm != null && dm.map(31) != dm.map(12) && dm.map(40) != dm.map(31), "rinst: zones of one family stay distinct");
+            check(dm != null && dm.map(40) == 41, "rinst: tom zone -> 41");
+            check(dm != null && dm.map(3) == 3, "rinst: unknown sample name keeps its LBP note");
+            check(kr.warnings.stream().anyMatch(w -> w.contains("weird_thing")), "rinst: warning for the unknown sample");
+            Sequence ks = MidiSystem.getSequence(new ByteArrayInputStream(kr.toBytes()));
+            Set<Integer> chNotes = new TreeSet<>();
+            StringBuilder marks = new StringBuilder();
+            for (Track t : ks.getTracks())
+                for (int i = 0; i < t.size(); i++)
+                {
+                    if (t.get(i).getMessage() instanceof ShortMessage m && m.getCommand() == ShortMessage.NOTE_ON && m.getData2() > 0 && m.getChannel() == 9) chNotes.add(m.getData1());
+                    if (t.get(i).getMessage() instanceof MetaMessage mm && mm.getType() == 1) marks.append(new String(mm.getData())).append('\n');
+                }
+            check(chNotes.equals(new TreeSet<>(List.of(3, 36, 38, 40, 41))), "rinst: channel 10 notes in the MIDI " + chNotes);
+            check(marks.toString().contains("lbp:drummap id=g950 lbp=24 gm=36") && marks.toString().contains("lbp:drumkit id=g950 splits=[87,84,60,48,36,30,24,12,0]"),
+                "rinst: drum remap table written as text events");
+            // no databases: falls back to the LBP numbers with a warning
+            Thing kitB = instrument(23, 148321, note(12, 12, 96, true), note(14, 24, 96, true), note(16, 31, 96, true), note(18, 40, 96, true));
+            Thing seqB = new Thing(24);
+            seqB.setPart(Part.SEQUENCER, pk);
+            PMicrochip cb = new PMicrochip(); cb.name = "kit2"; cb.circuitBoardThing = new Thing(25);
+            cb.components = new CompactComponent[] { comp(kitB, 1, -1, 1.4667f) };
+            seqB.setPart(Part.MICROCHIP, cb);
+            MusicSequencerMidiExport.Result nr = MusicSequencerMidiExport.export(new ArrayList<>(List.of(seqB, cb.circuitBoardThing, kitB)), "kit2", null);
+            DrumKitMapper.Result fb = nr.drumMaps.get("g148321");
+            check(fb != null && fb.builtIn && fb.map(12) == 36 && fb.map(24) == 38 && fb.map(40) == 42 && fb.map(31) == 37 && nr.warnings.stream().anyMatch(w -> w.contains("standard LBP drum layout")),
+                "rinst: without the .rinst the standard LBP drum layout is used, with a warning");
+        }
 
         try
         {
@@ -202,6 +268,15 @@ public class GuiMusicSequencerMidiExport
             check(p[2] >= 0 && p[3] <= 127 && p[2] < p[3], "private: pitch range");
             check(pr.instruments.size() == 9 && pr.instruments.keySet().stream().allMatch(k -> k.startsWith("g")),
                 "private: 9 instrument GUIDs resolved through the mod " + pr.instruments.keySet());
+            DrumKitMapper.Result bm = pr.drumMaps.get("g148321");
+            check(bm != null && bm.map(12) == 36 && bm.map(24) == 38 && bm.map(36) == 42 && bm.map(40) == 44,
+                "private: baiyon_drums_1 -> kick 36, snare 38, hi-hats 42/44");
+            long[] drumCount = new long[128];
+            for (Track t : ps2.getTracks())
+                for (int i = 0; i < t.size(); i++)
+                    if (t.get(i).getMessage() instanceof ShortMessage m && m.getCommand() == ShortMessage.NOTE_ON && m.getData2() > 0 && m.getChannel() == 9) drumCount[m.getData1()]++;
+            check(drumCount[36] == 47 && drumCount[38] > 0 && drumCount[42] == 296 && drumCount[44] == 6 && drumCount[12] + drumCount[24] + drumCount[40] == 0,
+                "private: channel 10 uses only GM notes 36/38/42/44");
             check(pr.seconds() > 10 && pr.seconds() <= 3360 / 52.5 * 4 * 60 / 240 + 1, "private: duration within the board");
         }
         else System.out.println("SKIP private sequencer (not on disk)");
