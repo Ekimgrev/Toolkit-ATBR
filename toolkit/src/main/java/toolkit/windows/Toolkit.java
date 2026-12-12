@@ -1031,6 +1031,19 @@ public class Toolkit extends javax.swing.JFrame
                     }
                     this.entryContext.add(this.externalEditContext);
                 }
+                if (canEditFields(type, info))
+                {
+                    if (this.editFieldsContext == null)
+                    {
+                        this.editFieldsContext = new JMenuItem("Advanced Plan Editor…");
+                        this.editFieldsContext.setName("advancedPlanEditor");
+                        this.editFieldsContext.setToolTipText("Opens every field of this resource (a plan, mesh, material...) as a tree you can edit, " +
+                            "with a description of what the parts and fields mean. Saves like Replace > JSON, without exporting and importing JSON");
+                        this.editFieldsContext.addActionListener(e -> toolkit.windows.utilities.FieldTreeDialog.open(this,
+                            ResourceSystem.getSelected().getEntry()));
+                    }
+                    this.entryContext.add(this.editFieldsContext);
+                }
                 this.entryContext.add(this.replaceGroup);
                 this.replaceImageContext.setVisible(type == ResourceType.TEXTURE || type == ResourceType.GTF_TEXTURE);
                 this.replaceDecompressedContext.setVisible(isCompressed && type != ResourceType.STATIC_MESH);
@@ -3805,6 +3818,16 @@ public class Toolkit extends javax.swing.JFrame
         if (wrapper != null)
             FileIO.write(wrapper.toJSON(), file.getAbsolutePath());
     }// GEN-LAST:event_exportJSONContextActionPerformed
+
+    private JMenuItem editFieldsContext;
+
+    /** Whether Advanced Plan Editor applies: a loaded binary resource that Export > JSON / Replace > JSON handle. */
+    private static boolean canEditFields(ResourceType type, ResourceInfo info)
+    {
+        return info != null && info.getResource() != null && info.getMethod() == SerializationType.BINARY
+               && type != ResourceType.INVALID && type != ResourceType.STREAMING_CHUNK && type != ResourceType.TRANSLATION
+               && type != ResourceType.TEXTURE && type != ResourceType.GTF_TEXTURE && type != ResourceType.VOIP_RECORDING;
+    }
 
     private byte[] loadWrappedResource()
     {
