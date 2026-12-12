@@ -345,6 +345,10 @@ public class Toolkit extends javax.swing.JFrame
             "Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
             "right-click a mesh > View Model to open one from here",
             e -> toolkit.functions.ViewModel.openEmpty()));
+        this.toolsMenu.add(menuItem("Animation Viewer...", "animationViewer",
+            "Open the 3D animation skeleton preview and load an .anim file from disk (Open .anim...); " +
+            "right-click an .anim > Preview Animation... to open one from here",
+            e -> toolkit.functions.AnimationPreviewCallbacks.openViewer()));
         this.toolsMenu.add(menuItem("VoIP Clip Converter...", "voipConverter",
             "Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop",
             e -> toolkit.functions.VoipCallbacks.convert()));
@@ -886,6 +890,16 @@ public class Toolkit extends javax.swing.JFrame
                         }
                     }
 
+                    break;
+                }
+                case ANIMATION:
+                {
+                    Swing.createMenuItem(
+                        "Preview Animation...",
+                        "Play this animation as a 3D skeleton: orbit, zoom, play/pause, step frames, scrub, " +
+                        "speed, loop and bone labels",
+                        e -> toolkit.functions.AnimationPreviewCallbacks.previewSelected(),
+                        this.entryContext).setName("previewAnimation");
                     break;
                 }
                 case SLOT_LIST:

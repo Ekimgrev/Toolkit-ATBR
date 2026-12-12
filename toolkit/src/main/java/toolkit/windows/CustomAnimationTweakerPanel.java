@@ -38,6 +38,7 @@ public final class CustomAnimationTweakerPanel extends JPanel
         keepFace = new JCheckBox("Keep the base animation's face (morph) rest pose", true);
     private final JSpinner hipScale = new JSpinner(new SpinnerNumberModel(1.0, 0.0, 10.0, 0.05));
     private final JButton mappingButton = new JButton("Bone Mapping...");
+    private final JButton previewButton = new JButton("Preview...");
     private final JSpinner speed = new JSpinner(new SpinnerNumberModel(1.0, 0.0, 10.0, 0.05)),
         blend = new JSpinner(new SpinnerNumberModel(0.25, 0.0, 10.0, 0.05)),
         start = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 1.0, 0.05)),
@@ -102,7 +103,7 @@ public final class CustomAnimationTweakerPanel extends JPanel
         opts.add(label("FPS", fps)); opts.add(fps); opts.add(loop); opts.add(inPlace); opts.add(label("Hip motion scale", hipScale)); opts.add(hipScale);
         row = line(row, "Import options", opts, null);
         JPanel map = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        map.add(mappingButton); map.add(mappingStatus);
+        map.add(mappingButton); map.add(previewButton); map.add(mappingStatus);
         row = line(row, "", map, null);
         row = line(row, "", keepFace, null);
         row = line(row, "Base Animation Tweaker", base, null);
@@ -132,6 +133,10 @@ public final class CustomAnimationTweakerPanel extends JPanel
             public void changedUpdate(javax.swing.event.DocumentEvent e) { }
         });
         mappingButton.addActionListener(e -> editMapping());
+        previewButton.setName("catPreview");
+        tip(previewButton, "Play the chosen animation as a 3D skeleton before making the .mod: an .anim as it is, or the " +
+            ".fbx / .glb retargeted onto Sackboy with the current settings (in memory, nothing is saved)");
+        previewButton.addActionListener(e -> preview());
         TemplateBases.Spec spec = spec();
         boolean available = spec != null && (TemplateBases.find(spec) != null || TemplateBases.gameDataLoaded());
         base.setSelectedItem(available ? CustomAnimationTweaker.BaseKind.RETAIL : CustomAnimationTweaker.BaseKind.MOD);
@@ -194,11 +199,36 @@ public final class CustomAnimationTweakerPanel extends JPanel
         }
     }
 
+    /** The animation Preview... shows: made in memory from the form (throws with a message for the user). */
+    public cwlib.resources.RAnimation previewAnimation() throws IOException
+    {
+        return CustomAnimationTweaker.previewAnimation(toRequest(true));
+    }
+
+    /** Preview...: opens the 3D skeleton preview of the chosen animation; null (after a message) when it can't. */
+    public AnimationPreviewDialog preview()
+    {
+        try
+        {
+            cwlib.resources.RAnimation anim = previewAnimation();
+            return AnimationPreviewDialog.open(SwingUtilities.getWindowAncestor(this), new File(animation.getText().trim()).getName() +
+                " (preview, not saved)", anim);
+        }
+        catch (Exception ex)
+        {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), TITLE, JOptionPane.ERROR_MESSAGE);
+            return null;
+        }
+    }
+
     public String getWarningText() { return warning.isVisible() ? CustomAnimationTweaker.WARNING_TEXT : ""; }
     public void setMapping(Map<String, String> mapping) { this.mapping = mapping == null ? null : new LinkedHashMap<>(mapping); updateMapping(); }
 
     /** The request the form describes; throws IllegalArgumentException with a message for the user. */
-    public CustomAnimationTweaker.Request toRequest()
+    public CustomAnimationTweaker.Request toRequest() { return toRequest(false); }
+
+    /** forPreview: an .anim preview doesn't need the base, so a missing base file isn't an error. */
+    private CustomAnimationTweaker.Request toRequest(boolean forPreview)
     {
         CustomAnimationTweaker.Request request = new CustomAnimationTweaker.Request();
         request.details = new ModTemplates.Details(title.getText(), description.getText(), author.getText());
@@ -222,8 +252,9 @@ public final class CustomAnimationTweakerPanel extends JPanel
         request.base = (CustomAnimationTweaker.BaseKind) base.getSelectedItem();
         if (request.base == CustomAnimationTweaker.BaseKind.MOD)
         {
-            if (baseFile.getText().isBlank()) throw new IllegalArgumentException("Pick the base Animation Tweaker .mod / .bin.");
-            request.baseFile = new File(baseFile.getText().trim());
+            if (!baseFile.getText().isBlank()) request.baseFile = new File(baseFile.getText().trim());
+            else if (!(forPreview && (request.source == CustomAnimationTweaker.SourceKind.ANIM || request.skeletonFile != null)))
+                throw new IllegalArgumentException("Pick the base Animation Tweaker .mod / .bin.");
         }
         request.speed = ((Number) speed.getValue()).floatValue();
         request.blendTime = ((Number) blend.getValue()).floatValue();

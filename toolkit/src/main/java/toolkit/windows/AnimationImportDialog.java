@@ -45,6 +45,7 @@ public final class AnimationImportDialog extends JDialog
     private final JComboBox<String> presets = new JComboBox<>();
     private final JLabel summary = new JLabel(" ");
     private final JButton importButton = new JButton("Import");
+    private final JButton previewButton = new JButton("Preview...");
 
     private SourceRig source;
     private TargetSkeleton target;
@@ -134,8 +135,12 @@ public final class AnimationImportDialog extends JDialog
         cancel.setToolTipText("Close without importing");
         cancel.addActionListener(e -> { result = null; dispose(); });
         importButton.addActionListener(e -> tryRun(() -> { result = runImport(); dispose(); }));
+        previewButton.setName("animPreview");
+        previewButton.setToolTipText("Retarget with the current settings in memory (nothing is saved) and play the result " +
+            "as a 3D skeleton, to check the retarget before importing");
+        previewButton.addActionListener(e -> tryRun(this::preview));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(importButton); buttons.add(cancel);
+        buttons.add(previewButton); buttons.add(importButton); buttons.add(cancel);
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -152,9 +157,15 @@ public final class AnimationImportDialog extends JDialog
     public void loadSource(File file) throws Exception
     {
         String n = file.getName().toLowerCase(Locale.ROOT);
-        source = n.endsWith(".fbx") ? FbxAnimationReader.read(Files.readAllBytes(file.toPath()))
-                                    : GltfAnimationReader.read(file.toPath());
-        sourceField.setText(file.getName());
+        setSource(n.endsWith(".fbx") ? FbxAnimationReader.read(Files.readAllBytes(file.toPath()))
+                                     : GltfAnimationReader.read(file.toPath()), file.getName());
+    }
+
+    /** Uses an already-read source rig (label is shown as the animation file). */
+    public void setSource(SourceRig rig, String label)
+    {
+        source = rig;
+        sourceField.setText(label);
         clip.removeAllItems();
         for (SourceRig.Clip cl : source.clips) clip.addItem(cl);
         clip.setEnabled(source.clips.size() > 1);
@@ -243,6 +254,14 @@ public final class AnimationImportDialog extends JDialog
         o.inPlace = inPlace.isSelected();
         o.hipScale = ((Number) hipScale.getValue()).doubleValue();
         return AnimationRetargeter.retarget(source, target, getMapping(), o);
+    }
+
+    /** Preview...: retargets in memory with the current settings and opens the skeleton preview. Writes nothing. */
+    public AnimationPreviewDialog preview()
+    {
+        AnimationRetargeter.Result r = runImport();
+        return AnimationPreviewDialog.open(this, (sourceField.getText().isBlank() ? "retarget" : sourceField.getText()) +
+            " (retarget preview, not saved)", r.animation);
     }
 
     public AnimationRetargeter.Result getResult() { return result; }

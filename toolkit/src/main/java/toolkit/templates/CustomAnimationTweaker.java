@@ -263,6 +263,50 @@ public final class CustomAnimationTweaker
 
     // ------------------------------------------------------------------ build
 
+    /** Retargets the request's source rig onto the target with its mapping and import options. */
+    static AnimationRetargeter.Result retarget(Request request, SourceRig rig, Target target)
+    {
+        Set<String> targetNames = new LinkedHashSet<>(Arrays.asList(target.skeleton().names));
+        LinkedHashMap<String, String> mapping = BoneMapping.auto(rig.names(), targetNames);
+        if (request.mapping != null)
+            for (Map.Entry<String, String> e : request.mapping.entrySet())
+                if (mapping.containsKey(e.getKey())) mapping.put(e.getKey(), e.getValue());
+        AnimationRetargeter.Options options = new AnimationRetargeter.Options();
+        options.clip = Math.max(0, Math.min(request.clip, Math.max(0, rig.clips.size() - 1)));
+        options.fps = request.fps > 0 ? request.fps : Math.max(1, Math.min(120, target.skeleton().fps));
+        options.loop = request.loop;
+        options.inPlace = request.inPlace;
+        options.hipScale = request.hipScale;
+        return AnimationRetargeter.retarget(rig, target.skeleton(), mapping, options);
+    }
+
+    /**
+     * The animation the request would put in the tweaker, made in memory for the Preview... button
+     * (the .anim as it is, or the .fbx / .glb retargeted onto the skeleton). Nothing is written.
+     */
+    public static RAnimation previewAnimation(Request request) throws IOException
+    {
+        if (request.animationFile == null) throw new IllegalArgumentException("Pick the animation (.fbx / .glb, or .anim).");
+        if (!request.animationFile.isFile()) throw new IllegalArgumentException(request.animationFile + " doesn't exist.");
+        if (request.source == SourceKind.IMPORT)
+        {
+            Target target = target(request, request.skeletonFile != null ? null : loadBase(request));
+            RAnimation animation = retarget(request, readSource(request.animationFile), target).animation;
+            checkFinite(animation);
+            return animation;
+        }
+        try
+        {
+            SerializedResource res = new SerializedResource(Files.readAllBytes(request.animationFile.toPath()));
+            if (res.getResourceType() != ResourceType.ANIMATION) throw new IllegalArgumentException("it's a " + res.getResourceType());
+            return res.loadResource(RAnimation.class);
+        }
+        catch (Exception ex)
+        {
+            throw new IllegalArgumentException(request.animationFile.getName() + " isn't an .anim Toolkit can read (" + ex.getMessage() + ").");
+        }
+    }
+
     public static ModTemplates.Output build(Request request) throws IOException
     {
         if (request.animationFile == null) throw new IllegalArgumentException("Pick the animation (.fbx / .glb, or .anim).");
@@ -288,18 +332,7 @@ public final class CustomAnimationTweaker
             Target target = target(request, base);
             SourceRig rig = readSource(request.animationFile);
             boolean mixamo = BoneMapping.isMixamo(rig.names());
-            Set<String> targetNames = new LinkedHashSet<>(Arrays.asList(target.skeleton().names));
-            LinkedHashMap<String, String> mapping = BoneMapping.auto(rig.names(), targetNames);
-            if (request.mapping != null)
-                for (Map.Entry<String, String> e : request.mapping.entrySet())
-                    if (mapping.containsKey(e.getKey())) mapping.put(e.getKey(), e.getValue());
-            AnimationRetargeter.Options options = new AnimationRetargeter.Options();
-            options.clip = Math.max(0, Math.min(request.clip, Math.max(0, rig.clips.size() - 1)));
-            options.fps = request.fps > 0 ? request.fps : Math.max(1, Math.min(120, target.skeleton().fps));
-            options.loop = request.loop;
-            options.inPlace = request.inPlace;
-            options.hipScale = request.hipScale;
-            AnimationRetargeter.Result result = AnimationRetargeter.retarget(rig, target.skeleton(), mapping, options);
+            AnimationRetargeter.Result result = retarget(request, rig, target);
             animation = result.animation;
             if (request.keepFaceMorphs && base.animation != null && base.animation.morphCount > 0 &&
                 base.animation.bones.length == animation.bones.length)
