@@ -116,7 +116,7 @@ public class MolViewerFrame extends JFrame
         this.status.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
 
         JPanel content = new JPanel(new BorderLayout());
-        JLabel experimental = new JLabel("\u26A0 3D viewing is experimental: models, materials and textures may not look exactly like they do in-game.");
+        JLabel experimental = new JLabel("\u26A0 Note: In-game shaders aren't included in this preview, so lighting and materials may look different in LBP.");
         experimental.setName("experimentalWarning");
         experimental.setOpaque(true);
         experimental.setBackground(new Color(255, 236, 179));

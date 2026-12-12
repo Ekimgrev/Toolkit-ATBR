@@ -356,9 +356,12 @@ public class Toolkit extends javax.swing.JFrame
             "Retarget a Mixamo .fbx/.glb animation onto Sackboy and save it as an .anim file " +
             "(only Mixamo animations for Sackboy are guaranteed to work)",
             e -> toolkit.functions.AnimationImportCallbacks.toFile()));
-        this.toolsMenu.add(menuItem("Export Music Sequencer to MIDI...", "exportMusicSequencerMidi",
-            "Pick a .plan, .bin or .mod with a Music Sequencer and save it as a MIDI file (.mid)",
-            e -> toolkit.functions.MusicSequencerCallbacks.exportFromFile()));
+        // Experimental: only shown with File > Settings > Enable Experimental Features.
+        this.exportMusicSequencerMidiTools = menuItem("Export Music Sequencer to MIDI...", "exportMusicSequencerMidi",
+            "Pick a .plan, .bin or .mod with a Music Sequencer and save it as a MIDI file (.mid) (experimental)",
+            e -> toolkit.functions.MusicSequencerCallbacks.exportFromFile());
+        this.toolsMenu.add(this.exportMusicSequencerMidiTools);
+        this.updateExperimentalVisibility();
         this.toolsMenu.add(menuItem("Stop External Edits", "stopExternalEdits",
             "Stop re-importing textures you opened with Edit in External Editor",
             e -> toolkit.functions.ExternalEdit.stopAllAction()));
@@ -1024,8 +1027,10 @@ public class Toolkit extends javax.swing.JFrame
                     case PLAN:
                     {
                         this.exportGroup.add(this.exportBackupGroup);
-                        // Only for plans / levels that actually contain a Music Sequencer or instruments.
-                        if (toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry))
+                        // Experimental (File > Settings > Enable Experimental Features), and only for plans /
+                        // levels that actually contain a Music Sequencer or instruments.
+                        if (Config.instance != null && Config.instance.enableExperimentalFeatures &&
+                            toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry))
                         Swing.createMenuItem(
                             "Music Sequencer to MIDI (.mid)...",
                             "Export the Music Sequencer(s) and instruments in this plan or level as a MIDI file " +
@@ -3991,9 +3996,19 @@ public class Toolkit extends javax.swing.JFrame
         ResourceSystem.replace(ResourceSystem.getSelected().getEntry(), data);
     }// GEN-LAST:event_replaceJSONContextActionPerformed
 
+    private javax.swing.JMenuItem exportMusicSequencerMidiTools;
+
+    /** Shows experimental tools (Music Sequencer MIDI export) only when File > Settings > Enable Experimental Features is on. */
+    public void updateExperimentalVisibility()
+    {
+        if (this.exportMusicSequencerMidiTools != null)
+            this.exportMusicSequencerMidiTools.setVisible(Config.instance != null && Config.instance.enableExperimentalFeatures);
+    }
+
     private void manageSettingsActionPerformed(java.awt.event.ActionEvent evt)
     {// GEN-FIRST:event_manageSettingsActionPerformed
         new SettingsManager(this).setVisible(true);
+        this.updateExperimentalVisibility();
         Config.save();
     }// GEN-LAST:event_manageSettingsActionPerformed
 

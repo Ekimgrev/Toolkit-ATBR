@@ -157,7 +157,7 @@ uses the Toolkit's look.
 
 **File > Settings** holds the preferences, grouped under **General** (Debug Mode, Legacy File
 Dialogue, the delete/zero confirmations, Add to Archive on Copy, Show Welcome Popup on Startup),
-**Templates** (Review Plans Before Saving), **Replacing Resources** (what to do with references by
+**Templates** (Review Plans Before Saving), **Experimental** (Enable Experimental Features, off by default: shows unfinished tools such as Music Sequencer MIDI export), **Replacing Resources** (what to do with references by
 hash to a replaced resource: ask, always GUID or always hash; see below) and **External Editing** (the External Editor program,
 with Browse...). They're saved to `config.json` when the dialog closes. The old experimental
 **Enable 3D** option is gone; the MOL Viewer doesn't need it.

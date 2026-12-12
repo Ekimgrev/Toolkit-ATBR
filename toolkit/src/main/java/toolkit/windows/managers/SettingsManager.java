@@ -20,6 +20,7 @@ public class SettingsManager extends JDialog
     private final JCheckBox showWelcomeCheckbox = new JCheckBox("Show Welcome Popup on Startup");
     private final JCheckBox checkForUpdatesCheckbox = new JCheckBox("Check for Updates on Startup");
     private final JCheckBox reviewPlansCheckbox = new JCheckBox("Review Plans Before Saving");
+    private final JCheckBox experimentalCheckbox = new JCheckBox("Enable Experimental Features");
     private final JTextField externalEditorField = new JTextField(32);
     private final JButton browseEditorButton = new JButton("Browse...");
     private static final String[] GUID_MODES = { "Ask each time", "Always use GUID", "Always keep hash" };
@@ -76,6 +77,12 @@ public class SettingsManager extends JDialog
         c.gridy++;
         this.addOption(content, c, this.reviewPlansCheckbox,
             "After a template builds a mod, list its plans so you can edit their details before it's saved.");
+
+        content.add(section("Experimental"), c);
+        c.gridy++;
+        this.addOption(content, c, this.experimentalCheckbox,
+            "Show unfinished or experimental tools (such as Music Sequencer MIDI export). They may change or not " +
+            "work fully yet. Takes effect as soon as this dialog closes; no restart needed.");
 
         content.add(section("Replacing Resources"), c);
         c.gridy++;
@@ -151,6 +158,8 @@ public class SettingsManager extends JDialog
         this.showWelcomeCheckbox.setName("settingShowWelcome");
         this.checkForUpdatesCheckbox.setName("settingCheckForUpdates");
         this.reviewPlansCheckbox.setName("settingReviewPlans");
+        this.experimentalCheckbox.setName("settingExperimentalFeatures");
+        this.experimentalCheckbox.setToolTipText("Show unfinished or experimental tools (such as Music Sequencer MIDI export)");
         this.externalEditorField.setName("settingExternalEditor");
         this.browseEditorButton.setName("settingExternalEditorBrowse");
         String editorTip = "Program that Edit in External Editor opens textures with; blank = your system's default image editor";
@@ -222,6 +231,7 @@ public class SettingsManager extends JDialog
         this.showWelcomeCheckbox.setSelected(config.showWelcome);
         this.checkForUpdatesCheckbox.setSelected(config.checkForUpdates);
         this.reviewPlansCheckbox.setSelected(config.reviewTemplatePlans);
+        this.experimentalCheckbox.setSelected(config.enableExperimentalFeatures);
         this.externalEditorField.setText(config.externalEditorPath == null ? "" : config.externalEditorPath);
         this.guidReferencesCombo.setSelectedIndex(Math.max(0, java.util.Arrays.asList(GUID_VALUES).indexOf(config.guidReferences)));
     }
@@ -239,9 +249,12 @@ public class SettingsManager extends JDialog
         config.showWelcome = this.showWelcomeCheckbox.isSelected();
         config.checkForUpdates = this.checkForUpdatesCheckbox.isSelected();
         config.reviewTemplatePlans = this.reviewPlansCheckbox.isSelected();
+        config.enableExperimentalFeatures = this.experimentalCheckbox.isSelected();
         config.externalEditorPath = this.externalEditorField.getText().trim();
         config.guidReferences = GUID_VALUES[Math.max(0, this.guidReferencesCombo.getSelectedIndex())];
         Config.save();
+        if (toolkit.windows.Toolkit.INSTANCE != null)
+            toolkit.windows.Toolkit.INSTANCE.updateExperimentalVisibility();
     }
 
     @Override

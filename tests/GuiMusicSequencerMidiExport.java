@@ -97,6 +97,46 @@ public class GuiMusicSequencerMidiExport
         return null;
     }
 
+    static boolean toolsMidiVisible(Toolkit tk) throws Exception
+    {
+        boolean[] v = new boolean[1];
+        EventQueue.invokeAndWait(() ->
+        {
+            for (int i = 0; i < tk.getJMenuBar().getMenuCount(); i++)
+            {
+                JMenu m = tk.getJMenuBar().getMenu(i);
+                if (m == null || !"Tools".equals(m.getText())) continue;
+                for (Component c : m.getMenuComponents())
+                    if (c instanceof JMenuItem it && "exportMusicSequencerMidi".equals(it.getName())) v[0] = it.isVisible();
+            }
+        });
+        return v[0];
+    }
+
+    /** Ticks/unticks File > Settings > Enable Experimental Features and closes the dialog with OK. */
+    static void setExperimentalViaSettings(boolean on) throws Exception
+    {
+        toolkit.windows.managers.SettingsManager[] dlg = new toolkit.windows.managers.SettingsManager[1];
+        EventQueue.invokeLater(() -> { dlg[0] = new toolkit.windows.managers.SettingsManager(Toolkit.INSTANCE); dlg[0].setVisible(true); });
+        JCheckBox[] box = new JCheckBox[1];
+        JButton[] ok = new JButton[1];
+        for (int tries = 0; tries < 40 && dlg[0] == null; tries++) Thread.sleep(100);
+        Thread.sleep(500);
+        EventQueue.invokeAndWait(() -> { box[0] = (JCheckBox) findNamed(dlg[0], "settingExperimentalFeatures"); ok[0] = (JButton) findNamed(dlg[0], "settingsOk"); });
+        check(box[0] != null && "Enable Experimental Features".equals(box[0].getText()), "experimental: Settings has the Enable Experimental Features checkbox");
+        if (box[0] == null || ok[0] == null) return;
+        EventQueue.invokeAndWait(() -> { box[0].setSelected(on); ok[0].doClick(); });
+        Thread.sleep(300);
+    }
+
+    static Component findNamed(Component c, String name)
+    {
+        if (c == null) return null;
+        if (name.equals(c.getName())) return c;
+        if (c instanceof java.awt.Container k) for (Component ch : k.getComponents()) { Component f = findNamed(ch, name); if (f != null) return f; }
+        return null;
+    }
+
     static void guiChecks(String[] args) throws Exception
     {
         File work = java.nio.file.Files.createTempDirectory("gui-music").toFile();
@@ -135,6 +175,15 @@ public class GuiMusicSequencerMidiExport
         check(MusicSequencerMidiExport.hasMusicSequencer(nMusic.getEntry()), "detect: music sequencer plan -> true");
         check(!MusicSequencerMidiExport.hasMusicSequencer(nAnim.getEntry()), "detect: animation sequencer only -> false");
         check(!MusicSequencerMidiExport.hasMusicSequencer(nBroken.getEntry()), "detect: broken plan -> false, no exception");
+        // Experimental gating: off by default, so both MIDI export entries are hidden.
+        check(!Config.instance.enableExperimentalFeatures, "experimental: off by default");
+        check(!toolsMidiVisible(tk), "experimental off: Tools > Export Music Sequencer to MIDI... is hidden");
+        check(!menuHasMidi(tk, nMusic), "experimental off: music sequencer plan has no right-click Music Sequencer to MIDI");
+        check(!menuHasMidi(tk, nPlain), "experimental off: plain plan has no right-click Music Sequencer to MIDI");
+        setExperimentalViaSettings(true);
+        check(Config.instance.enableExperimentalFeatures, "experimental: Settings toggle turns it on");
+        check(java.nio.file.Files.readString(Config.path).contains("\"enableExperimentalFeatures\": true"), "experimental: saved in config.json");
+        check(toolsMidiVisible(tk), "experimental on: Tools > Export Music Sequencer to MIDI... is shown");
         check(!menuHasMidi(tk, nPlain), "menu: plain plan has no Music Sequencer to MIDI");
         check(menuHasMidi(tk, nMusic), "menu: music sequencer plan has Music Sequencer to MIDI");
         check(!menuHasMidi(tk, nAnim), "menu: animation sequencer plan has no Music Sequencer to MIDI");

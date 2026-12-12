@@ -57,6 +57,8 @@ public class GuiToolsMenu
         {
             for (Component c : tools[0].getMenuComponents())
             {
+                // Experimental items are hidden by default.
+                if (!c.isVisible() && c instanceof JMenuItem hi && "exportMusicSequencerMidi".equals(hi.getName())) continue;
                 if (c instanceof JPopupMenu.Separator) top.add("-");
                 else if (c instanceof JMenu sub)
                 {
@@ -75,7 +77,7 @@ public class GuiToolsMenu
         subs.forEach((k, v) -> OUT.println("    " + k + ": " + v));
 
         check(top.equals(List.of("Install Mod(s)", "Quick Hash Folder...", "Level Backup to Level File...", "-",
-                "MOL Viewer...", "Animation Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Export Music Sequencer to MIDI...", "Stop External Edits", "-",
+                "MOL Viewer...", "Animation Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
                 "> Archives", "> File Utilities", "> Database & Dependencies", "> Templates", "-", "> Developer")),
             "Tools has the expected sections");
         check(subs.get("Archives").equals(List.of("FARC Integrity Check...", "Merge Archives...", "Swap FAR4 Endianness (PS3/PS4)...")),
@@ -94,6 +96,16 @@ public class GuiToolsMenu
         check(!doubled, "No doubled separator");
         check(new HashSet<>(all).size() == all.size(), "No label appears twice in Tools");
         check(top.stream().filter(t -> !t.equals("-")).count() <= 14, "Tools has at most 14 top-level entries");
+        check(!top.contains("Export Music Sequencer to MIDI..."), "Experimental Music Sequencer MIDI export is hidden by default");
+        EventQueue.invokeAndWait(() -> { Config.instance.enableExperimentalFeatures = true; tk.updateExperimentalVisibility(); });
+        boolean[] shown = new boolean[1];
+        EventQueue.invokeAndWait(() ->
+        {
+            for (Component c : tools[0].getMenuComponents())
+                if (c instanceof JMenuItem it && "Export Music Sequencer to MIDI...".equals(it.getText())) shown[0] = it.isVisible();
+        });
+        check(shown[0], "Experimental Music Sequencer MIDI export shows when Enable Experimental Features is on");
+        EventQueue.invokeAndWait(() -> { Config.instance.enableExperimentalFeatures = false; tk.updateExperimentalVisibility(); });
         List<String> noTip = new ArrayList<>();
         EventQueue.invokeAndWait(() -> missingTips(tools[0], noTip));
         check(noTip.isEmpty(), "Every Tools item has a tooltip" + (noTip.isEmpty() ? "" : ": missing " + noTip));
