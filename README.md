@@ -76,6 +76,10 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
 - **Install Mod(s)** puts items and slots back exactly as they were, using the mod's
   `inventory.json`.
 
+**Mod platform** ([MOD_PLATFORM.md](MOD_PLATFORM.md))
+- A mod's `config.json` records whether it is a PS3, PS4 or Vita mod; set it in **Mod > Edit...**
+  (with a **Detect** button), and it is filled in on save when the files clearly show it.
+
 **Quality of life** ([QOL.md](QOL.md))
 - **Tools > Quick Hash Folder...**: pack every plan in a folder into one hash-referenced mod.
 - **Edit > Find by GUID...** (Ctrl+G): jump to an entry by GUID (`1022588`, `g1022588`, `0xF9A7C`).

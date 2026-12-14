@@ -2,6 +2,8 @@ package toolkit.windows.managers;
 
 import cwlib.types.mods.Mod;
 import cwlib.types.mods.ModInfo;
+import cwlib.types.mods.ModPlatform;
+import cwlib.types.mods.ModPlatformDetector;
 import cwlib.util.Images;
 import toolkit.utilities.FileChooser;
 import toolkit.windows.Toolkit;
@@ -15,6 +17,10 @@ import java.io.IOException;
 public class ModManager extends javax.swing.JDialog
 {
     private final Mod mod;
+
+    static final String PLATFORM_TIP = "Which console this mod's files were made for: PS3, PS4 or Vita. Saved in the mod's config.json "
+        + "(older Toolkits ignore it). Unknown is filled in automatically when the mod is saved if its files clearly belong "
+        + "to one console; a platform you pick is never changed.";
 
     public ModManager(Mod mod, boolean modal)
     {
@@ -32,6 +38,10 @@ public class ModManager extends javax.swing.JDialog
         String[] version = config.version.split("[.]");
         major.setValue(Integer.valueOf(version[0]));
         minor.setValue(Integer.valueOf(version[1]));
+        platform.setSelectedItem(config.getPlatform());
+        platformStatus.setText(config.getPlatform() == ModPlatform.UNKNOWN
+            ? "Not set. Press Detect to check the mod's files, or pick the console."
+            : "");
 
         title.setText(config.title);
         creator.setText(config.author);
@@ -62,6 +72,10 @@ public class ModManager extends javax.swing.JDialog
         jLabel4 = new javax.swing.JLabel();
         jLabel5 = new javax.swing.JLabel();
         save = new javax.swing.JButton();
+        jLabel6 = new javax.swing.JLabel();
+        platform = new javax.swing.JComboBox<>(ModPlatform.values());
+        detectPlatform = new javax.swing.JButton();
+        platformStatus = new javax.swing.JTextArea();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
 
@@ -94,6 +108,27 @@ public class ModManager extends javax.swing.JDialog
         jLabel4.setText("Mod ID");
 
         jLabel5.setText("Mod Version");
+
+        jLabel6.setText("Platform");
+        jLabel6.setToolTipText(PLATFORM_TIP);
+        platform.setToolTipText(PLATFORM_TIP);
+        detectPlatform.setText("Detect");
+        detectPlatform.setToolTipText("Look at the mod's files and fill in the platform if they clearly belong to one console. "
+            + "Nothing is changed when it can't tell.");
+        detectPlatform.addActionListener(new java.awt.event.ActionListener()
+        {
+            public void actionPerformed(java.awt.event.ActionEvent evt)
+            {
+                detectPlatformActionPerformed(evt);
+            }
+        });
+        platformStatus.setEditable(false);
+        platformStatus.setFocusable(false);
+        platformStatus.setOpaque(false);
+        platformStatus.setLineWrap(true);
+        platformStatus.setWrapStyleWord(true);
+        platformStatus.setRows(3);
+        platformStatus.setFont(jLabel6.getFont());
 
         save.setText("Save");
         save.addActionListener(new java.awt.event.ActionListener()
@@ -147,7 +182,16 @@ public class ModManager extends javax.swing.JDialog
                                     .addComponent(description,
                                         javax.swing.GroupLayout.Alignment.LEADING,
                                         javax.swing.GroupLayout.PREFERRED_SIZE, 248,
-                                        javax.swing.GroupLayout.PREFERRED_SIZE)))
+                                        javax.swing.GroupLayout.PREFERRED_SIZE))
+                                .addGroup(layout.createSequentialGroup()
+                                    .addComponent(jLabel6)
+                                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                    .addComponent(platform, javax.swing.GroupLayout.PREFERRED_SIZE,
+                                        javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                    .addComponent(detectPlatform))
+                                .addComponent(platformStatus, javax.swing.GroupLayout.PREFERRED_SIZE, 248,
+                                    javax.swing.GroupLayout.PREFERRED_SIZE))
                             .addGap(0, 0, Short.MAX_VALUE))
                         .addComponent(save,
                             javax.swing.GroupLayout.DEFAULT_SIZE,
@@ -199,7 +243,16 @@ public class ModManager extends javax.swing.JDialog
                                     javax.swing.GroupLayout.DEFAULT_SIZE,
                                     javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addComponent(jLabel5))
-                            .addGap(15, 15, 15)))
+                            .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                            .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                                .addComponent(jLabel6)
+                                .addComponent(platform, javax.swing.GroupLayout.PREFERRED_SIZE,
+                                    javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addComponent(detectPlatform))
+                            .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                            .addComponent(platformStatus, javax.swing.GroupLayout.PREFERRED_SIZE,
+                                javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addGap(8, 8, 8)))
                     .addComponent(save)
                     .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE,
                         Short.MAX_VALUE))
@@ -217,10 +270,20 @@ public class ModManager extends javax.swing.JDialog
         config.title = title.getText();
         config.author = creator.getText();
         config.description = description.getText();
+        config.choosePlatform((ModPlatform) platform.getSelectedItem());
         mod.setHasChanges();
         System.out.println("Updated mod metadata!");
         dispose();
     }//GEN-LAST:event_saveActionPerformed
+
+    private void detectPlatformActionPerformed(java.awt.event.ActionEvent evt)
+    {
+        ModPlatformDetector.Result result = ModPlatformDetector.detect(mod);
+        // Only fill in when it's clear; otherwise leave the choice as it is.
+        if (result.platform() != ModPlatform.UNKNOWN)
+            platform.setSelectedItem(result.platform());
+        platformStatus.setText(result.summary());
+    }
 
     private void modIconMouseClicked(java.awt.event.MouseEvent evt)
     {//GEN-FIRST:event_modIconMouseClicked
@@ -243,6 +306,10 @@ public class ModManager extends javax.swing.JDialog
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
+    private javax.swing.JLabel jLabel6;
+    private javax.swing.JComboBox<ModPlatform> platform;
+    private javax.swing.JButton detectPlatform;
+    private javax.swing.JTextArea platformStatus;
     private javax.swing.JSpinner major;
     private javax.swing.JSpinner minor;
     private javax.swing.JTextField modID;

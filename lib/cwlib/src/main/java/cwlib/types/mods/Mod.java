@@ -85,6 +85,9 @@ public class Mod extends FileDB
             String config = FileIO.readString(configPath);
 
             this.config = GsonUtils.fromJSON(config, ModInfo.class);
+            // A missing field keeps its default; an unrecognized value comes back null.
+            if (this.config != null)
+                this.config.platform = ModPlatform.orUnknown(this.config.platform);
 
             Path iconPath = fileSystem.getPath("icon.png");
             if (Files.exists(iconPath))
@@ -361,6 +364,11 @@ public class Mod extends FileDB
         if (file == null) return false;
         if (!FileProtection.allowWrite(file))
             return false;
+
+        // Fill in the platform only when it is still Unknown and the data is unambiguous.
+        // Never throws and never changes a platform that was set.
+        try { ModPlatformDetector.fillIn(this); }
+        catch (Throwable ex) { System.err.println("Couldn't detect the mod's platform."); }
 
         byte[] serializedDatabase = this.build();
         byte[] serializedArchive = this.archive.build(false);
