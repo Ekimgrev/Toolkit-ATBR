@@ -347,6 +347,10 @@ public class Toolkit extends javax.swing.JFrame
             "Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
             "right-click a mesh > View Model to open one from here",
             e -> toolkit.functions.ViewModel.openEmpty()));
+        this.toolsMenu.add(menuItem("L# Logic Editor...", "lsharpEditor",
+            "Write logic as an L# script and compile it to LBP3 gates, timers, selectors and microchips, " +
+            "then export it as a PS4 plan mod (also a standalone program: executables.LSharp)",
+            e -> toolkit.lsharp.LSharpFrame.open(this)));
         this.toolsMenu.add(menuItem("Animation Viewer...", "animationViewer",
             "Open the 3D animation skeleton preview and load an .anim file from disk (Open .anim...); " +
             "right-click an .anim > Preview Animation... to open one from here",

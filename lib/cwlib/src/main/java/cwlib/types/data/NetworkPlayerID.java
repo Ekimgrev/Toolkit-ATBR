@@ -21,6 +21,17 @@ public class NetworkPlayerID implements Serializable
         this.handle = new NetworkOnlineID(psid);
     }
 
+    /**
+     * An ID with its platform/region data, eg. opt "a0usps4" and reserved {1} as a PS4 profile
+     * saves it (a bare ID leaves both zeroed).
+     */
+    public NetworkPlayerID(String psid, byte[] opt, byte[] reserved)
+    {
+        this.handle = new NetworkOnlineID(psid);
+        this.opt = java.util.Arrays.copyOf(opt, 8);
+        this.reserved = java.util.Arrays.copyOf(reserved, 8);
+    }
+
     @Override
     public void serialize(Serializer serializer)
     {
