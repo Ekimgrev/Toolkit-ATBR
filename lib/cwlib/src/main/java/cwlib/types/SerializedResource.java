@@ -10,7 +10,6 @@ import cwlib.io.streams.MemoryInputStream;
 import cwlib.io.streams.MemoryInputStream.SeekMode;
 import cwlib.io.streams.MemoryOutputStream;
 import cwlib.resources.RPlan;
-import cwlib.singleton.ResourceSystem;
 import cwlib.structs.staticmesh.StaticMeshInfo;
 import cwlib.structs.staticmesh.StaticPrimitive;
 import cwlib.structs.texture.CellGcmTexture;
@@ -23,10 +22,8 @@ import cwlib.util.Bytes;
 import cwlib.util.Compressor;
 import cwlib.util.Crypto;
 
-import java.awt.Toolkit;
 import java.util.HashSet;
 
-import javax.swing.JOptionPane;
 
 public class SerializedResource
 {

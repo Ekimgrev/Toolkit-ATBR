@@ -1,16 +1,11 @@
 package executables;
 
-import cwlib.types.mods.GameFiles;
 import cwlib.types.mods.GamePlanPack;
 import cwlib.types.mods.ModPlatform;
-import cwlib.util.FileIO;
 
 import java.io.File;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;

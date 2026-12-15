@@ -27,3 +27,21 @@ hs_err_pid*
 .vscode/
 .idea/
 testsave/
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.bak
+*.orig
+*.rej
+*.tmp
+
+# Local scratch, debug and feedback output (never commit private game data)
+/feedback/
+/*-debug/
+/scratch*/
+imgui.ini
+nb-configuration.xml
+*.png.tmp

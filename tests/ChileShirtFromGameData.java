@@ -1,5 +1,4 @@
 import cwlib.enums.InventoryObjectType;
-import cwlib.enums.ResourceType;
 import cwlib.resources.RPlan;
 import cwlib.resources.RTexture;
 import cwlib.singleton.ResourceSystem;

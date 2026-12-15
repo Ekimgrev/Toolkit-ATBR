@@ -21,7 +21,6 @@ import cwlib.types.swing.FileNode;
 import cwlib.util.Bytes;
 import cwlib.util.Resources;
 
-import java.awt.Toolkit;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;

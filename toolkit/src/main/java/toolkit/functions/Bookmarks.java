@@ -4,17 +4,13 @@ import configurations.Bookmark;
 import configurations.Config;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.swing.FileData;
-import cwlib.types.swing.FileModel;
 import cwlib.types.swing.FileNode;
-import cwlib.types.swing.SearchParameters;
-import cwlib.util.Nodes;
 import toolkit.windows.Toolkit;
 
 import javax.swing.*;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import javax.swing.tree.TreeNode;
-import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.io.File;
 import java.util.ArrayList;

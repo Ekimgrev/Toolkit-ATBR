@@ -1,6 +1,5 @@
 package toolkit.functions;
 
-import cwlib.enums.CompressionFlags;
 import cwlib.enums.ResourceType;
 import cwlib.io.imports.anim.AnimationRetargeter;
 import cwlib.io.imports.anim.TargetSkeleton;

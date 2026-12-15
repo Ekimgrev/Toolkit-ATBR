@@ -17,10 +17,8 @@ import cwlib.types.swing.FileNode;
 import toolkit.utilities.FileChooser;
 import toolkit.windows.Toolkit;
 
-import cwlib.types.data.ResourceDescriptor;
 import cwlib.types.data.SHA1;
 import cwlib.types.databases.FileDB;
-import cwlib.types.databases.FileDBRow;
 import cwlib.types.mods.Mod;
 import cwlib.types.swing.FileData;
 

@@ -1,13 +1,11 @@
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import configurations.Config;
 import cwlib.enums.AudioMaterial;
 import cwlib.enums.CollideType;
 import cwlib.enums.InventoryObjectType;
 import cwlib.enums.Part;
-import cwlib.io.Serializable;
 import cwlib.io.imports.MeshTexturer;
 import cwlib.io.imports.TextureEncoder;
 import cwlib.resources.RGfxMaterial;

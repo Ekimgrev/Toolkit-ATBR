@@ -1,6 +1,5 @@
 package toolkit.functions;
 
-import cwlib.enums.ResourceType;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.databases.FileEntry;
 import cwlib.types.swing.FileNode;

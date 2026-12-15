@@ -13,7 +13,6 @@ import cwlib.types.SerializedResource;
 import cwlib.types.archives.Fat;
 import cwlib.types.archives.FileArchive;
 import cwlib.types.archives.SaveArchive;
-import cwlib.types.data.ResourceDescriptor;
 import cwlib.types.data.SHA1;
 import cwlib.types.data.WrappedResource;
 import cwlib.util.Crypto;

@@ -5,7 +5,6 @@ import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.GUID;
 import cwlib.types.databases.FileDB;
-import cwlib.types.databases.FileDBRow;
 import cwlib.types.databases.FileEntry;
 
 import java.util.ArrayList;

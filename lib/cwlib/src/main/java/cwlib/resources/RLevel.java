@@ -12,7 +12,6 @@ import cwlib.enums.InventoryObjectType;
 import cwlib.enums.Part;
 import cwlib.enums.ResourceType;
 import cwlib.enums.SerializationType;
-import cwlib.enums.TriggerType;
 import cwlib.ex.SerializationException;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.GUID;
@@ -46,7 +45,6 @@ import cwlib.structs.things.parts.PPos;
 import cwlib.structs.things.parts.PRef;
 import cwlib.structs.things.parts.PScript;
 import cwlib.structs.things.parts.PSwitch;
-import cwlib.structs.things.parts.PTrigger;
 import cwlib.structs.things.parts.PWorld;
 
 public class RLevel implements Resource

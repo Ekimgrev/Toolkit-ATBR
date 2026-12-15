@@ -1,6 +1,5 @@
 import toolkit.functions.UpdateChecker;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermissions;

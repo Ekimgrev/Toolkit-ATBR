@@ -34,7 +34,6 @@ import cwlib.types.data.ResourceDescriptor;
 import cwlib.types.data.Revision;
 import cwlib.types.data.SHA1;
 import cwlib.types.databases.FileDBRow;
-import cwlib.types.databases.FileEntry;
 import cwlib.types.mods.Mod;
 import org.joml.Vector4f;
 import cwlib.util.UserGameFiles;

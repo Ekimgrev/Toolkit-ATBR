@@ -13,7 +13,6 @@ import cwlib.ex.SerializationException;
 import cwlib.io.Serializable;
 import cwlib.io.gson.ThingSerializer;
 import cwlib.io.serializer.Serializer;
-import cwlib.singleton.ResourceSystem;
 import cwlib.structs.things.parts.PGameplayData;
 import cwlib.structs.things.parts.PGroup;
 import cwlib.structs.things.parts.PJoint;

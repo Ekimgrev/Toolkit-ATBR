@@ -5,7 +5,6 @@ import cwlib.structs.things.components.Decoration;
 import cwlib.structs.things.components.decals.Decal;
 import cwlib.structs.things.parts.*;
 import cwlib.types.SerializedResource;
-import cwlib.singleton.ResourceSystem;
 import cwlib.types.data.GUID;
 import cwlib.types.databases.FileDB;
 import cwlib.types.databases.FileDBRow;

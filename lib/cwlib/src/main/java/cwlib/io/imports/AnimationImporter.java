@@ -3,7 +3,6 @@ package cwlib.io.imports;
 import cwlib.resources.RAnimation;
 import cwlib.structs.animation.AnimBone;
 import cwlib.types.SerializedResource;
-import cwlib.util.FileIO;
 import de.javagl.jgltf.model.*;
 import de.javagl.jgltf.model.AnimationModel.Channel;
 import de.javagl.jgltf.model.io.GltfModelReader;
@@ -116,11 +115,6 @@ public class AnimationImporter
             data[i] = v;
         }
         return data;
-    }
-
-    private String getAnimationName()
-    {
-        return this.animation.getName();
     }
 
     public RAnimation getAnimation()

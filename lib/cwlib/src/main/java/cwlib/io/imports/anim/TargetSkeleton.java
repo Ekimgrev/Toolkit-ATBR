@@ -10,7 +10,6 @@ import de.javagl.jgltf.model.SkinModel;
 import org.joml.*;
 
 import java.io.IOException;
-import java.lang.Math;
 import java.nio.file.Path;
 import java.util.*;
 

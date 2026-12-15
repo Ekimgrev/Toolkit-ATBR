@@ -1,7 +1,6 @@
 import java.io.File;
 import java.nio.file.Path;
 
-import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.WrappedResource;
 import cwlib.util.FileIO;

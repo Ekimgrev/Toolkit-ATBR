@@ -1,5 +1,4 @@
 import configurations.Config;
-import cwlib.enums.BoxType;
 import cwlib.enums.BrdfPort;
 import cwlib.enums.CompressionFlags;
 import cwlib.enums.ResourceType;

@@ -3,7 +3,6 @@ import configurations.ReadOnlyFiles;
 import cwlib.enums.ResourceType;
 import cwlib.resources.RBigProfile;
 import cwlib.resources.RPlan;
-import cwlib.singleton.ResourceSystem;
 import cwlib.structs.profile.InventoryItem;
 import cwlib.types.SerializedResource;
 import cwlib.types.archives.FileArchive;
@@ -15,7 +14,6 @@ import cwlib.types.mods.Mod;
 import cwlib.types.mods.ModInstaller;
 import cwlib.types.save.BigSave;
 import cwlib.util.ExportNames;
-import cwlib.util.FileIO;
 import cwlib.util.FileProtection;
 import cwlib.util.Resources;
 

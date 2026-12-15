@@ -13,7 +13,6 @@ import cwlib.structs.mesh.Primitive;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.ResourceDescriptor;
 import cwlib.util.Bytes;
-import cwlib.util.FileIO;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;

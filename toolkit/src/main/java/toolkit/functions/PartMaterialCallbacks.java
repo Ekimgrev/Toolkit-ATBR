@@ -1,6 +1,5 @@
 package toolkit.functions;
 
-import cwlib.enums.ResourceType;
 import cwlib.io.imports.PartMaterial;
 import cwlib.resources.RMesh;
 import cwlib.singleton.ResourceSystem;

@@ -15,7 +15,6 @@ import cwlib.structs.mesh.Primitive;
 import cwlib.types.SerializedResource;
 import cwlib.types.data.ResourceDescriptor;
 import cwlib.util.Bytes;
-import cwlib.util.FileIO;
 import de.javagl.jgltf.model.*;
 import de.javagl.jgltf.model.io.GltfModelReader;
 import org.joml.Matrix4f;

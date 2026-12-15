@@ -6,7 +6,6 @@ import cwlib.io.imports.TextureEncoder;
 import cwlib.io.serializer.SerializationData;
 import cwlib.resources.RPlan;
 import cwlib.resources.RTranslationTable;
-import cwlib.singleton.ResourceSystem;
 import cwlib.structs.inventory.InventoryItemDetails;
 import cwlib.structs.things.Thing;
 import cwlib.structs.things.parts.PStickers;
@@ -23,7 +22,6 @@ import cwlib.types.mods.HashFolderExport;
 import cwlib.types.mods.Mod;
 import cwlib.types.mods.ModInventory;
 import cwlib.types.mods.ModPlatform;
-import cwlib.util.Resources;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;

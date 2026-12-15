@@ -6,7 +6,6 @@ import cwlib.enums.InventoryObjectType;
 import cwlib.enums.ResourceType;
 import cwlib.io.Serializable;
 import cwlib.io.serializer.Serializer;
-import cwlib.resources.RAdventureCreateProfile;
 import cwlib.resources.RBigProfile;
 import cwlib.resources.RPlan;
 import cwlib.resources.RTexture;

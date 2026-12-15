@@ -1,12 +1,9 @@
 package cwlib.types;
 
-import java.lang.reflect.ParameterizedType;
 
-import com.google.gson.reflect.TypeToken;
 
 import cwlib.enums.ResourceType;
 import cwlib.io.Resource;
-import cwlib.resources.RMesh;
 import cwlib.types.data.GUID;
 import cwlib.types.data.ResourceDescriptor;
 import cwlib.types.data.SHA1;

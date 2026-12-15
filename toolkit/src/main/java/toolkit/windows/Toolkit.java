@@ -9,7 +9,6 @@ import configurations.Profile;
 import cwlib.enums.*;
 import cwlib.ex.SerializationException;
 import cwlib.io.Serializable;
-import cwlib.io.imports.AnimationImporter;
 import cwlib.io.serializer.SerializationData;
 import cwlib.io.serializer.Serializer;
 import cwlib.resources.*;

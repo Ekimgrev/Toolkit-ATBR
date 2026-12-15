@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.data.Revision;
-import cwlib.types.data.SHA1;
 import cwlib.types.databases.FileEntry;
 import cwlib.types.swing.FileNode;
 import toolkit.utilities.FileChooser;

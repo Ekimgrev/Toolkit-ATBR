@@ -5,7 +5,6 @@ import configurations.ReadOnlyFiles;
 import cwlib.enums.DatabaseType;
 import cwlib.enums.ResourceType;
 import cwlib.enums.SerializationType;
-import cwlib.ex.SerializationException;
 import cwlib.io.streams.MemoryInputStream;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.SerializedResource;

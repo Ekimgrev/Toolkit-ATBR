@@ -4,7 +4,6 @@ import cwlib.enums.ResourceType;
 import cwlib.singleton.ResourceSystem;
 import cwlib.types.data.ResourceInfo;
 import cwlib.types.data.SHA1;
-import cwlib.types.databases.FileDB;
 import cwlib.types.databases.FileEntry;
 import cwlib.types.mods.Mod;
 import cwlib.types.swing.FileNode;
