@@ -77,7 +77,7 @@ public class GuiToolsMenu
         subs.forEach((k, v) -> OUT.println("    " + k + ": " + v));
 
         check(top.equals(List.of("Install Mod(s)", "Quick Hash Folder...", "Pack Game Plans into Mod...", "Level Backup to Level File...", "-",
-                "MOL Viewer...", "Music Engine...", "Animation Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
+                "MOL Viewer...", "Animation Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
                 "> Archives", "> File Utilities", "> Database & Dependencies", "> Templates", "-", "> Developer")),
             "Tools has the expected sections");
         check(subs.get("Archives").equals(List.of("FARC Integrity Check...", "Merge Archives...", "Swap FAR4 Endianness (PS3/PS4)...")),
@@ -95,7 +95,7 @@ public class GuiToolsMenu
         for (int i = 1; i < top.size(); i++) doubled |= top.get(i).equals("-") && top.get(i - 1).equals("-");
         check(!doubled, "No doubled separator");
         check(new HashSet<>(all).size() == all.size(), "No label appears twice in Tools");
-        check(top.stream().filter(t -> !t.equals("-")).count() <= 15, "Tools has at most 15 top-level entries (viewers and editors are separate programs)");
+        check(top.stream().filter(t -> !t.equals("-")).count() <= 14, "Tools has at most 14 top-level entries");
         check(!top.contains("Export Music Sequencer to MIDI..."), "Experimental Music Sequencer MIDI export is hidden by default");
         EventQueue.invokeAndWait(() -> { Config.instance.enableExperimentalFeatures = true; tk.updateExperimentalVisibility(); });
         boolean[] shown = new boolean[1];

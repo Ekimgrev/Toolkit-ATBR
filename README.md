@@ -85,11 +85,6 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
   game data you have loaded into one mod, each instrument as its own named inventory item. The same job runs
   from the command line as `PackInstruments` (`pack-instruments.bat`).
 
-**Music Engine** ([MUSIC_ENGINE.md](MUSIC_ENGINE.md))
-- **Tools > Music Engine...** (or the standalone `music-engine-<platform>.jar`) plays LBP music sequencers with
-  the game's own instrument samples, shows a piano roll and every synth setting, edits notes with undo, and
-  exports WAV, MIDI and a game-ready PS4 mod.
-
 **Quality of life** ([QOL.md](QOL.md))
 - **Tools > Quick Hash Folder...**: pack every plan in a folder into one hash-referenced mod.
 - **Edit > Find by GUID...** (Ctrl+G): jump to an entry by GUID (`1022588`, `g1022588`, `0xF9A7C`).

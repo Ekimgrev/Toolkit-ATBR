@@ -198,7 +198,7 @@ public final class MusicSequencerMidiExport
         return false;
     }
 
-    public static boolean isMusicSequencer(Thing t)
+    private static boolean isMusicSequencer(Thing t)
     {
         PSequencer s = t.getPart(Part.SEQUENCER);
         return s != null && s.musicSequencer;
@@ -245,7 +245,7 @@ public final class MusicSequencerMidiExport
     // ------------------------------------------------------------------ model
 
     /** One placed instrument with its absolute start step. */
-    public record Placement(Thing thing, PInstrument instrument, int startStep, float row, float scaleX, float x, float y) { }
+    private record Placement(Thing thing, PInstrument instrument, int startStep, float row, float scaleX, float x, float y) { }
 
     private static final class Lane
     {
@@ -375,7 +375,7 @@ public final class MusicSequencerMidiExport
         return result;
     }
 
-    public static String chipName(Thing t)
+    private static String chipName(Thing t)
     {
         PMicrochip chip = t.getPart(Part.MICROCHIP);
         String n = chip == null || chip.name == null ? "" : chip.name.trim();
@@ -383,7 +383,7 @@ public final class MusicSequencerMidiExport
     }
 
     /** Instruments on a sequencer's board (closed: components; open: children of the board Thing). */
-    public static List<Placement> placements(Thing seqThing, PMicrochip chip, List<Thing> things)
+    private static List<Placement> placements(Thing seqThing, PMicrochip chip, List<Thing> things)
     {
         List<Placement> list = new ArrayList<>();
         if (chip.components != null)

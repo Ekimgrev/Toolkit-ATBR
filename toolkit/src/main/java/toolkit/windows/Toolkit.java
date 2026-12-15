@@ -348,10 +348,6 @@ public class Toolkit extends javax.swing.JFrame
             "Open the 3D model viewer for .mol files (also a standalone program: mol-viewer-<platform>.jar); " +
             "right-click a mesh > View Model to open one from here",
             e -> toolkit.functions.ViewModel.openEmpty()));
-        this.toolsMenu.add(menuItem("Music Engine...", "musicEngine",
-            "Play, edit and export LBP music sequencers with the game's own instrument sounds (also a standalone " +
-            "program: music-engine-<platform>.jar); right-click a plan or level with music > Open in Music Engine",
-            e -> toolkit.functions.OpenMusicEngine.openEmpty()));
         this.toolsMenu.add(menuItem("Animation Viewer...", "animationViewer",
             "Open the 3D animation skeleton preview and load an .anim file from disk (Open .anim...); " +
             "right-click an .anim > Preview Animation... to open one from here",
@@ -822,7 +818,6 @@ public class Toolkit extends javax.swing.JFrame
 
         int contextSize = 0;
         boolean addMidiExport = false;
-        boolean addMusicEngine = false;
 
         if (isLoadedResource)
         {
@@ -1038,8 +1033,8 @@ public class Toolkit extends javax.swing.JFrame
                         this.exportGroup.add(this.exportBackupGroup);
                         // Experimental (File > Settings > Enable Experimental Features), and only for plans /
                         // levels that actually contain a Music Sequencer or instruments. Added last, after JSON.
-                        addMusicEngine = toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry);
-                        addMidiExport = Config.instance != null && Config.instance.enableExperimentalFeatures && addMusicEngine;
+                        addMidiExport = Config.instance != null && Config.instance.enableExperimentalFeatures &&
+                            toolkit.utilities.music.MusicSequencerMidiExport.hasMusicSequencer(entry);
                         break;
                     }
                     case VOIP_RECORDING:
@@ -1073,13 +1068,6 @@ public class Toolkit extends javax.swing.JFrame
                     "(tempo, board position, chained notes; LBP instrument IDs kept in the track names)",
                     e -> toolkit.functions.MusicSequencerCallbacks.exportSelected(),
                     this.exportGroup).setName("exportMusicSequencerMidi");
-
-            if (addMusicEngine)
-                Swing.createMenuItem(
-                    "Open in Music Engine",
-                    "Play, edit and export this plan or level's Music Sequencer with the game's instrument sounds",
-                    e -> toolkit.functions.OpenMusicEngine.openSelected(),
-                    this.entryContext).setName("openInMusicEngine");
 
             if (this.exportGroup.getMenuComponentCount() != 0)
                 this.entryContext.add(this.exportGroup);
