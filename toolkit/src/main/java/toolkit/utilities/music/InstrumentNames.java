@@ -110,7 +110,50 @@ public final class InstrumentNames
         info.drums = key.contains("drum") || key.matches(".*\\bkit\\b.*");
         info.gmProgram = gmProgram(key);
         info.gmBankMsb = key.contains("sine") && !info.drums ? 8 : 0; // GM2/GS Sine Wave: bank 8, program 80
+        // The checked table (same numbers as the LBP3-Instruments-GM soundfont): wins over the name rules.
+        int[] mapped = info.path == null ? null : GM_TABLE.get(stem(info.path));
+        if (mapped != null)
+        {
+            info.gmProgram = mapped[0];
+            if (mapped[1] == 128) info.drums = true;
+            else info.gmBankMsb = mapped[1];
+        }
         return info;
+    }
+
+    /**
+     * LBP instrument (.rinst file stem) to {GM program (0-based), bank}: resources/music/gm-mapping.csv, the same
+     * mapping as the LBP3-Instruments-GM soundfont. Bank 0 is plain General MIDI, 1/2/8 are variations, 127 is the
+     * soundfont's extras bank and 128 means a drum kit (MIDI channel 10).
+     */
+    public static final Map<String, int[]> GM_TABLE = loadGmTable();
+
+    private static Map<String, int[]> loadGmTable()
+    {
+        Map<String, int[]> map = new HashMap<>();
+        try (java.io.InputStream in = InstrumentNames.class.getResourceAsStream("/music/gm-mapping.csv"))
+        {
+            if (in == null) return map;
+            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            for (String line : text.split("\r?\n"))
+            {
+                String[] f = line.split(",");
+                if (f.length < 3 || line.startsWith("#") || f[0].equals("instrument")) continue;
+                try { map.put(f[0].trim().toLowerCase(Locale.ROOT), new int[] { Integer.parseInt(f[1].trim()), Integer.parseInt(f[2].trim()) }); }
+                catch (NumberFormatException ignored) { }
+            }
+        }
+        catch (java.io.IOException ignored) { }
+        return map;
+    }
+
+    /** "gamedata/audio/music/instruments/synth/sine_wave.rinst" to "sine_wave". */
+    public static String stem(String path)
+    {
+        String p = path.replace('\\', '/');
+        p = p.substring(p.lastIndexOf('/') + 1);
+        int dot = p.lastIndexOf('.');
+        return (dot > 0 ? p.substring(0, dot) : p).toLowerCase(Locale.ROOT);
     }
 
     /** "gamedata/audio/music/instruments/synth/sine_wave.rinst" to "Sine Wave". */

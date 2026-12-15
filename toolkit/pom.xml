@@ -125,6 +125,22 @@
                             </archive>
                         </configuration>
                     </execution>
+                    <!-- Standalone Music Engine: same classes and look, its own main class. -->
+                    <execution>
+                        <id>make-music-engine</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <finalName>music-engine-${project.version}</finalName>
+                            <archive>
+                                <manifest>
+                                    <mainClass>executables.MusicEngine</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>

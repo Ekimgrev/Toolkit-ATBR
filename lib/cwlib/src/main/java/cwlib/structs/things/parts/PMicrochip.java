@@ -30,6 +30,12 @@ public class PMicrochip implements Serializable
     @GsonRevision(min = 0x283)
     public boolean hideInPlayMode;
 
+    /**
+     * The byte hideInPlayMode was read from. Saved sequencers can hold values other than 0 / 1 here (eg. 0x74);
+     * writing it back unchanged keeps a re-saved plan byte-identical. -1 when not read from binary.
+     */
+    public transient int hideInPlayModeRaw = -1;
+
     @GsonRevision(min = 0x2b8)
     public boolean wiresVisible;
 
@@ -71,7 +77,15 @@ public class PMicrochip implements Serializable
         }
 
         if (version >= 0x283)
-            hideInPlayMode = serializer.bool(hideInPlayMode);
+        {
+            if (serializer.isWriting())
+                serializer.u8(hideInPlayMode && hideInPlayModeRaw > 1 ? hideInPlayModeRaw : (hideInPlayMode ? 1 : 0));
+            else
+            {
+                hideInPlayModeRaw = serializer.u8(0);
+                hideInPlayMode = hideInPlayModeRaw != 0;
+            }
+        }
         if (version >= 0x2b8)
             wiresVisible = serializer.bool(wiresVisible);
         if (version >= 0x2e4)
