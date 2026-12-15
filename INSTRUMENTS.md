@@ -6,7 +6,16 @@ meshes, sound banks, scripts...). Nothing in your game files is changed, and no 
 this repository: the tool only contains the plain-text list of instrument paths
 (`toolkit/src/main/resources/instrument-plans.txt`, 86 plans).
 
-## Run it (Windows)
+## In the Toolkit (no command line)
+
+1. Load your game data: open the game's file database (the `.map`) and its archives (the `.farc` files) with **File > Open**.
+2. **Tools > Pack Game Plans into Mod...** (it says so if nothing is loaded yet).
+3. Leave **Pack** on **All instruments (86)** (or pick **Instruments by name filter**, or **Custom list file...**), set the title, author, platform (PS4 by default) and where to save the `.mod`.
+4. Press **Pack**. A progress bar runs in the background; when it's done a summary shows how many instruments were packed, the file count, the size and whether the check passed. **Show details...** lists any missing plans or skipped files.
+
+The dialog reads the game data already loaded in the Toolkit; there is no folder to pick. Test: `tests/GuiPackPlans.java` (xvfb).
+
+## Run it from the command line (Windows)
 
 You need Java 17+ and the Toolkit jar (`toolkit-atbr-windows-amd64.jar`) built from a version that has this
 tool. In a Command Prompt:

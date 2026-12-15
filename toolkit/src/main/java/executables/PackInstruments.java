@@ -85,68 +85,28 @@ public class PackInstruments
         }
         if (inputs.isEmpty()) { System.out.print(USAGE); System.exit(1); }
 
+        GamePlanPack.Job job = new GamePlanPack.Job();
+        job.inputs.addAll(inputs);
+        job.useList = !onlyFilter;
+        job.listFile = listFile;
+        job.filter = filter;
+        job.language = language;
+        job.options = options;
+        job.output = output;
+        job.verify = verify;
+
         System.out.println("Loading game files...");
-        GameFiles game = GameFiles.open(inputs, System.out);
-        for (String note : game.notes()) System.out.println("  note: " + note);
-        if (game.rowCount() == 0)
+        GamePlanPack.Outcome outcome;
+        try { outcome = GamePlanPack.run(job, null, System.out); }
+        catch (GamePlanPack.PackException ex)
         {
-            System.err.println("No file database (.map) could be read from the given paths, so nothing can be looked up.");
-            System.exit(2);
+            System.err.println(ex.getMessage());
+            // Exit codes: 2 nothing to pack / nothing found, 4 couldn't write.
+            System.exit(ex.getMessage().startsWith("Couldn't write") ? 4 : 2);
+            return;
         }
-        System.out.println(game.rowCount() + " files in the map, " + game.archiveCount() + " archive(s).");
-
-        String used = GamePlanPack.loadTranslations(game, language);
-        System.out.println("Language: " + (used == null ? "no language table found, items are named from their file names" : used));
-
-        LinkedHashSet<String> wanted = new LinkedHashSet<>();
-        if (!onlyFilter)
-        {
-            String text;
-            if (listFile != null) text = Files.readString(listFile.toPath(), StandardCharsets.UTF_8);
-            else
-            {
-                try (InputStream in = PackInstruments.class.getResourceAsStream("/instrument-plans.txt"))
-                {
-                    if (in == null) throw new IllegalStateException("The built-in instrument list is missing from this jar.");
-                    text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                }
-            }
-            wanted.addAll(GamePlanPack.parseList(text));
-            System.out.println(wanted.size() + " instrument paths in the list.");
-        }
-        int fromList = wanted.size();
-        if (filter)
-        {
-            // Skip filter hits that are already in the list under the same file name.
-            LinkedHashSet<String> names = new LinkedHashSet<>();
-            for (String p : wanted) names.add(p.replace('\\', '/').toLowerCase(Locale.ROOT));
-            int added = 0;
-            for (String path : GamePlanPack.filterInstrumentPlans(game))
-                if (!names.contains(path.replace('\\', '/').toLowerCase(Locale.ROOT)) && wanted.add(path)) added++;
-            System.out.println("Name filter (instr_ / instrument) added " + added + " more plan(s) from the map.");
-        }
-        if (wanted.isEmpty()) { System.err.println("Nothing to pack."); System.exit(2); }
-
-        System.out.println("Collecting plans and dependencies...");
-        GamePlanPack.Result result = GamePlanPack.build(game, new ArrayList<>(wanted), options, System.out);
-
-        List<GamePlanPack.PlanResult> notPacked = new ArrayList<>();
-        for (GamePlanPack.PlanResult plan : result.plans) if (!plan.packed) notPacked.add(plan);
-        if (result.planCount == 0)
-        {
-            System.err.println("None of the " + wanted.size() + " instrument plans could be packed.");
-            for (GamePlanPack.PlanResult plan : notPacked) System.err.println("  " + plan.requested + ": " + plan.problem);
-            System.exit(2);
-        }
-
-        File parent = output.getAbsoluteFile().getParentFile();
-        if (parent != null) parent.mkdirs();
-        System.out.println("Writing " + output.getAbsolutePath() + " ...");
-        if (!result.mod.save(output))
-        {
-            System.err.println("Failed to write " + output.getAbsolutePath());
-            System.exit(4);
-        }
+        GamePlanPack.Result result = outcome.result;
+        List<GamePlanPack.PlanResult> notPacked = outcome.notPacked;
 
         // ---- summary
         System.out.println();
@@ -160,7 +120,7 @@ public class PackInstruments
                 System.out.println("  " + plan.requested + " - " + plan.problem);
         }
         System.out.printf("Files in the mod   : %d (%d hash-only)%n", result.files, result.hashOnlyFiles);
-        System.out.printf("Data size          : %.1f MB, mod file %.1f MB%n", result.bytes / 1048576.0, output.length() / 1048576.0);
+        System.out.printf("Data size          : %.1f MB, mod file %.1f MB%n", result.bytes / 1048576.0, outcome.fileBytes / 1048576.0);
         System.out.println("Files by type      :");
         for (Map.Entry<String, Integer> e : result.typeCounts.entrySet())
             System.out.printf("  %-18s %6d files %9.1f MB%n", e.getKey(), e.getValue(), result.typeBytes.get(e.getKey()) / 1048576.0);
@@ -182,18 +142,17 @@ public class PackInstruments
         System.out.println("Plan revisions     : " + result.revisions);
 
         int exit = 0;
-        if (verify)
+        if (outcome.verification != null)
         {
+            GamePlanPack.Verification v = outcome.verification;
             System.out.println();
             System.out.println("Checking the written mod...");
-            GamePlanPack.Verification v = GamePlanPack.verify(output, result.skippedRefs);
             System.out.printf("  rows %d, plans %d, inventory items %d, platform %s%n", v.rows, v.plans, v.inventoryEntries, v.platform);
             System.out.printf("  SHA1 mismatches: %d, rows without data: %d, unresolved references: %d, inventory problems: %d%n",
                 v.sha1Mismatches.size(), v.noData.size(), v.unresolved.size(), v.inventoryProblems.size());
             for (String line : v.unresolved.subList(0, Math.min(10, v.unresolved.size()))) System.out.println("    unresolved: " + line);
             for (String line : v.inventoryProblems) System.out.println("    inventory: " + line);
-            if (v.plans < result.planCount) { System.out.println("  FAILED: fewer plans than packed"); exit = 5; }
-            if (!v.ok()) { System.out.println("  CHECK FAILED"); exit = 5; }
+            if (!outcome.checkPassed()) { System.out.println("  CHECK FAILED"); exit = 5; }
             else System.out.println("  Check passed.");
         }
         System.out.println();

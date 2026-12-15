@@ -152,6 +152,47 @@ public class GameFiles
     public static GameFiles open(List<File> inputs, PrintStream log)
     {
         GameFiles game = new GameFiles();
+        game.addInputs(inputs, log);
+        return game;
+    }
+
+    /** What the Toolkit has loaded: every file database (not mods) and archive, as one game. */
+    public static GameFiles fromLoaded()
+    {
+        GameFiles game = new GameFiles();
+        game.addLoaded();
+        return game;
+    }
+
+    /** Adds the file databases and archives the Toolkit has loaded. Returns the rows added. */
+    public int addLoaded()
+    {
+        int added = 0;
+        for (cwlib.types.swing.FileData database : cwlib.singleton.ResourceSystem.getDatabases())
+        {
+            if (!(database instanceof FileDB db) || db.getType() != cwlib.enums.DatabaseType.FILE_DATABASE) continue;
+            for (FileDBRow row : db)
+                if (addRow(new Row(row.getPath(), row.getGUID(), row.getSHA1(), row.getSize()))) added++;
+            if (db.getBase() != null) addLooseRoot(db.getBase());
+        }
+        for (Fart archive : cwlib.singleton.ResourceSystem.getArchives()) addArchive(archive);
+        return added;
+    }
+
+    /** Row and archive counts of what the Toolkit has loaded: {rows, archives}. */
+    public static int[] loadedCounts()
+    {
+        int rows = 0;
+        for (cwlib.types.swing.FileData database : cwlib.singleton.ResourceSystem.getDatabases())
+            if (database instanceof FileDB db && db.getType() == cwlib.enums.DatabaseType.FILE_DATABASE)
+                rows += db.getEntryCount();
+        return new int[] { rows, cwlib.singleton.ResourceSystem.getArchives().size() };
+    }
+
+    /** See {@link #open}; adds to this game. */
+    public void addInputs(List<File> inputs, PrintStream log)
+    {
+        GameFiles game = this;
         List<File> maps = new ArrayList<>(), farcs = new ArrayList<>();
         for (File input : inputs)
         {
@@ -181,7 +222,6 @@ public class GameFiles
             boolean ok = game.addFarc(farc);
             if (log != null && ok) log.println("Loaded " + farc.getPath());
         }
-        return game;
     }
 
     private static void scan(File folder, List<File> maps, List<File> farcs)

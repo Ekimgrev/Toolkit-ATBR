@@ -189,7 +189,25 @@ public final class GamePlanPack
 
     // ------------------------------------------------------------------ packing
 
+    /** Progress while packing; cancelled() is checked between plans (and makes build throw CancellationException). */
+    public interface Progress
+    {
+        void report(int current, int total, String message);
+        default boolean cancelled() { return false; }
+    }
+
     public static Result build(GameFiles game, List<String> planPaths, Options options, PrintStream log)
+    {
+        return buildWithProgress(game, planPaths, options, log == null ? null : new Progress()
+        {
+            public void report(int current, int total, String message)
+            {
+                if (message != null && message.startsWith("  ")) log.println(message);
+            }
+        });
+    }
+
+    public static Result buildWithProgress(GameFiles game, List<String> planPaths, Options options, Progress log)
     {
         if (options == null) options = new Options();
         Result result = new Result();
@@ -211,6 +229,7 @@ public final class GamePlanPack
         for (String requested : planPaths)
         {
             index++;
+            if (log != null && log.cancelled()) throw new java.util.concurrent.CancellationException();
             PlanResult plan = new PlanResult();
             plan.requested = requested;
             GameFiles.Row row = game.get(requested);
@@ -261,7 +280,8 @@ public final class GamePlanPack
             plan.files = closure.size();
             for (String k : closure) plan.bytes += nodes.get(k).size;
             if (log != null)
-                log.printf("  [%d/%d] %-52s %4d files%n", index, planPaths.size(), row.name(), plan.files);
+                log.report(index, planPaths.size(), String.format("  [%d/%d] %-52s %4d files", index, planPaths.size(),
+                    row.name(), plan.files));
         }
 
         // Inventory items, one per plan.
@@ -507,6 +527,187 @@ public final class GamePlanPack
     {
         int dot = name.lastIndexOf('.');
         return dot <= 0 ? name : name.substring(0, dot);
+    }
+
+    // ------------------------------------------------------------------ a whole job (CLI and GUI)
+
+    /** A problem with a message meant to be shown to the user as is. */
+    public static class PackException extends Exception
+    {
+        public PackException(String message) { super(message); }
+    }
+
+    public static class Job
+    {
+        /** Folders, .map files and .farc files. */
+        public final List<File> inputs = new ArrayList<>();
+        /** Also use the file databases and archives the Toolkit has loaded. */
+        public boolean useLoaded;
+        /** Use the built-in instrument list (or listFile when set). */
+        public boolean useList = true;
+        public File listFile;
+        /** Also (or, without the list, only) pick plans by file name: instr_ / instrument. */
+        public boolean filter;
+        public String language;
+        public Options options = new Options();
+        public File output;
+        public boolean verify = true;
+    }
+
+    public static class Outcome
+    {
+        public GameFiles game;
+        public Result result;
+        public Verification verification;
+        public File output;
+        public long fileBytes;
+        public String language;
+        public int listed, filterAdded;
+        public final List<PlanResult> notPacked = new ArrayList<>();
+
+        public boolean checkPassed() { return verification != null && verification.ok() && verification.plans >= result.planCount; }
+    }
+
+    private static List<String> builtIn;
+
+    /** The built-in list of instrument plan paths (instrument-plans.txt in the jar). */
+    public static synchronized List<String> builtInInstrumentList() throws PackException
+    {
+        if (builtIn == null)
+        {
+            try (java.io.InputStream in = GamePlanPack.class.getResourceAsStream("/instrument-plans.txt"))
+            {
+                if (in == null) throw new PackException("The built-in instrument list is missing from this build of Toolkit.");
+                builtIn = parseList(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            }
+            catch (java.io.IOException ex) { throw new PackException("Couldn't read the built-in instrument list."); }
+        }
+        return builtIn;
+    }
+
+    private static void step(Progress progress, int current, int total, String message)
+    {
+        if (progress == null) return;
+        if (progress.cancelled()) throw new java.util.concurrent.CancellationException();
+        progress.report(current, total, message);
+    }
+
+    /**
+     * Loads the game, picks the plans, packs, writes and checks the mod. Problems a user can fix come
+     * back as {@link PackException} with a plain message; cancelling throws CancellationException before
+     * anything is written. Progress messages that start with two spaces are the per-plan lines.
+     */
+    public static Outcome run(Job job, Progress progress, PrintStream log) throws PackException
+    {
+        Outcome out = new Outcome();
+        if (job.output == null) throw new PackException("Choose where to save the mod.");
+        if (job.inputs.isEmpty() && !job.useLoaded)
+            throw new PackException("There is no game data to read from. Load your game data in Toolkit first (the .map and .farc files).");
+
+        step(progress, 0, 0, "Loading game files...");
+        GameFiles game = new GameFiles();
+        if (job.useLoaded) game.addLoaded();
+        for (File input : job.inputs)
+            if (!input.exists()) throw new PackException("Can't find " + input.getPath() + ".");
+        game.addInputs(job.inputs, log);
+        out.game = game;
+        if (log != null) for (String note : game.notes()) log.println("  note: " + note);
+        if (game.rowCount() == 0)
+            throw new PackException("No game file database (.map) could be read from there, so no plan can be looked up. " +
+                "Pick the folder that holds your LBP3 files; it should contain a .map file and the .farc archives.");
+        if (log != null) log.println(game.rowCount() + " files in the map, " + game.archiveCount() + " archive(s).");
+
+        step(progress, 0, 0, "Reading the language table...");
+        out.language = loadTranslations(game, job.language);
+        if (log != null) log.println("Language: " + (out.language == null ?
+            "no language table found, items are named from their file names" : out.language));
+
+        java.util.LinkedHashSet<String> wanted = new java.util.LinkedHashSet<>();
+        if (job.useList)
+        {
+            List<String> list;
+            if (job.listFile != null)
+            {
+                try { list = parseList(java.nio.file.Files.readString(job.listFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)); }
+                catch (java.io.IOException | RuntimeException ex)
+                {
+                    throw new PackException("Couldn't read the list file " + job.listFile.getName() +
+                        ". It should be a text file with one game path per line.");
+                }
+                if (list.isEmpty()) throw new PackException("The list file " + job.listFile.getName() + " has no paths in it.");
+            }
+            else list = builtInInstrumentList();
+            wanted.addAll(list);
+            out.listed = wanted.size();
+            if (log != null) log.println(wanted.size() + " paths in the list.");
+        }
+        if (job.filter)
+        {
+            java.util.Set<String> names = new HashSet<>();
+            for (String p : wanted) names.add(GameFiles.normalize(p));
+            for (String path : filterInstrumentPlans(game))
+                if (!names.contains(GameFiles.normalize(path)) && wanted.add(path)) out.filterAdded++;
+            if (log != null) log.println("Name filter (instr_ / instrument) added " + out.filterAdded + " more plan(s) from the map.");
+        }
+        if (wanted.isEmpty())
+            throw new PackException("No plans to pack: the name filter found no instrument plans in this game data.");
+
+        step(progress, 0, wanted.size(), "Collecting plans and everything they use...");
+        Progress inner = progress == null ? null : new Progress()
+        {
+            public void report(int current, int total, String message)
+            {
+                progress.report(current, total, message);
+            }
+            public boolean cancelled() { return progress.cancelled(); }
+        };
+        Result result;
+        try { result = buildWithProgress(game, new ArrayList<>(wanted), job.options, inner == null && log == null ? null : new Progress()
+        {
+            public void report(int current, int total, String message)
+            {
+                if (log != null && message != null && message.startsWith("  ")) log.println(message);
+                if (inner != null) inner.report(current, total, "Collecting plan " + current + " of " + total + "...");
+            }
+            public boolean cancelled() { return inner != null && inner.cancelled(); }
+        }); }
+        catch (OutOfMemoryError oom)
+        {
+            throw new PackException("Toolkit ran out of memory while collecting the files. Close other programs and " +
+                "start Toolkit with more memory (java -Xmx4g -jar ...).");
+        }
+        out.result = result;
+        for (PlanResult plan : result.plans) if (!plan.packed) out.notPacked.add(plan);
+        if (result.planCount == 0)
+        {
+            StringBuilder why = new StringBuilder("None of the " + result.plans.size() + " plans could be packed.");
+            for (int i = 0; i < out.notPacked.size() && i < 5; ++i)
+                why.append("\n  ").append(out.notPacked.get(i).requested).append(": ").append(out.notPacked.get(i).problem);
+            throw new PackException(why.toString());
+        }
+
+        step(progress, 0, 0, "Writing " + job.output.getName() + "...");
+        File parent = job.output.getAbsoluteFile().getParentFile();
+        if (parent != null) parent.mkdirs();
+        boolean saved;
+        try { saved = result.mod.save(job.output); }
+        catch (OutOfMemoryError oom)
+        {
+            throw new PackException("Toolkit ran out of memory while writing the mod. Close other programs and " +
+                "start Toolkit with more memory (java -Xmx4g -jar ...).");
+        }
+        if (!saved)
+            throw new PackException("Couldn't write " + job.output.getAbsolutePath() +
+                ". Check that the folder exists, there's free space, and the file isn't read only or open elsewhere.");
+        out.output = job.output;
+        out.fileBytes = job.output.length();
+
+        if (job.verify)
+        {
+            if (progress != null) progress.report(0, 0, "Checking the written mod...");
+            out.verification = verify(job.output, result.skippedRefs);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ checking a written mod

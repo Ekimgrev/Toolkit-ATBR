@@ -335,6 +335,9 @@ public class Toolkit extends javax.swing.JFrame
         this.toolsMenu.add(menuItem("Quick Hash Folder...", "quickHashFolder",
             "Pack every plan in a folder into one hash-referenced mod",
             e -> toolkit.functions.UtilityCallbacks.quickHashFolder()));
+        this.toolsMenu.add(menuItem("Pack Game Plans into Mod...", "packGamePlans",
+            "Pack plans from your game files (all the instruments, or your own list) and every file they use into one mod",
+            e -> PackPlansDialog.open(this)));
         this.toolsMenu.add(menuItem("Level Backup to Level File...", "levelBackupToLevel",
             "Turn an LBP level backup into a level file (.bin) you can open here and export as JSON",
             e -> LevelBackupDialog.open(this)));

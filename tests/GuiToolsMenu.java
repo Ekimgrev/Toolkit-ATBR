@@ -76,7 +76,7 @@ public class GuiToolsMenu
         OUT.println("  Tools: " + top);
         subs.forEach((k, v) -> OUT.println("    " + k + ": " + v));
 
-        check(top.equals(List.of("Install Mod(s)", "Quick Hash Folder...", "Level Backup to Level File...", "-",
+        check(top.equals(List.of("Install Mod(s)", "Quick Hash Folder...", "Pack Game Plans into Mod...", "Level Backup to Level File...", "-",
                 "MOL Viewer...", "Animation Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
                 "> Archives", "> File Utilities", "> Database & Dependencies", "> Templates", "-", "> Developer")),
             "Tools has the expected sections");
