@@ -319,10 +319,14 @@ public final class PlanWriter
                     PSwitch sw = baseSwitch(SwitchType.TIMER, GATE_COLOUR, (int) Math.round(node.param * Compiler.FRAMES_PER_SECOND));
                     sw.radius = 450;
                     sw.colorIndex = 3;
-                    sw.manualActivation = new SwitchSignal(-1);
-                    sw.manualActivation.ternary = -1;
+                    // Input Action "Start Counting Forwards": stored value 2, the 3rd option in the game's list
+                    // (On/Off, Forwards/Backwards, Start Counting Forwards, Start Counting Backwards, Speed
+                    // Scale, Positional). Value 3 was Start Counting Backwards (tested in game). cwlib names
+                    // value 2 DIRECTION.
+                    sw.manualActivation = new SwitchSignal(1);
+                    sw.manualActivation.ternary = 1;
                     sw.activationHoldTime = 3;
-                    sw.behavior = SwitchBehavior.ONE_SHOT;
+                    sw.behavior = SwitchBehavior.DIRECTION;
                     sw.outputs = outputs(1);
                     t.setPart(Part.SWITCH, sw);
                     t.planGUID = new GUID(PLAN_TIMER);

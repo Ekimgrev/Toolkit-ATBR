@@ -104,7 +104,7 @@ Misspelled names get a "Did you mean ...?" suggestion. Wrong argument counts, na
 | `output y` | microchip output port (named) | parts target (board, port k) |
 | `and` / `or` / `not` / `xor` | AND / OR / NOT / XOR gate, one input per operand | |
 | `on` | Always On (one per chip) | |
-| `timer(s, start, reset)` | Timer, frames = s x 30 | start on port 0, reset on port 1 |
+| `timer(s, start, reset)` | Timer, frames = s x 30, Input Action **Start Counting Forwards** | start on port 0, reset on port 1 |
 | `counter(n, up, reset)` | Counter, target n | up on port 0, reset on port 1 |
 | `toggle(x)` | Selector, 2 outputs | x on the cycle port; value = output 1 |
 | `latch(set, reset)` | Selector, 2 outputs | set selects output 1, reset selects output 0 |
@@ -206,10 +206,12 @@ Checked against real PS4 data (a game-saved LBP3 logic plan, a game-saved LBP3 m
 - Part sizes and spacing, the grid, board size; the standalone microchip plan layout (group, creator, inventory details) and the PS4 plan revision.
 - There are no wire colour or wire bend fields in the format: wires are straight.
 
+**Confirmed in game** (PS4, December 2026): all 6 example items in `lsharp-tests.mod` work. The first test showed L#'s timers counting down; they now use the Timer's Input Action **Start Counting Forwards** (switch `behavior` value 2, direction +1) instead of value 3 (Start Counting Backwards). This applies to every timer L# writes: `timer`/`wait`, the self-resetting blink, and sequence `wait` steps.
+
 Not verified yet (please report what happens in game):
 
 - **XOR**: no real XOR gate in the reference data; its plan GUID is unknown, so it's written without one. Avoid `xor` until it's confirmed (`(a or b) and not (a and b)` does the same with verified parts).
-- Counter port 1 = reset (assumed), timer mode values (copied from LBP3 data), how named ports display, and sequences in game.
+- Counter port 1 = reset (assumed) and how named ports display.
 
 ## Roadmap
 

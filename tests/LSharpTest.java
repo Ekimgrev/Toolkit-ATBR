@@ -126,6 +126,19 @@ public class LSharpTest
         Node timer = r.circuit().nodes.stream().filter(n -> n.kind == Kind.TIMER).findFirst().get();
         check(Math.round(timer.param * 30) == 60, "timer(2) = 60 frames");
         check(timer.inputs.get(1) != null && timer.inputs.get(1).node == timer, "timer reset wired to itself (feedback allowed)");
+        // Every timer L# writes (timer/wait, the self-resetting blink, sequence wait steps, inside chips)
+        // counts forwards: Input Action "Start Counting Forwards".
+        int timers = 0, forwards = 0;
+        for (Examples.Example ex : Examples.ALL)
+            for (Thing th : PlanWriter.things(Compiler.compile(ex.source()).circuit(), ex.title(), "grevlar"))
+                if (th != null && th.hasPart(Part.SWITCH) && ((PSwitch) th.getPart(Part.SWITCH)).type == SwitchType.TIMER)
+                {
+                    PSwitch s = th.getPart(Part.SWITCH);
+                    timers++;
+                    if (s.behavior.getValue() == 2 &&
+                        s.manualActivation.activation == 1f && s.manualActivation.ternary == 1 && s.timerCount == 0f) forwards++;
+                }
+        check(timers == 4 && forwards == timers, "all " + timers + " example timers (blink + 3 sequence steps) count forwards (Start Counting Forwards = behavior 2, direction +1): " + forwards);
         Node toggle = r.circuit().nodes.stream().filter(n -> n.kind == Kind.SELECTOR).findFirst().get();
         check(toggle.outputs == 2 && r.circuit().outputDrivers.get(0).index == 1 && toggle.inputs.get(0).node == timer,
             "toggle -> 2-output selector: cycle port 0, value = output 1");
@@ -410,6 +423,7 @@ public class LSharpTest
                 if (lbp3)
                     for (String f : FIELDS)
                     {
+                        if (e.getKey() == SwitchType.TIMER && f.equals("behavior")) continue; // that plan's timers are Start Counting Backwards (3); L# writes Start Counting Forwards (2)
                         if (e.getKey() == SwitchType.KEY && (f.equals("colorIndex") || f.equals("inverted"))) continue; // the tag's colour, the sensor's Invert setting
                         if (e.getKey() == SwitchType.MICROCHIP || e.getKey() == SwitchType.CIRCUIT_BOARD) if (f.equals("userDefinedColour")) continue; // chip colour is a choice
                         Field fl = PSwitch.class.getField(f);
