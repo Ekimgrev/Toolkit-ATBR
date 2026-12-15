@@ -346,7 +346,7 @@ public final class HashFolderExport
         return "bundles/resources/" + folder + "/" + sha1 + ext;
     }
 
-    private static String titleOf(InventoryItemDetails details, String fallback)
+    public static String titleOf(InventoryItemDetails details, String fallback)
     {
         if (details.userCreatedDetails != null && details.userCreatedDetails.name != null
             && !details.userCreatedDetails.name.isBlank())
@@ -356,7 +356,7 @@ public final class HashFolderExport
         return fallback;
     }
 
-    private static String descriptionOf(InventoryItemDetails details)
+    public static String descriptionOf(InventoryItemDetails details)
     {
         if (details.userCreatedDetails != null && details.userCreatedDetails.description != null
             && !details.userCreatedDetails.description.isBlank())
@@ -366,7 +366,7 @@ public final class HashFolderExport
         return "";
     }
 
-    private static String categoryOf(InventoryItemDetails details)
+    public static String categoryOf(InventoryItemDetails details)
     {
         if (details.translatedCategory != null && !details.translatedCategory.isBlank())
             return unescape(details.translatedCategory.trim());
@@ -375,7 +375,7 @@ public final class HashFolderExport
         return "";
     }
 
-    private static String locationOf(InventoryItemDetails details)
+    public static String locationOf(InventoryItemDetails details)
     {
         if (details.translatedLocation != null && !details.translatedLocation.isBlank())
             return unescape(details.translatedLocation.trim());

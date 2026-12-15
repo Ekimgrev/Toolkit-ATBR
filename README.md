@@ -80,6 +80,10 @@ series, and on the craftworld-foolkit fork with quality-of-life work by
 - A mod's `config.json` records whether it is a PS3, PS4 or Vita mod; set it in **Mod > Edit...**
   (with a **Detect** button), and it is filled in on save when the files clearly show it.
 
+**Instruments** ([INSTRUMENTS.md](INSTRUMENTS.md))
+- `PackInstruments` packs every LBP3 instrument plan and all its dependencies from your own game
+  files into one mod, each instrument as its own named inventory item (`pack-instruments.bat`).
+
 **Quality of life** ([QOL.md](QOL.md))
 - **Tools > Quick Hash Folder...**: pack every plan in a folder into one hash-referenced mod.
 - **Edit > Find by GUID...** (Ctrl+G): jump to an entry by GUID (`1022588`, `g1022588`, `0xF9A7C`).
