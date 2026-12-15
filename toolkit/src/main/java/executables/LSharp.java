@@ -36,6 +36,7 @@ public class LSharp
         File output = null;
         String title = null, author = "";
         boolean compileOnly = false, examples = false;
+        int fromExample = 1, toExample = Integer.MAX_VALUE;
         for (int i = 0; i < args.length; i++)
         {
             switch (args[i])
@@ -44,11 +45,20 @@ public class LSharp
                 {
                     System.out.println("Usage: LSharp [script.lsharp]                     open the L# Logic Editor");
                     System.out.println("       LSharp --compile <scripts...> -o out.mod [--title T] [--author PSN]");
-                    System.out.println("       LSharp --examples -o out.mod [--author PSN]   one item per built-in example");
+                    System.out.println("       LSharp --examples [N-M] -o out.mod [--author PSN]   one item per built-in example (all, or numbers N to M)");
                     return;
                 }
                 case "--compile" -> compileOnly = true;
-                case "--examples" -> examples = true;
+                case "--examples" ->
+                {
+                    examples = true;
+                    if (i + 1 < args.length && args[i + 1].matches("\\d+(-\\d*)?"))
+                    {
+                        String[] range = args[++i].split("-", -1);
+                        fromExample = Integer.parseInt(range[0]);
+                        toExample = range.length == 1 ? fromExample : range[1].isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(range[1]);
+                    }
+                }
                 case "-o", "--output" -> output = new File(args[++i]);
                 case "--title" -> title = args[++i];
                 case "--author" -> author = args[++i];
@@ -57,7 +67,7 @@ public class LSharp
         }
         if (compileOnly || examples)
         {
-            System.exit(batch(scripts, examples, output, title, author));
+            System.exit(batch(scripts, examples, fromExample, toExample, output, title, author));
             return;
         }
         if (GraphicsEnvironment.isHeadless())
@@ -75,12 +85,14 @@ public class LSharp
         });
     }
 
-    private static int batch(List<File> scripts, boolean examples, File output, String title, String author) throws Exception
+    private static int batch(List<File> scripts, boolean examples, int from, int to, File output, String title, String author) throws Exception
     {
         if (output == null) { System.err.println("Give the output mod with -o out.mod"); return 2; }
         List<PlanWriter.Item> items = new ArrayList<>();
         List<String[]> sources = new ArrayList<>();
-        if (examples) for (Examples.Example e : Examples.ALL) sources.add(new String[] { e.title(), e.source() });
+        if (examples)
+            for (int k = Math.max(1, from); k <= Math.min(to, Examples.ALL.size()); k++)
+                sources.add(new String[] { Examples.ALL.get(k - 1).title(), Examples.ALL.get(k - 1).source() });
         for (File f : scripts) sources.add(new String[] { f.getName().replaceFirst("\\.[^.]*$", ""), Files.readString(f.toPath(), StandardCharsets.UTF_8) });
         if (sources.isEmpty()) { System.err.println("No scripts given."); return 2; }
         int errors = 0;

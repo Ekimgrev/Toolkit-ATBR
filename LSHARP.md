@@ -53,6 +53,36 @@ Precedence, loosest first: `if`, `or`, `xor`, `and`, `not`. A chain like `a and 
 
 Timer seconds are rounded to whole frames (30 per second; you get a warning when that changes the value).
 
+### Analog signals (phase 2)
+
+LBP wires carry a value from -100% to 100%, not just on/off. Buttons give 100%, sticks and batteries anything in between, and most gadgets scale with the value (a rotator at 50% turns at half speed; a negative signal turns it backwards).
+
+| Write | Part(s) | Value |
+|---|---|---|
+| `battery(50)`, `battery(-25)` | Battery (Always On) | a constant -100..100 % |
+| `a - b` | Direction Combiner | a minus b |
+| `-a` | Splitter + Combiner (halves crossed) | a reversed |
+| `a + b` | `a - (-b)`: Splitter + 2 Combiners | a plus b |
+| `min(a, b, ...)` | AND gate | the smallest input |
+| `max(a, b, ...)` | OR gate | the largest input |
+| `p = split(x)` then `p.pos`, `p.neg` | Signal Splitter | the positive and the negative part |
+| `combine(plus, minus)` | Direction Combiner | plus minus minus |
+
+`+` and `-` bind tighter than `not`, `and`, `or`: `not a + b` is `not (a + b)`. Results are clamped to -100..100 % by the game.
+
+### Randomiser, sensors and movers (phase 2)
+
+```python
+r = random(3, 1, 0.5)                # 3 outputs, each on 1 s, then 0.5 s with all off; r.out0, r.out1, r.out2
+r2 = random(1, 0.2, 1, 0, 3, enable) # on 0.2-1 s, off 0-3 s, only while 'enable' is on; one output: use r2 directly
+near = proximity(4)                  # on while a player is within 4 grid squares of the chip's object
+ahead = proximity(4, 90)             # ... within a 90-degree cone
+rotator(90, go)                      # spins the chip's object at 90 degrees/s, scaled by 'go'
+mover(2, 0, go)                      # moves it 2 grid squares/s right (x, y), scaled by 'go'
+```
+
+`rotator` and `mover` give no signal, so they stand on their own line. Like the game's own tweakers on a microchip, they act on the object the microchip is placed on. A grid square is the small Popit grid (52.5 game units).
+
 ### Tags
 
 ```python
@@ -113,6 +143,16 @@ Misspelled names get a "Did you mean ...?" suggestion. Wrong argument counts, na
 | `sequence` | Selector (one output per step) + a Timer per `wait` step + an AND per `until` step + an OR of the step-done signals into the cycle port | each timer starts while its step is active and resets itself |
 | `tag_sensor(...)` / `tag ... =` | Tag Sensor / Tag | |
 | `chip` call | microchip (named, ports named) placed on the parent board | |
+| `battery(n)` | Always On (g78607), `manualActivation` = n/100 (ternary = its sign) | |
+| `a - b`, `combine(p, m)` | Direction Combiner (g73657, type DIRECTION) | + on port 0, - on port 1 |
+| `split(x)` | Signal Splitter (g77783, type SIGN_SPLIT), 2 outputs | output 0 = .pos, output 1 = .neg |
+| `-a`, `a + b` | Splitter + Combiner(s) as above | |
+| `min` / `max` | AND / OR, one input per operand | |
+| `a xor b` | XOR gate (g73155), 2 inputs; `a xor b xor c` chains | |
+| `random(n, ...)` | Randomiser (g73799), `bulletsRequired` = n outputs, `randomOn/OffTimeMin/Max` in frames, pattern One at a Time | enable on port 0 |
+| `proximity(r[, angle])` | Player Sensor (g31752, type PROXIMITY), `radius` = r x 52.5, `angleRange` = angle / 2 | |
+| `rotator(deg, x)` | Rotator tweaker (g73978, PPhysicsTweak configuration 1), `velRange` = speed in rad/s | x on port 0 |
+| `mover(x, y, s)` | Advanced Mover tweaker (g78192, configuration 8), `middleVel` = (x, y) x 52.5 | s on port 0 |
 | output = input | a 1-input OR between them | |
 
 **Layout:** parts are placed in columns by signal depth (feedback loops are found and drawn backwards), rows ordered to keep wires short, snapped to the game's 52.5-unit grid with the game's own spacing (157.5 between columns), inputs on the left edge and outputs on the right; the board is sized to fit.
@@ -196,6 +236,118 @@ output done
 done = counter(3, press, reset)
 ```
 
+### Phase 2 examples
+
+These are the items in `lsharp-tests-2.mod` (`executables.LSharp --examples 7-16 -o lsharp-tests-2.mod`).
+
+### L# 7 Randomizer
+
+```python
+# Lights one of three outputs at random: each stays on 1 second, then
+# all are off for half a second. Wire lights to a, b and c.
+output a, b, c
+r = random(3, 1, 0.5)
+a = r.out0
+b = r.out1
+c = r.out2
+item "L# 7 Randomizer"
+```
+
+### L# 8 Analog add
+
+```python
+# Adds two analog signals (eg. two batteries or controller sticks).
+# The result goes from -100% to 100%.
+input a, b
+output sum
+sum = a + b
+item "L# 8 Analog add"
+```
+
+### L# 9 Analog subtract and reverse
+
+```python
+# diff = a minus b; back = a reversed (100% becomes -100%).
+input a, b
+output diff, back
+diff = a - b
+back = -a
+item "L# 9 Analog subtract and reverse"
+```
+
+### L# 10 Batteries
+
+```python
+# Constant analog signals: half power forwards and a quarter backwards.
+output half, quarter_back
+half = battery(50)
+quarter_back = battery(-25)
+item "L# 10 Batteries"
+```
+
+### L# 11 Min and max
+
+```python
+# LBP's AND gives the smallest input and OR the largest, for analog signals too.
+input a, b
+output low, high
+low = min(a, b)
+high = max(a, b)
+item "L# 11 Min and max"
+```
+
+### L# 12 Splitter
+
+```python
+# Splits a signal into its positive and negative parts,
+# eg. a stick into right and left.
+input stick
+output right, left
+s = split(stick)
+right = s.pos
+left = s.neg
+item "L# 12 Splitter"
+```
+
+### L# 13 Rotator
+
+```python
+# Spins the object the chip is on at 90 degrees a second while 'go' is on
+# (an analog signal scales the speed; a negative one spins it backwards).
+input go
+rotator(90, go)
+item "L# 13 Rotator"
+```
+
+### L# 14 Mover
+
+```python
+# Moves the object the chip is on 2 grid squares a second to the right
+# while 'go' is on (an analog signal scales the speed).
+input go
+mover(2, 0, go)
+item "L# 14 Mover"
+```
+
+### L# 15 Player sensor
+
+```python
+# On while a player is within 4 grid squares of the chip's object.
+output near
+near = proximity(4)
+item "L# 15 Player sensor"
+```
+
+### L# 16 XOR gate
+
+```python
+# On while exactly one of the inputs is on (the game's XOR gate).
+input a, b
+output one
+one = a xor b
+item "L# 16 XOR gate"
+```
+
 ## What's checked against real data, and what's a guess
 
 Checked against real PS4 data (a game-saved LBP3 logic plan, a game-saved LBP3 microchip gadget, and "The Creator's Toolkit" community logic pack, LBP2-era data in a PS4 mod), field by field where the revision matches (`tests/LSharpTest.java` does this when given the files; none of them is in the repo):
@@ -208,16 +360,31 @@ Checked against real PS4 data (a game-saved LBP3 logic plan, a game-saved LBP3 m
 
 **Confirmed in game** (PS4, December 2026): all 6 example items in `lsharp-tests.mod` work. The first test showed L#'s timers counting down; they now use the Timer's Input Action **Start Counting Forwards** (switch `behavior` value 2, direction +1) instead of value 3 (Start Counting Backwards). This applies to every timer L# writes: `timer`/`wait`, the self-resetting blink, and sequence `wait` steps.
 
+**Phase 2, checked against data** (all four Creator's Toolkit packs, which cover every LBP2 gadget, plus the LBP3 saves; `tests/LSharpTest.java` compares them when given the files):
+
+- Plan GUIDs of XOR (g73155, now written), Signal Splitter, Direction Combiner, Randomiser, Player Sensor, Rotator and Advanced Mover, and their switch types.
+- Battery strength in `manualActivation` (the packs use 0.05, 0.1, 0.2 ... with ternary 1); splitter outputs and combiner inputs (ports 0/1), and the pack's own reverse-a-direction pattern (splitter halves crossed into a combiner), which `-a` copies.
+- Splitter and combiner fields match an LBP3 save exactly; the Rotator matches an LBP3 save field by field (configuration 1, LBP3 tweaker defaults). Tweakers take their input on port 0 (rotator, advanced mover, follower, anti-gravity in the packs). Randomiser on/off times are stored in frames like the game's 30-frame default; the Player Sensor's radius and `angleRange` fields; the advanced mover's (x, y) speed in `middleVel`.
+
+**Phase 2 guesses** (test with `lsharp-tests-2.mod`):
+
+- Which splitter output is positive (output 0 = .pos) and which combiner port is + (port 0 = +). The pair is consistent with the pack's reversal, so `-a` works either way, but `a - b`, `.pos` and `.neg` could be swapped.
+- Units: grid squares (52.5 units) for mover speeds and sensor radius, `angleRange` = half the angle, rotator speed in radians/s (`velRange` values in the packs are 12 and 50 degrees/s). The randomiser's `randomBehavior` 0 comes from its only sample.
+- Advanced Mover's LBP3-only fields are copied from the LBP3 Rotator (only LBP2-era movers in the data). `min`/`max` as AND/OR follows the game's documented analog gate behaviour, not data.
+- All 6 phase-1 items are confirmed in game; none of the phase-2 items has been tested in game yet.
+
 Not verified yet (please report what happens in game):
 
-- **XOR**: no real XOR gate in the reference data; its plan GUID is unknown, so it's written without one. Avoid `xor` until it's confirmed (`(a or b) and not (a and b)` does the same with verified parts).
 - Counter port 1 = reset (assumed) and how named ports display.
 
 ## Roadmap
 
-- Outputs that drive things directly: emitters, movers, lights, sound, and buttons/controller inputs as `input` sources.
-- Analog signals and comparisons (`speed > 0.5`), battery/value parts, and counter/timer modes (count down, speed scale).
-- Naming gates in game, verified XOR, randomiser, and more sensors.
+- **Emitter** (g31742, input port 0): needs the object to emit, which is a plan reference from the player's inventory; planned as `emit("item", trigger)` once there's a way to pick it.
+- **Simple Mover** (g73982, configuration 6): in the LBP3 save its inputs are ports 1 and 2, not 0; their meaning isn't known yet.
+- **More tweakers seen in the packs:** Follower (g87220, configuration 11), Anti-Gravity (g73985, `tweakGravity`), Advanced Rotator (g78191, configuration 9), Gyroscope/other rotators (g73979 configuration 2, g73984 configuration 5), Layer mover (g90739, configuration 12), Material Tweaker (g82203), Camera, Magic Mouth, Music/Sound, Fader. Fields are visible but their units and modes need testing.
+- **Sensors seen in the packs:** Impact (g73797), Grab (g36920), Moisture (g75694), Score (g88652), Angle/Velocity sensors (g174034-g174036), the native Toggle (g73787), Controlinator (LBP3 g231843), Key remotes (LBP3 g235049), Circuit Nodes (g127102).
+- Analog comparisons (`speed > 0.5`) and multiply/divide: LBP2 has no gadget for them (they need a timer/counter trick); counter and timer modes (count down, speed scale).
+- Naming gates in game, and import: read an existing microchip back into L# text.
 - Import: read an existing microchip back into L# text.
 - Editor: auto-complete, rename, and dragging parts in the preview.
 

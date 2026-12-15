@@ -87,6 +87,10 @@ public class CircuitPreview extends JPanel
             case TIMER -> sb.append("<br>").append(String.format(java.util.Locale.ROOT, "%.2f s (%d frames)", node.param, Math.round(node.param * 30)));
             case COUNTER -> sb.append("<br>target ").append((int) node.param);
             case SELECTOR -> sb.append("<br>").append(node.outputs).append(" outputs");
+            case ALWAYS_ON -> sb.append("<br>").append(Math.round(node.param * 100)).append("%");
+            case RANDOM -> sb.append("<br>").append(node.outputs).append(" output(s), on ").append(node.values[0] / 30).append("-").append(node.values[1] / 30)
+                .append(" s, off ").append(node.values[2] / 30).append("-").append(node.values[3] / 30).append(" s");
+            case PROXIMITY -> sb.append("<br>radius ").append(node.values[0] / Compiler.GRID).append(" squares");
             case CHIP -> sb.append("<br>inputs: ").append(escape(String.join(", ", node.chip.inputs)))
                 .append("<br>outputs: ").append(escape(String.join(", ", node.chip.outputs)))
                 .append("<br><i>double-click to look inside</i>");
@@ -115,6 +119,10 @@ public class CircuitPreview extends JPanel
             case TAG_SENSOR, TAG -> new Color(0xc9c255);
             case CHIP -> new Color(0x5d6b7a);
             case ALWAYS_ON -> new Color(0x7fbf3f);
+            case SPLIT, COMBINE -> new Color(0x5fb0d8);
+            case RANDOM -> new Color(0xd85fa8);
+            case PROXIMITY -> new Color(0xc9c255);
+            case ROTATOR, MOVER -> new Color(0xe07b39);
         };
     }
 

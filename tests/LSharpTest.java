@@ -5,6 +5,7 @@ import cwlib.structs.things.Thing;
 import cwlib.structs.things.components.switches.SwitchOutput;
 import cwlib.structs.things.components.switches.SwitchTarget;
 import cwlib.structs.things.parts.PMicrochip;
+import cwlib.structs.things.parts.PPhysicsTweak;
 import cwlib.structs.things.parts.PSwitch;
 import cwlib.structs.things.parts.PSwitchKey;
 import cwlib.types.SerializedResource;
@@ -48,6 +49,7 @@ public class LSharpTest
         parser();
         compiler();
         layout();
+        phase2();
         roundTrip(work);
         for (int i = 1; i < args.length; i++) reference(new File(args[i]));
         System.out.println(failures == 0 ? "ALL L# CHECKS PASSED" : failures + " FAILURE(S)");
@@ -311,7 +313,14 @@ public class LSharpTest
                 case AND -> SwitchType.AND; case OR -> SwitchType.OR; case XOR -> SwitchType.XOR; case NOT -> SwitchType.NOT;
                 case TIMER -> SwitchType.TIMER; case COUNTER -> SwitchType.COUNTDOWN; case SELECTOR -> SwitchType.SELECTOR;
                 case TAG_SENSOR -> SwitchType.KEY; case CHIP -> SwitchType.MICROCHIP; case ALWAYS_ON -> SwitchType.ALWAYS_ON; case TAG -> null;
+                case SPLIT -> SwitchType.SIGN_SPLIT; case COMBINE -> SwitchType.DIRECTION; case RANDOM -> SwitchType.RANDOM;
+                case PROXIMITY -> SwitchType.PROXIMITY; case ROTATOR, MOVER -> null;
             };
+            if (n.kind == Kind.ROTATOR || n.kind == Kind.MOVER)
+            {
+                if (!t.hasPart(Part.PHYSICS_TWEAK)) problems.add(where + ": tweaker " + i);
+                continue;
+            }
             if (n.kind == Kind.TAG)
             {
                 PSwitchKey key = t.getPart(Part.SWITCH_KEY);
@@ -325,7 +334,7 @@ public class LSharpTest
                 case AND, OR, XOR, NOT -> n.inputCount();
                 case TIMER -> (int) Math.round(n.param * 30);
                 case COUNTER -> (int) n.param;
-                case SELECTOR -> n.outputs;
+                case SELECTOR, RANDOM -> n.outputs;
                 default -> 1;
             };
             if (sw.bulletsRequired != bullets) problems.add(where + ": part " + i + " bulletsRequired " + sw.bulletsRequired + " != " + bullets);
@@ -372,6 +381,104 @@ public class LSharpTest
             }
     }
 
+    // ----------------------------------------------------------------- phase 2: analog, randomiser, sensors, movers
+
+    static Node only(Circuit c, Kind kind)
+    {
+        return c.nodes.stream().filter(n -> n.kind == kind).findFirst().orElse(null);
+    }
+
+    static Map<Kind, Thing> thingsByKind(Circuit c) throws Exception
+    {
+        Thing[] things = PlanWriter.things(c, "p2", "grevlar");
+        Map<Long, Kind> byPlan = Map.of(73155L, Kind.XOR, 77783L, Kind.SPLIT, 73657L, Kind.COMBINE, 73799L, Kind.RANDOM,
+            31752L, Kind.PROXIMITY, 73978L, Kind.ROTATOR, 78192L, Kind.MOVER, 78607L, Kind.ALWAYS_ON);
+        Map<Kind, Thing> out = new EnumMap<>(Kind.class);
+        for (Thing th : things) if (th != null && th.planGUID != null && byPlan.containsKey(th.planGUID.getValue())) out.putIfAbsent(byPlan.get(th.planGUID.getValue()), th);
+        return out;
+    }
+
+    static void phase2() throws Exception
+    {
+        // Parsing: unary minus, + and -, actions on their own line.
+        Ast.Program p = Parser.parse("input a, b, c\noutput o\no = a + b - c\nrotator(-90, a)\n");
+        Ast.Assign as = (Ast.Assign) p.main().body().get(0);
+        check(as.value() instanceof Ast.Binary b && b.op().equals("-") && b.operands().get(0) instanceof Ast.Binary inner && inner.op().equals("+"),
+            "a + b - c parses as (a + b) - c");
+        check(p.main().body().get(1) instanceof Ast.ActionStmt act && act.call().args().get(0) instanceof Ast.Num n && n.value() == -90,
+            "rotator(-90, a) is an action statement with a negative number");
+        as = (Ast.Assign) Parser.parse("input a, b\noutput o\no = not a + b\n").main().body().get(0);
+        check(as.value() instanceof Ast.Not nt && nt.operand() instanceof Ast.Binary, "'not' is looser than '+': not (a + b)");
+
+        // Analog maths.
+        Compiler.Result r = Compiler.compile("input a, b\noutput o\no = a - b\n");
+        check(kinds(r.circuit()).equals(Map.of(Kind.COMBINE, 1)) && only(r.circuit(), Kind.COMBINE).inputs.get(0).index == 0 &&
+              only(r.circuit(), Kind.COMBINE).inputs.get(1).index == 1, "a - b -> one Direction Combiner, a on + (port 0), b on - (port 1)");
+        r = Compiler.compile("input a\noutput o\no = -a\n");
+        Node split = only(r.circuit(), Kind.SPLIT), comb = only(r.circuit(), Kind.COMBINE);
+        check(split != null && comb != null && comb.inputs.get(0).node == split && comb.inputs.get(0).index == 1 && comb.inputs.get(1).index == 0,
+            "-a -> splitter with its halves crossed into a combiner");
+        r = Compiler.compile("input a, b\noutput o\no = a + b\n");
+        check(kinds(r.circuit()).equals(Map.of(Kind.SPLIT, 1, Kind.COMBINE, 2)), "a + b -> a - (-b): " + kinds(r.circuit()));
+        r = Compiler.compile("input a, b\noutput lo, hi\nlo = min(a, b)\nhi = max(a, b, a)\n");
+        check(kinds(r.circuit()).equals(Map.of(Kind.AND, 1, Kind.OR, 1)) && only(r.circuit(), Kind.OR).inputCount() == 3, "min -> AND, max -> OR (3 inputs)");
+        r = Compiler.compile("output h, q\nh = battery(50)\nq = battery(-25)\n");
+        check(r.circuit().nodes.stream().filter(n -> n.kind == Kind.ALWAYS_ON).map(n -> n.param).toList().containsAll(List.of(0.5, -0.25)), "battery(50) = 0.5, battery(-25) = -0.25");
+        r = Compiler.compile("input x\noutput p, n\ns = split(x)\np = s.pos\nn = s.neg\n");
+        check(r.circuit().outputDrivers.get(0).index == 0 && r.circuit().outputDrivers.get(1).index == 1, "split: .pos = output 0, .neg = output 1");
+
+        // Randomiser, sensor, movers.
+        r = Compiler.compile("input e\noutput a, b\nr = random(2, 0.5, 1, 0, 2, e)\na = r.out0\nb = r.out1\n");
+        Node rnd = only(r.circuit(), Kind.RANDOM);
+        check(rnd.outputs == 2 && Arrays.equals(rnd.values, new double[] { 15, 30, 0, 60 }) && rnd.inputs.get(0).isInput(), "random(2, 0.5, 1, 0, 2, e): times in frames, enable on port 0");
+        r = Compiler.compile("output a\na = random(1, 1, 2)\n");
+        check(Arrays.equals(only(r.circuit(), Kind.RANDOM).values, new double[] { 30, 30, 60, 60 }), "random(1, on, off): one output used directly, min = max");
+        r = Compiler.compile("output n\nn = proximity(4, 90)\n");
+        check(Arrays.equals(only(r.circuit(), Kind.PROXIMITY).values, new double[] { 210, 45 }), "proximity(4, 90): radius 4 x 52.5, angleRange 45 (half the angle)");
+        r = Compiler.compile("input go\nrotator(90, go)\nmover(2, -1, go)\n");
+        check(Math.abs(only(r.circuit(), Kind.ROTATOR).param - Math.PI / 2) < 1e-9 && Arrays.equals(only(r.circuit(), Kind.MOVER).values, new double[] { 105, -52.5 }),
+            "rotator 90 deg/s = pi/2 rad/s; mover (2, -1) squares/s = (105, -52.5)");
+        check(r.warnings().stream().noneMatch(w -> w.message().contains("no outputs")), "a script that only moves things doesn't warn about having no outputs");
+
+        // Friendly errors.
+        expectError("input go\noutput o\no = rotator(90, go)\n", 3, 5, "gives no signal");
+        expectError("input a\nsplit(a)\n", 2, 1, "gives a signal");
+        expectError("output o\no = battery(150)\n", 2, 13, "-100 to 100");
+        expectError("output o\no = random(2, 1)\n", 2, 5, "3 or 5 numbers");
+        expectError("input a\noutput o\no = split(a) and a\n", 3, 5, "several outputs");
+        expectError("input a\noutput o\no = split(a).up\n", 3, 14, "no output 'up'");
+        expectError("input a\nrotater(90, a)\n", 2, 1, "Did you mean 'rotator'");
+
+        // Game Things.
+        Map<Kind, Thing> th = thingsByKind(Compiler.compile(
+            "input a, b, go\noutput x, s, m, r, n, bt\nx = a xor b\ns = a - b\nm = -a\nr = random(3, 1, 0.5).out1\nn = proximity(4)\nbt = battery(-25)\n" +
+            "rotator(90, go)\nmover(2, 0, go)\n").circuit());
+        check(th.keySet().containsAll(EnumSet.of(Kind.XOR, Kind.SPLIT, Kind.COMBINE, Kind.RANDOM, Kind.PROXIMITY, Kind.ROTATOR, Kind.MOVER, Kind.ALWAYS_ON)),
+            "every new part is written with its game plan GUID: " + th.keySet());
+        PSwitch x = th.get(Kind.XOR).getPart(Part.SWITCH);
+        check(x.type == SwitchType.XOR && x.bulletsRequired == 2, "XOR: plan g73155, type XOR, 2 inputs");
+        PSwitch sp = th.get(Kind.SPLIT).getPart(Part.SWITCH);
+        check(sp.type == SwitchType.SIGN_SPLIT && sp.outputs.length == 2, "splitter: SIGN_SPLIT with 2 outputs");
+        check(((PSwitch) th.get(Kind.COMBINE).getPart(Part.SWITCH)).type == SwitchType.DIRECTION, "combiner: DIRECTION");
+        PSwitch rs = th.get(Kind.RANDOM).getPart(Part.SWITCH);
+        check(rs.type == SwitchType.RANDOM && rs.bulletsRequired == 3 && rs.outputs.length == 3 && rs.randomOnTimeMin == 30 && rs.randomOnTimeMax == 30 &&
+              rs.randomOffTimeMin == 15 && rs.randomOffTimeMax == 15 && rs.randomPattern == 0, "randomiser: outputs, on/off times in frames, One at a Time");
+        PSwitch ps = th.get(Kind.PROXIMITY).getPart(Part.SWITCH);
+        check(ps.type == SwitchType.PROXIMITY && ps.radius == 210f && ps.angleRange == 180f && ps.colorIndex == 3, "player sensor: radius 210, angleRange 180");
+        PSwitch bt = th.get(Kind.ALWAYS_ON).getPart(Part.SWITCH);
+        check(Math.abs(bt.manualActivation.activation + 0.25f) < 1e-6 && bt.manualActivation.ternary == -1, "battery(-25): activation -0.25, ternary -1");
+        PPhysicsTweak rot = th.get(Kind.ROTATOR).getPart(Part.PHYSICS_TWEAK);
+        check(rot.configuration == 1 && Math.abs(rot.velRange - Math.PI / 2) < 1e-6 && rot.isLBP2PhysicsTweak && rot.gridSnap == 3, "rotator: configuration 1, velRange in rad/s, LBP3 tweaker defaults");
+        PPhysicsTweak mov = th.get(Kind.MOVER).getPart(Part.PHYSICS_TWEAK);
+        check(mov.configuration == 8 && mov.middleVel.x == 105f && mov.middleVel.y == 0f && mov.velRange == 28f, "advanced mover: configuration 8, middleVel = (x, y) speed");
+        Thing[] all = PlanWriter.things(Compiler.compile("input go\nrotator(90, go)\n").circuit(), "w", "grevlar");
+        boolean wired = false;
+        for (Thing t2 : all) if (t2 != null && t2.hasPart(Part.SWITCH) && ((PSwitch) t2.getPart(Part.SWITCH)).type == SwitchType.CIRCUIT_BOARD)
+            for (SwitchOutput o : ((PSwitch) t2.getPart(Part.SWITCH)).outputs)
+                for (SwitchTarget tg : o.targetList) if (tg.thing != null && tg.thing.hasPart(Part.PHYSICS_TWEAK) && tg.port == 0) wired = true;
+        check(wired, "the chip's input is wired to the rotator's port 0");
+    }
+
     // ----------------------------------------------------------------- reference data
 
     static final String[] FIELDS = { "radius", "angleRange", "logicType", "behavior", "randomBehavior", "randomOnTimeMin",
@@ -403,20 +510,49 @@ public class LSharpTest
         }
         // What L# writes for each part type.
         Compiler.Result r = Compiler.compile("chip c(a) -> (b):\n    b = not a\ninput a, b, u\noutput o1, o2, o3, o4, o5, o6, o7\n" +
-            "o1 = a and b\no2 = a or b\no3 = timer(4, a)\no4 = counter(1, u)\no5 = toggle(a)\no6 = c(b) and on\no7 = tag_sensor(\"x\")\n");
+            "o1 = a and b\no2 = a or b\no3 = timer(4, a)\no4 = counter(1, u)\no5 = toggle(a)\no6 = c(b) and on\no7 = tag_sensor(\"x\")\n" +
+            "output o8, o9, o10, o11\no8 = a xor b\no9 = -a\no10 = random(1, 1, 1, u)\no11 = proximity(4)\nrotator(90, a)\nmover(1, 0, a)\n");
         Thing[] ours = PlanWriter.things(r.circuit(), "ref", "grevlar");
         Map<SwitchType, PSwitch> mine = new EnumMap<>(SwitchType.class);
         Map<SwitchType, Thing> mineThings = new EnumMap<>(SwitchType.class);
         for (Thing t : ours) if (t != null && t.hasPart(Part.SWITCH)) { PSwitch s = t.getPart(Part.SWITCH); mine.putIfAbsent(s.type, s); mineThings.putIfAbsent(s.type, t); }
+        Map<Long, PPhysicsTweak> myTweaks = new HashMap<>();
+        for (Thing t : ours) if (t != null && t.hasPart(Part.PHYSICS_TWEAK)) myTweaks.put(t.planGUID.getValue(), t.getPart(Part.PHYSICS_TWEAK));
         for (int k = 0; k < sets.size(); k++)
         {
             boolean lbp3 = names.get(k).contains("r35128313");
+            Set<Long> seen = new HashSet<>();
+            for (Thing t : sets.get(k))
+            {
+                if (t == null || !t.hasPart(Part.PHYSICS_TWEAK) || t.planGUID == null || !myTweaks.containsKey(t.planGUID.getValue()) || !seen.add(t.planGUID.getValue())) continue;
+                PPhysicsTweak theirs = t.getPart(Part.PHYSICS_TWEAK), mine2 = myTweaks.get(t.planGUID.getValue());
+                List<String> diffs = new ArrayList<>();
+                String[] fields = lbp3 ? new String[] { "configuration", "accelStrength", "followerPlayerMode", "maxRange", "angleRange", "stabiliser",
+                    "shardPhysicsAudio", "isLBP2PhysicsTweak", "canPush", "gridSnap", "gridStrength", "tweakGravity", "localSpace", "behavior" } : new String[] { "configuration" };
+                for (String f : fields)
+                {
+                    Field fl = PPhysicsTweak.class.getField(f);
+                    if (!Objects.equals(fl.get(theirs), fl.get(mine2))) diffs.add(f + " " + fl.get(theirs) + " vs " + fl.get(mine2));
+                }
+                check(diffs.isEmpty(), names.get(k) + ": L#'s physics tweaker g" + t.planGUID.getValue() + " matches the game's" + (lbp3 ? "" : " (configuration; older revision)") + (diffs.isEmpty() ? "" : " " + diffs));
+            }
             Map<SwitchType, Thing> theirs = new EnumMap<>(SwitchType.class);
-            for (Thing t : sets.get(k)) if (t != null && t.hasPart(Part.SWITCH)) theirs.putIfAbsent(((PSwitch) t.getPart(Part.SWITCH)).type, t);
+            // Per part type, prefer a reference part with the same plan (the packs also have gadgets built on microchips).
+            for (Thing t : sets.get(k))
+            {
+                if (t == null || !t.hasPart(Part.SWITCH)) continue;
+                SwitchType type = ((PSwitch) t.getPart(Part.SWITCH)).type;
+                Thing old = theirs.get(type), mineT = mineThings.get(type);
+                boolean matches = mineT != null && Objects.equals(t.planGUID, mineT.planGUID);
+                if (old == null || (matches && !Objects.equals(old.planGUID, mineT.planGUID))) theirs.put(type, t);
+            }
             for (Map.Entry<SwitchType, PSwitch> e : mine.entrySet())
             {
                 Thing ref = theirs.get(e.getKey());
                 if (ref == null) continue;
+                // A plan whose only microchips are other gadgets' (eg. a controlinator's) has no plain microchip to compare.
+                if ((e.getKey() == SwitchType.MICROCHIP || e.getKey() == SwitchType.CIRCUIT_BOARD) &&
+                    !Objects.equals(ref.planGUID, mineThings.get(e.getKey()).planGUID)) continue;
                 PSwitch rs = ref.getPart(Part.SWITCH);
                 List<String> diffs = new ArrayList<>();
                 if (ref.planGUID != null && !ref.planGUID.equals(mineThings.get(e.getKey()).planGUID)) diffs.add("planGUID " + ref.planGUID + " vs " + mineThings.get(e.getKey()).planGUID);

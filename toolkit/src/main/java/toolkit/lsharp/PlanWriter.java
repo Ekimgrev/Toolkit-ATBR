@@ -10,6 +10,7 @@ import java.util.List;
 import javax.swing.ImageIcon;
 
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import cwlib.enums.InventoryObjectType;
@@ -70,7 +71,12 @@ public final class PlanWriter
     // Plan GUIDs the game stores on placed logic parts (where each part came from).
     public static final long PLAN_MICROCHIP = 75319, PLAN_AND = 72708, PLAN_OR = 73154, PLAN_NOT = 73941,
         PLAN_TIMER = 73790, PLAN_COUNTER = 73789, PLAN_SELECTOR = 100663, PLAN_TAG_SENSOR = 31756,
-        PLAN_TAG = 31755, PLAN_ALWAYS_ON = 78607;
+        PLAN_TAG = 31755, PLAN_ALWAYS_ON = 78607,
+        // Phase 2, from The Creator's Toolkit packs and LBP3 saves:
+        PLAN_XOR = 73155, PLAN_SPLITTER = 77783, PLAN_COMBINER = 73657, PLAN_RANDOMISER = 73799,
+        PLAN_PLAYER_SENSOR = 31752, PLAN_ROTATOR = 73978, PLAN_ADVANCED_MOVER = 78192;
+    /** Colour the game gives sensors and batteries. */
+    static final int SENSOR_COLOUR = -2130738945;
 
     private static final int GATE_COLOUR = -32513, CHIP_COLOUR = 16646399, ALWAYS_ON_COLOUR = -2130738945,
         TAG_SENSOR_COLOUR = 1073725439;
@@ -311,7 +317,7 @@ public final class PlanWriter
                     if (node.kind != Kind.NOT) sw.randomOffTimeMax = 1;
                     sw.outputs = outputs(1);
                     t.setPart(Part.SWITCH, sw);
-                    long plan = switch (node.kind) { case AND -> PLAN_AND; case OR -> PLAN_OR; case NOT -> PLAN_NOT; default -> 0; };
+                    long plan = switch (node.kind) { case AND -> PLAN_AND; case OR -> PLAN_OR; case NOT -> PLAN_NOT; default -> PLAN_XOR; };
                     if (plan != 0) t.planGUID = new GUID(plan);
                 }
                 case TIMER ->
@@ -352,9 +358,10 @@ public final class PlanWriter
                 }
                 case ALWAYS_ON ->
                 {
+                    // 'on' is a full battery; battery(n) stores n% as -1..1 (the packs have 0.05, 0.1, 0.2 ...).
                     PSwitch sw = baseSwitch(SwitchType.ALWAYS_ON, ALWAYS_ON_COLOUR, 1);
-                    sw.manualActivation = new SwitchSignal(1.0f);
-                    sw.manualActivation.ternary = 1;
+                    sw.manualActivation = new SwitchSignal((float) node.param);
+                    sw.manualActivation.ternary = node.param > 0 ? 1 : node.param < 0 ? -1 : 0;
                     sw.outputs = outputs(1);
                     t.setPart(Part.SWITCH, sw);
                     t.planGUID = new GUID(PLAN_ALWAYS_ON);
@@ -380,8 +387,86 @@ public final class PlanWriter
                     t.planGUID = new GUID(PLAN_TAG);
                 }
                 case CHIP -> chip(node.chip, t, groupHead, node.chip.name);
+                case SPLIT ->
+                {
+                    // Signal Splitter: output 0 = positive part, output 1 = negative part.
+                    PSwitch sw = baseSwitch(SwitchType.SIGN_SPLIT, GATE_COLOUR, 1);
+                    sw.outputs = outputs(2);
+                    t.setPart(Part.SWITCH, sw);
+                    t.planGUID = new GUID(PLAN_SPLITTER);
+                }
+                case COMBINE ->
+                {
+                    // Direction Combiner: port 0 = +, port 1 = -.
+                    PSwitch sw = baseSwitch(SwitchType.DIRECTION, GATE_COLOUR, 1);
+                    sw.outputs = outputs(1);
+                    t.setPart(Part.SWITCH, sw);
+                    t.planGUID = new GUID(PLAN_COMBINER);
+                }
+                case RANDOM ->
+                {
+                    PSwitch sw = baseSwitch(SwitchType.RANDOM, GATE_COLOUR, node.outputs);
+                    sw.randomBehavior = 0;
+                    sw.randomPattern = 0; // One at a Time
+                    sw.randomOnTimeMin = (int) node.values[0];
+                    sw.randomOnTimeMax = (int) node.values[1];
+                    sw.randomOffTimeMin = (int) node.values[2];
+                    sw.randomOffTimeMax = (int) node.values[3];
+                    sw.outputs = outputs(node.outputs);
+                    t.setPart(Part.SWITCH, sw);
+                    t.planGUID = new GUID(PLAN_RANDOMISER);
+                }
+                case PROXIMITY ->
+                {
+                    PSwitch sw = baseSwitch(SwitchType.PROXIMITY, SENSOR_COLOUR, 1);
+                    sw.radius = (float) node.values[0];
+                    sw.angleRange = (float) node.values[1];
+                    sw.colorIndex = 3;
+                    sw.outputs = outputs(1);
+                    t.setPart(Part.SWITCH, sw);
+                    t.planGUID = new GUID(PLAN_PLAYER_SENSOR);
+                }
+                case ROTATOR ->
+                {
+                    PPhysicsTweak tw = physicsTweak(1);
+                    tw.velRange = (float) node.param; // radians per second
+                    t.setPart(Part.PHYSICS_TWEAK, tw);
+                    t.planGUID = new GUID(PLAN_ROTATOR);
+                }
+                case MOVER ->
+                {
+                    PPhysicsTweak tw = physicsTweak(8);
+                    tw.middleVel = new Vector3f((float) node.values[0], (float) node.values[1], 0);
+                    tw.velRange = 28;
+                    tw.decelStrength = 1;
+                    t.setPart(Part.PHYSICS_TWEAK, tw);
+                    t.planGUID = new GUID(PLAN_ADVANCED_MOVER);
+                }
             }
         }
+    }
+
+    /** A physics tweaker with the values LBP3 saves on an LBP2-style tweaker (copied from a game-saved LBP3 PS4 Rotator). */
+    static PPhysicsTweak physicsTweak(int configuration)
+    {
+        PPhysicsTweak tw = new PPhysicsTweak();
+        tw.tweakDampening = new Vector3f();
+        tw.input = new Vector3f();
+        tw.middleVel = new Vector3f();
+        tw.accelStrength = 1;
+        tw.configuration = configuration;
+        tw.name = "";
+        tw.followerPlayerMode = 1;
+        tw.maxRange = 1050;
+        tw.angleRange = 180;
+        tw.stabiliser = true;
+        tw.shardPhysicsAudio = true;
+        tw.isLBP2PhysicsTweak = true;
+        tw.canPush = true;
+        tw.gridSnap = 3;
+        tw.gridStrength = 100;
+        tw.gridGoal = new Vector3f();
+        return tw;
     }
 
     /** A switch with the values the game saves on logic parts (copied from game-saved LBP3 PS4 logic). */

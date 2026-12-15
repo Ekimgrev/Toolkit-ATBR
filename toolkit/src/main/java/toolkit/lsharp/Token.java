@@ -6,7 +6,7 @@ public record Token(Type type, String text, double number, int line, int column)
     public enum Type
     {
         IDENT, NUMBER, STRING, KEYWORD,
-        LPAREN, RPAREN, COMMA, COLON, ARROW, EQUALS, DOT,
+        LPAREN, RPAREN, COMMA, COLON, ARROW, EQUALS, DOT, PLUS, MINUS,
         NEWLINE, INDENT, DEDENT, EOF
     }
 

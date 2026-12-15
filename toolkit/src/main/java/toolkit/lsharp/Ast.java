@@ -18,7 +18,7 @@ public final class Ast
      */
     public record ChipDecl(Name name, List<Name> inputs, List<Name> outputs, List<Stmt> body, boolean implicit) { }
 
-    public sealed interface Stmt permits Assign, TagStmt, SequenceStmt { int line(); int column(); }
+    public sealed interface Stmt permits Assign, TagStmt, SequenceStmt, ActionStmt { int line(); int column(); }
 
     /** {@code x = expr} or {@code a, b = chipcall(...)}. */
     public record Assign(List<Name> targets, Expr value, int line, int column) implements Stmt { }
@@ -29,19 +29,25 @@ public final class Ast
     /** {@code s = sequence:} and its indented steps. */
     public record SequenceStmt(Name target, List<Step> steps, boolean loop, int line, int column) implements Stmt { }
 
+    /** A part that does something and gives no signal, on its own line: {@code rotator(90, go)}. */
+    public record ActionStmt(Call call, int line, int column) implements Stmt { }
+
     public enum StepKind { WAIT, UNTIL, HOLD }
 
     /** One step of a sequence: {@code name: wait 2}, {@code name: until expr} or just {@code name}. */
     public record Step(Name name, StepKind kind, double seconds, Expr until) { }
 
-    public sealed interface Expr permits Ref, Not, Binary, IfExpr, Call, Num, Str { int line(); int column(); }
+    public sealed interface Expr permits Ref, Not, Neg, Binary, IfExpr, Call, Num, Str { int line(); int column(); }
 
     /** A name, optionally with a member: {@code a} or {@code door1.is_open}. */
     public record Ref(Name name, Name member, int line, int column) implements Expr { }
 
     public record Not(Expr operand, int line, int column) implements Expr { }
 
-    /** {@code and}, {@code or} or {@code xor} over two or more operands. */
+    /** {@code -x}: the analog signal reversed. */
+    public record Neg(Expr operand, int line, int column) implements Expr { }
+
+    /** {@code and}, {@code or} or {@code xor} over two or more operands; {@code +} / {@code -} over two (analog). */
     public record Binary(String op, List<Expr> operands, int line, int column) implements Expr { }
 
     public record IfExpr(Expr condition, Expr then, Expr otherwise, int line, int column) implements Expr { }

@@ -95,6 +95,16 @@ public class GuiLSharp
         check(f.getPreview().getShown() == f.getCompiled().circuit(), "the preview shows the compiled board");
         check(export.isEnabled(), "Export is enabled after a successful compile");
 
+        // Phase 2 examples (analog maths, randomiser, sensors, movers) compile and preview too.
+        for (int n = 6; n < Examples.ALL.size(); n++)
+        {
+            String src = Examples.ALL.get(n).source();
+            boolean[] okc = { false };
+            onEdt(() -> { f.setText(src); okc[0] = f.compile(); });
+            check(okc[0] && f.getPreview().getShown() == f.getCompiled().circuit(), Examples.ALL.get(n).title() + " compiles and shows in the preview");
+        }
+        onEdt(() -> f.setText(chipExample));
+
         // Syntax highlighting.
         int chipAt = chipExample.indexOf("\nchip ") + 1;
         int commentAt = chipExample.indexOf("#");

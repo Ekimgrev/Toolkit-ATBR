@@ -162,6 +162,12 @@ public class LSharpFrame extends JFrame
         near = tag_sensor("door")      tag "door" = signal
         s = sequence:  steps 'name: wait 1' / 'name: until x' / 'loop'
         chip f(a, b) -> (x, y):   (indented body)   d = f(p, q); d.x
+        battery(50)  battery(-25)       constant signal, -100..100 %
+        a + b   a - b   -a   min(a, b)   max(a, b)    analog maths
+        p = split(x)  then p.pos, p.neg      combine(plus, minus)
+        r = random(3, on_s, off_s[, enable])  then r.out0, ...
+        near = proximity(4[, angle])   player within 4 grid squares
+        rotator(90, go)     mover(2, 0, go)   (own line; move the chip's object)
         item "Name"         the inventory item's name
         Full reference: LSHARP.md""";
 

@@ -151,6 +151,8 @@ public final class Lexer
                 case ':' -> Token.Type.COLON;
                 case '=' -> Token.Type.EQUALS;
                 case '.' -> Token.Type.DOT;
+                case '+' -> Token.Type.PLUS;
+                case '-' -> Token.Type.MINUS;
                 default -> null;
             };
             if (type == null)

@@ -189,9 +189,14 @@ public final class Parser
         Token eq = peek();
         if (eq.type() != Type.EQUALS)
         {
-            if (eq.type() == Type.LPAREN)
-                error(eq, "A chip call on its own does nothing: give its result a name, eg. d = " + first.text() + "(...)");
-            else error(eq, "Expected '=' after '" + targets.get(targets.size() - 1).text() + "' (eg. " + first.text() + " = a and b), found " + eq.describe() + ".");
+            if (eq.type() == Type.LPAREN && targets.size() == 1)
+            {
+                // A part that only does something (rotator, mover) stands on its own line.
+                Expr call = call(targets.get(0), first);
+                endOfLine();
+                return new ActionStmt((Call) call, first.line(), first.column());
+            }
+            error(eq, "Expected '=' after '" + targets.get(targets.size() - 1).text() + "' (eg. " + first.text() + " = a and b), found " + eq.describe() + ".");
             throw new Bail();
         }
         next();
@@ -313,6 +318,36 @@ public final class Parser
         {
             next();
             return new Not(unary(), t.line(), t.column());
+        }
+        return additive();
+    }
+
+    /** {@code a + b - c}: analog adding and subtracting, tighter than 'not', 'and', 'or'. */
+    private Expr additive()
+    {
+        Token start = peek();
+        Expr left = negation();
+        while (peek().type() == Type.PLUS || peek().type() == Type.MINUS)
+        {
+            Token op = next();
+            Expr right = negation();
+            left = new Binary(op.type() == Type.PLUS ? "+" : "-", List.of(left, right), start.line(), start.column());
+        }
+        return left;
+    }
+
+    private Expr negation()
+    {
+        Token t = peek();
+        if (t.type() == Type.MINUS)
+        {
+            next();
+            if (peek().type() == Type.NUMBER)
+            {
+                Token n = next();
+                return new Num(-n.number(), "-" + n.text(), t.line(), t.column());
+            }
+            return new Neg(negation(), t.line(), t.column());
         }
         return primary();
     }

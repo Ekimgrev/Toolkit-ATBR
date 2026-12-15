@@ -14,7 +14,9 @@ public final class Circuit
     public enum Kind
     {
         AND("AND"), OR("OR"), XOR("XOR"), NOT("NOT"), TIMER("Timer"), COUNTER("Counter"),
-        SELECTOR("Selector"), TAG_SENSOR("Tag Sensor"), TAG("Tag"), CHIP("Microchip"), ALWAYS_ON("Always On");
+        SELECTOR("Selector"), TAG_SENSOR("Tag Sensor"), TAG("Tag"), CHIP("Microchip"), ALWAYS_ON("Battery"),
+        SPLIT("Splitter"), COMBINE("Combiner"), RANDOM("Randomiser"), PROXIMITY("Player Sensor"),
+        ROTATOR("Rotator"), MOVER("Advanced Mover");
 
         public final String label;
 
@@ -60,6 +62,8 @@ public final class Circuit
         public int outputs = 1;
         /** Timer seconds, counter target, selector size. */
         public double param;
+        /** Extra settings: randomiser {on min, on max, off min, off max} in frames; mover {x, y} speed; sensor {radius, angle}. */
+        public double[] values = new double[0];
         /** Tag/tag sensor label and colour. */
         public String text = "";
         public int color;
@@ -86,7 +90,9 @@ public final class Circuit
                 case TAG -> 1;
                 case TIMER, COUNTER -> 2;
                 case SELECTOR -> outputs + 1;
-                case TAG_SENSOR, ALWAYS_ON -> 0;
+                case TAG_SENSOR, ALWAYS_ON, PROXIMITY -> 0;
+                case SPLIT, RANDOM, ROTATOR, MOVER -> 1;
+                case COMBINE -> 2;
                 case CHIP -> chip.inputs.size() + 1;
             };
         }

@@ -19,7 +19,12 @@ public final class Compiler
     public static final int FRAMES_PER_SECOND = 30;
     public static final int MAX_SELECTOR_OUTPUTS = 10;
 
-    public static final Set<String> BUILTINS = Set.of("toggle", "latch", "timer", "wait", "counter", "selector", "tag_sensor");
+    public static final Set<String> BUILTINS = Set.of("toggle", "latch", "timer", "wait", "counter", "selector", "tag_sensor",
+        "battery", "split", "combine", "min", "max", "random", "proximity", "rotator", "mover");
+    /** Built-ins that do something instead of giving a signal; they stand on their own line. */
+    public static final Set<String> ACTIONS = Set.of("rotator", "mover");
+    /** One small grid square in game units (speeds and radii in L# are in grid squares). */
+    public static final double GRID = 52.5;
 
     /** The result: the main chip's circuit, the item name (if the script sets one) and warnings. */
     public record Result(Circuit circuit, String itemName, List<Diagnostic> warnings, Program program) { }
@@ -78,7 +83,8 @@ public final class Compiler
         }
         if (!checkRecursion()) return null;
         Circuit circuit = compileChip(main);
-        if (circuit != null && circuit.outputs.isEmpty() && errors.isEmpty())
+        if (circuit != null && circuit.outputs.isEmpty() && errors.isEmpty() &&
+            circuit.nodes.stream().noneMatch(n -> n.kind == Kind.ROTATOR || n.kind == Kind.MOVER))
             warnings.add(Diagnostic.warning(main.name().line(), main.name().column(),
                 (main.implicit() ? "The script" : "Chip '" + main.name().text() + "'") +
                 " has no outputs, so nothing outside the chip can use its result. Add an 'output' line."));
@@ -138,6 +144,7 @@ public final class Compiler
     {
         if (s instanceof Assign a) collectCalls(a.value(), out);
         else if (s instanceof TagStmt t) collectCalls(t.value(), out);
+        else if (s instanceof ActionStmt a) collectCalls(a.call(), out);
         else if (s instanceof SequenceStmt q)
             for (Step step : q.steps()) if (step.until() != null) collectCalls(step.until(), out);
     }
@@ -146,6 +153,7 @@ public final class Compiler
     {
         if (e instanceof Call c) { out.add(c); for (Expr a : c.args()) collectCalls(a, out); }
         else if (e instanceof Not n) collectCalls(n.operand(), out);
+        else if (e instanceof Neg n) collectCalls(n.operand(), out);
         else if (e instanceof Binary b) { for (Expr o : b.operands()) collectCalls(o, out); }
         else if (e instanceof IfExpr i) { collectCalls(i.condition(), out); collectCalls(i.then(), out); collectCalls(i.otherwise(), out); }
     }
@@ -282,6 +290,33 @@ public final class Compiler
             }
         }
         else if (stmt instanceof SequenceStmt q) sequence(cx, q);
+        else if (stmt instanceof ActionStmt a)
+        {
+            Call call = a.call();
+            String fn = call.name().text();
+            if (!ACTIONS.contains(fn))
+            {
+                if (BUILTINS.contains(fn) || chips.containsKey(fn))
+                    error(call.line(), call.column(), fn + "(...) gives a signal, so on its own it does nothing: give it a name, eg. x = " + fn + "(...)");
+                else error(call.name(), "There's no part called '" + fn + "'." + suggest(fn, cx));
+                return;
+            }
+            if (call.member() != null) { error(call.member(), fn + "(...) has no outputs."); return; }
+            builtin(cx, call);
+        }
+    }
+
+    /** Names of a multi-output built-in's outputs, or null if it has one output. */
+    private static List<String> builtinMembers(String fn, Node node)
+    {
+        if (fn.equals("split")) return List.of("pos", "neg");
+        if (fn.equals("selector") || (fn.equals("random") && node.outputs > 1))
+        {
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < node.outputs; i++) names.add("out" + i);
+            return names;
+        }
+        return null;
     }
 
     private void assign(ChipContext cx, Assign a)
@@ -320,14 +355,14 @@ public final class Compiler
                 bindMulti(cx, target, node, node.chip.outputs);
                 return;
             }
-            if (fn.equals("selector"))
+            if (fn.equals("selector") || fn.equals("split") || fn.equals("random"))
             {
                 Node node = builtin(cx, call);
                 if (node == null) { poison(cx, a.targets()); return; }
                 node.label = target.text();
-                List<String> names = new ArrayList<>();
-                for (int i = 0; i < node.outputs; i++) names.add("out" + i);
-                bindMulti(cx, target, node, names);
+                List<String> names = builtinMembers(fn, node);
+                if (names == null) bindValue(cx, target, new Val(Src.of(node, 0), null));
+                else bindMulti(cx, target, node, names);
                 return;
             }
         }
@@ -488,6 +523,17 @@ public final class Compiler
                 return new Val(Src.of(node, 0), null);
             }
         }
+        if (e instanceof Neg n) return negate(cx, eval(cx, n.operand()), n.line(), n.column());
+        if (e instanceof Binary b && (b.op().equals("+") || b.op().equals("-")))
+        {
+            // Analog maths with the Direction Combiner: output = (+ input) - (- input).
+            Val left = eval(cx, b.operands().get(0)), right = eval(cx, b.operands().get(1));
+            if (b.op().equals("+")) right = negate(cx, right, b.line(), b.column());
+            Node comb = cx.circuit.add(Kind.COMBINE, b.line(), b.column());
+            connect(cx, comb, 0, left);
+            connect(cx, comb, 1, right);
+            return new Val(Src.of(comb, 0), null);
+        }
         if (e instanceof Binary b)
         {
             {
@@ -563,15 +609,21 @@ public final class Compiler
                     Node node = builtin(cx, c);
                     if (node == null) return null;
                     int out = switch (fn) { case "toggle", "latch" -> 1; default -> 0; };
-                    if (fn.equals("selector"))
+                    if (ACTIONS.contains(fn))
+                    {
+                        error(c.line(), c.column(), fn + "(...) moves things and gives no signal. Put it on its own line, eg. " + fn + "(..., go)");
+                        return null;
+                    }
+                    List<String> members = builtinMembers(fn, node);
+                    if (members != null)
                     {
                         if (c.member() == null)
                         {
-                            error(c.line(), c.column(), "A selector has several outputs. Name it (s = selector(...)) and use s.out0, s.out1, ...");
+                            error(c.line(), c.column(), fn + "(...) has several outputs (" + String.join(", ", members) + "). Name it (s = " + fn + "(...)) and use s." + members.get(0) + ", or write " + fn + "(...)." + members.get(0));
                             return null;
                         }
-                        out = memberIndex(c.member(), node.outputs);
-                        if (out < 0) return null;
+                        out = members.indexOf(c.member().text());
+                        if (out < 0) { error(c.member(), fn + "(...) has no output '" + c.member().text() + "'" + listOf(members)); return null; }
                     }
                     else if (c.member() != null)
                     {
@@ -719,9 +771,135 @@ public final class Compiler
                 sensor.color = color;
                 return sensor;
             }
+            case "battery":
+            {
+                if (!arity(c, 1, 1, "battery(percent): a constant signal from -100 to 100 (%)")) return null;
+                Double pct = number(args.get(0), "the battery's strength in %, -100 to 100");
+                if (pct == null) return null;
+                if (pct < -100 || pct > 100) { error(args.get(0).line(), args.get(0).column(), "A battery goes from -100 to 100 (%)."); return null; }
+                Node bat = cx.circuit.add(Kind.ALWAYS_ON, c.line(), c.column());
+                bat.param = pct / 100.0;
+                bat.label = trim(pct) + "%";
+                return bat;
+            }
+            case "split":
+            {
+                if (!arity(c, 1, 1, "split(signal): .pos is its positive part, .neg its negative part")) return null;
+                Node split = cx.circuit.add(Kind.SPLIT, c.line(), c.column());
+                split.outputs = 2;
+                connect(cx, split, 0, eval(cx, args.get(0)));
+                return split;
+            }
+            case "combine":
+            {
+                if (!arity(c, 2, 2, "combine(plus, minus): plus minus minus, from -100% to 100%")) return null;
+                Node comb = cx.circuit.add(Kind.COMBINE, c.line(), c.column());
+                connect(cx, comb, 0, eval(cx, args.get(0)));
+                connect(cx, comb, 1, eval(cx, args.get(1)));
+                return comb;
+            }
+            case "min":
+            case "max":
+            {
+                if (c.args().size() < 2) { error(c.line(), c.column(), fn + " needs at least 2 signals, eg. " + fn + "(a, b)"); return null; }
+                // LBP's gates are analog: AND gives the smallest input, OR the largest.
+                Node gate = cx.circuit.add(fn.equals("min") ? Kind.AND : Kind.OR, c.line(), c.column());
+                for (int i = 0; i < args.size(); i++) connect(cx, gate, i, eval(cx, args.get(i)));
+                return gate;
+            }
+            case "random":
+            {
+                String usage = "random(outputs, on, off[, enable]) or random(outputs, on_min, on_max, off_min, off_max[, enable]); times in seconds";
+                int nums = 0;
+                while (nums < args.size() && args.get(nums) instanceof Num) nums++;
+                if ((nums != 3 && nums != 5) || args.size() - nums > 1)
+                {
+                    error(c.line(), c.column(), "random takes 3 or 5 numbers and an optional enable signal. Usage: " + usage);
+                    return null;
+                }
+                double n = ((Num) args.get(0)).value();
+                if (n < 1 || n > MAX_SELECTOR_OUTPUTS || n != Math.floor(n))
+                {
+                    error(args.get(0).line(), args.get(0).column(), "A randomiser has 1 to " + MAX_SELECTOR_OUTPUTS + " outputs.");
+                    return null;
+                }
+                double[] t = new double[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    Num num = (Num) args.get(nums == 3 ? 1 + i / 2 : 1 + i);
+                    if (num.value() < 0 || num.value() > 3600) { error(num.line(), num.column(), "Randomiser times go from 0 to 3600 seconds."); return null; }
+                    t[i] = Math.round(num.value() * FRAMES_PER_SECOND);
+                }
+                if (t[0] > t[1] || t[2] > t[3]) { error(c.line(), c.column(), "Each minimum time must be no more than its maximum."); return null; }
+                Node rnd = cx.circuit.add(Kind.RANDOM, c.line(), c.column());
+                rnd.outputs = (int) n;
+                rnd.param = n;
+                rnd.values = t;
+                if (args.size() > nums) connect(cx, rnd, 0, eval(cx, args.get(nums)));
+                return rnd;
+            }
+            case "proximity":
+            {
+                if (!arity(c, 1, 2, "proximity(radius[, angle]): on while a player is within radius grid squares (angle in degrees, 360 = all round)")) return null;
+                Double radius = number(args.get(0), "the radius in grid squares");
+                if (radius == null) return null;
+                double angle = 360;
+                if (args.size() > 1)
+                {
+                    Double a = number(args.get(1), "the sensing angle in degrees");
+                    if (a == null) return null;
+                    angle = a;
+                }
+                if (radius <= 0 || radius > 1000) { error(args.get(0).line(), args.get(0).column(), "The radius goes from above 0 to 1000 grid squares."); return null; }
+                if (angle <= 0 || angle > 360) { error(c.line(), c.column(), "The angle goes from above 0 to 360 degrees."); return null; }
+                Node sensor = cx.circuit.add(Kind.PROXIMITY, c.line(), c.column());
+                sensor.values = new double[] { radius * GRID, angle / 2 };
+                return sensor;
+            }
+            case "rotator":
+            {
+                if (!arity(c, 2, 2, "rotator(degrees_per_second, signal): spins the object the chip is on (speed scaled by the signal)")) return null;
+                Double speed = number(args.get(0), "the speed in degrees per second");
+                if (speed == null) return null;
+                if (Math.abs(speed) > 3600) { error(args.get(0).line(), args.get(0).column(), "Rotator speeds go up to 3600 degrees per second."); return null; }
+                Node rot = cx.circuit.add(Kind.ROTATOR, c.line(), c.column());
+                rot.outputs = 0;
+                rot.param = Math.toRadians(speed);
+                rot.label = trim(speed) + "°/s";
+                connect(cx, rot, 0, eval(cx, args.get(1)));
+                return rot;
+            }
+            case "mover":
+            {
+                if (!arity(c, 3, 3, "mover(x_speed, y_speed, signal): moves the object the chip is on, in grid squares per second (scaled by the signal)")) return null;
+                Double x = number(args.get(0), "the left/right speed in grid squares per second");
+                Double y = x == null ? null : number(args.get(1), "the up/down speed in grid squares per second");
+                if (y == null) return null;
+                if (Math.abs(x) > 100 || Math.abs(y) > 100) { error(c.line(), c.column(), "Mover speeds go up to 100 grid squares per second."); return null; }
+                Node mov = cx.circuit.add(Kind.MOVER, c.line(), c.column());
+                mov.outputs = 0;
+                mov.values = new double[] { x * GRID, y * GRID };
+                mov.label = trim(x) + "," + trim(y);
+                connect(cx, mov, 0, eval(cx, args.get(2)));
+                return mov;
+            }
             default:
                 return null;
         }
+    }
+
+    /** -x: split the signal and cross its halves into a combiner (the Creator's Toolkit's own way to reverse a direction). */
+    private Val negate(ChipContext cx, Val v, int line, int column)
+    {
+        if (v == null) return null;
+        Node split = cx.circuit.add(Kind.SPLIT, line, column);
+        split.outputs = 2;
+        connect(cx, split, 0, v);
+        Node comb = cx.circuit.add(Kind.COMBINE, line, column);
+        comb.setInput(0, Src.of(split, 1));
+        comb.setInput(1, Src.of(split, 0));
+        comb.label = "-";
+        return new Val(Src.of(comb, 0), null);
     }
 
     private Node selectorNode(ChipContext cx, int outputs, Call c)
@@ -796,6 +974,7 @@ public final class Compiler
             {
                 cx.alwaysOn = cx.circuit.add(Kind.ALWAYS_ON, ref.line(), ref.column());
                 cx.alwaysOn.label = "on";
+                cx.alwaysOn.param = 1;
             }
             return Src.of(cx.alwaysOn, 0);
         }
