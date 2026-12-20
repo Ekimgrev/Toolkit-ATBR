@@ -81,6 +81,8 @@ public class LittleProfile
     private final RLocalProfile local;    // null if it couldn't be parsed (colour editing still works)
     private final String localError;
     private final RSyncedProfile synced;
+    /** The original synced and local profile resources, as stored in the loaded archive. */
+    private final byte[] originalSynced, originalLocal;
     private final int[] originalColours;
     private final int[] colours;
 
@@ -96,6 +98,7 @@ public class LittleProfile
             throw new IllegalArgumentException("Not a little profile: the save's root is " +
                 archive.getKey().getRootType() + ", not LOCAL_PROFILE (is this a bigfart?)");
         byte[] root = archive.extract(archive.getKey().getRootHash());
+        originalLocal = root;
         if (root == null) throw new IllegalArgumentException("The save's root resource is missing.");
         localResource = new SerializedResource(root);
 
@@ -110,6 +113,7 @@ public class LittleProfile
         byte[] syncedData = archive.extract(syncedHash);
         if (syncedData == null)
             throw new IllegalArgumentException("Synced profile " + syncedHash + " is not in the save.");
+        originalSynced = syncedData;
         syncedResource = new SerializedResource(syncedData);
         synced = syncedResource.loadResource(RSyncedProfile.class);
         if (synced.colourOffset < 0)
@@ -203,13 +207,13 @@ public class LittleProfile
         System.arraycopy(block, 0, patched, start, block.length);
         System.arraycopy(payload, end, patched, start + block.length, tail);
 
-        return keepDependencyOrder(archive.extract(syncedHash), syncedResource.compress(patched), null, null);
+        return keepDependencyOrder(originalSynced, syncedResource.compress(patched), null, null);
     }
 
     /** The local profile resource with its synced-profile hash swapped to {@code newSynced}. */
     private byte[] buildLocal(SHA1 newSynced)
     {
-        byte[] original = archive.extract(archive.getKey().getRootHash());
+        byte[] original = originalLocal;
         SerializedResource copy = new SerializedResource(original);
         copy.replaceDependency(new ResourceDescriptor(syncedHash, ResourceType.SYNCED_PROFILE),
             new ResourceDescriptor(newSynced, ResourceType.SYNCED_PROFILE));
@@ -287,12 +291,14 @@ public class LittleProfile
         }
         else
         {
-            SHA1 newSynced = archive.add(buildSynced());
-            SHA1 newRoot = archive.add(buildLocal(newSynced));
-            SHA1 oldRoot = archive.getKey().getRootHash();
-            archive.getKey().setRootHash(newRoot);
-            try { data = archive.build(isHashinated()); }
-            finally { archive.getKey().setRootHash(oldRoot); } // keep this object reusable for another save
+            // Build from a fresh copy of the loaded archive every time. Building drops the
+            // resources the new root no longer uses (the old local and synced profiles), so
+            // reusing the loaded archive would lose them and a second save would fail.
+            SaveArchive target = new SaveArchive(originalBytes);
+            SHA1 newSynced = target.add(buildSynced());
+            SHA1 newRoot = target.add(buildLocal(newSynced));
+            target.getKey().setRootHash(newRoot);
+            data = target.build(isHashinated());
             hash = newSynced;
         }
 

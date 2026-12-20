@@ -34,7 +34,8 @@ public class LittleProfileEditor extends JDialog
     private final class ColourRow
     {
         final Colour colour;
-        final JLabel name, swatch = new JLabel();
+        final JLabel name;
+        final Swatch swatch = new Swatch();
         final JTextField hex = new JTextField(10);
         final JButton pick = new JButton("Pick...");
 
@@ -43,9 +44,6 @@ public class LittleProfileEditor extends JDialog
             this.colour = colour;
             name = new JLabel(colour.label());
             name.setToolTipText(colour.description);
-            swatch.setOpaque(true);
-            swatch.setPreferredSize(new Dimension(48, 22));
-            swatch.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY));
             hex.setToolTipText("AARRGGBB, or RRGGBB for opaque. Press Enter to apply.");
             hex.addActionListener(e -> applyHex());
             hex.addFocusListener(new FocusAdapter()
@@ -62,7 +60,7 @@ public class LittleProfileEditor extends JDialog
         void show(int argb)
         {
             hex.setText(LittleProfile.hex(argb));
-            swatch.setBackground(new Color(argb, false));
+            swatch.setArgb(argb);
             swatch.setToolTipText("#" + LittleProfile.hex(argb) + " (alpha " + ((argb >>> 24) & 0xff) + ")");
         }
 
@@ -89,10 +87,47 @@ public class LittleProfileEditor extends JDialog
             int current = profile.getColour(colour);
             Color chosen = JColorChooser.showDialog(LittleProfileEditor.this, colour.label(), new Color(current, true));
             if (chosen == null) return;
-            // JColorChooser's alpha is easy to drag to 0 by accident; keep the original alpha byte.
-            int argb = (current & 0xff000000) | (chosen.getRGB() & 0x00ffffff);
+            // Keep the alpha picked in the chooser, so transparency chosen there is saved.
+            int argb = chosen.getRGB();
             profile.setColour(colour, argb);
             show(argb);
+        }
+    }
+
+    /** Colour preview that shows transparency over a small light/dark checkerboard. */
+    public static final class Swatch extends JComponent
+    {
+        private static final int CHECK = 5;
+        private int argb = 0xff000000;
+
+        Swatch()
+        {
+            setOpaque(true);
+            setPreferredSize(new Dimension(48, 22));
+            setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY));
+        }
+
+        void setArgb(int argb) { this.argb = argb; repaint(); }
+
+        public int getArgb() { return argb; }
+
+        @Override
+        protected void paintComponent(Graphics g)
+        {
+            Insets in = getInsets();
+            int w = getWidth() - in.left - in.right, h = getHeight() - in.top - in.bottom;
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.translate(in.left, in.top);
+            g2.clipRect(0, 0, w, h);
+            for (int y = 0; y < h; y += CHECK)
+                for (int x = 0; x < w; x += CHECK)
+                {
+                    g2.setColor(((x / CHECK) + (y / CHECK)) % 2 == 0 ? Color.WHITE : new Color(0xC0C0C0));
+                    g2.fillRect(x, y, CHECK, CHECK);
+                }
+            g2.setColor(new Color(argb, true));
+            g2.fillRect(0, 0, w, h);
+            g2.dispose();
         }
     }
 

@@ -66,7 +66,7 @@ tertiary = accents). The table above follows what the user saw in-game.
    * the colours.
 4. Edit a colour in one of these ways:
    * type `AARRGGBB`, or `RRGGBB` (alpha is then FF), and press Enter;
-   * or use **Pick...**, which keeps the existing alpha byte.
+   * or use **Pick...**, which saves the colour and alpha chosen in the colour picker.
 5. Save:
    * **Save As...** suggests `<name>_edited.<ext>` (same extension as the source).
    * **Save (keeps .bak)** overwrites the file after copying a non-empty target to a timestamped `<file>.yyyyMMdd-HHmmss.bak` (empty targets are not backed up, and an existing backup is never replaced with a smaller or empty file).
