@@ -67,7 +67,7 @@ public class GuiVoip
         List<String> labels = labels(menu);
         OUT.println("  menu: " + labels);
         check(labels.contains("Export.../WAV"), "VoIP context menu has Export > WAV");
-        check(labels.contains("Replace.../VoIP from audio (WAV/OGG/MP3...)"), "VoIP context menu has Replace > VoIP from audio");
+        check(labels.stream().anyMatch(l -> l.endsWith("Replace.../VoIP from audio (WAV/OGG/MP3...)")), "VoIP context menu has Replace > VoIP from audio");
 
         File wav = new File(out, "gui-export.wav");
         wav.delete();
@@ -172,11 +172,14 @@ public class GuiVoip
         String[] parts = path.split("/", 2);
         Component[] level = menu.getComponents();
         JMenuItem found = null;
+        boolean first = true;
         for (String part : parts)
         {
-            found = null;
-            for (Component c : level)
-                if (c instanceof JMenuItem m && part.equals(m.getText()) && m.isVisible()) found = m;
+            found = first ? findVisible(level, part) : null;
+            if (!first)
+                for (Component c : level)
+                    if (c instanceof JMenuItem m && part.equals(m.getText()) && m.isVisible()) found = m;
+            first = false;
             if (found == null) throw new IllegalStateException("No menu item " + path);
             if (found instanceof JMenu m) level = m.getMenuComponents();
         }
@@ -275,5 +278,16 @@ public class GuiVoip
             if (c instanceof Container container) found.addAll(find(container, type));
         }
         return found;
+    }
+
+    static JMenuItem findVisible(Component[] cs, String text)
+    {
+        for (Component c : cs)
+            if (c instanceof JMenuItem m && m.isVisible())
+            {
+                if (text.equals(m.getText())) return m;
+                if (m instanceof JMenu sub) { JMenuItem f = findVisible(sub.getMenuComponents(), text); if (f != null) return f; }
+            }
+        return null;
     }
 }

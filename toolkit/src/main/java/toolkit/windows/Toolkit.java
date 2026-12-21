@@ -118,6 +118,24 @@ public class Toolkit extends javax.swing.JFrame
             public void mouseReleased(MouseEvent e) { maybeTabPopup(e); }
         });
 
+        // Right-click the texture preview: Preview as SDF... for the selected texture.
+        MouseAdapter texturePreviewPopup = new MouseAdapter()
+        {
+            private void show(MouseEvent e)
+            {
+                if (!e.isPopupTrigger() || texture.getIcon() == null) return;
+                if (!toolkit.functions.SdfPreviewCallbacks.selectedIsTexture()) return;
+                JPopupMenu popup = new JPopupMenu();
+                JMenuItem item = sdfPreviewContext();
+                if (item.getParent() != null) item.getParent().remove(item);
+                popup.add(item);
+                popup.show(texture, e.getX(), e.getY());
+            }
+            public void mousePressed(MouseEvent e) { show(e); }
+            public void mouseReleased(MouseEvent e) { show(e); }
+        };
+        this.texture.addMouseListener(texturePreviewPopup);
+
         this.setIconImage(new ImageIcon(getClass().getResource("/icon.png")).getImage());
 
         EasterEgg.initialize(this);
@@ -351,6 +369,10 @@ public class Toolkit extends javax.swing.JFrame
             "Open the 3D animation skeleton preview and load an .anim file from disk (Open .anim...); " +
             "right-click an .anim > Preview Animation... to open one from here",
             e -> toolkit.functions.AnimationPreviewCallbacks.openViewer()));
+        this.toolsMenu.add(menuItem("SDF Texture Previewer...", "sdfPreviewer",
+            "Open the SDF texture previewer and load a .png, .jpg, .dds or .tex from disk (Load Image...); " +
+            "right-click a texture > Preview as SDF... to open one from here",
+            e -> toolkit.functions.SdfPreviewCallbacks.openViewer()));
         this.toolsMenu.add(menuItem("VoIP Clip Converter...", "voipConverter",
             "Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop",
             e -> toolkit.functions.VoipCallbacks.convert()));
@@ -784,6 +806,21 @@ public class Toolkit extends javax.swing.JFrame
     private JMenuItem replaceAnimationContext;
     private JMenuItem externalEditContext;
     private JMenuItem viewModelContext;
+    private JMenuItem sdfPreviewContext;
+
+    /** Right-click a texture &gt; Preview as SDF... */
+    private JMenuItem sdfPreviewContext()
+    {
+        if (this.sdfPreviewContext == null)
+        {
+            this.sdfPreviewContext = new JMenuItem("Preview as SDF...");
+            this.sdfPreviewContext.setName("previewSdf");
+            this.sdfPreviewContext.setToolTipText("Preview this texture as a signed distance field: pick the shape and " +
+                "animation channels, threshold and softness, and play the reveal animation");
+            this.sdfPreviewContext.addActionListener(e -> toolkit.functions.SdfPreviewCallbacks.previewSelected());
+        }
+        return this.sdfPreviewContext;
+    }
 
     public void generateEntryContext2(JTree tree)
     {
@@ -899,6 +936,13 @@ public class Toolkit extends javax.swing.JFrame
                         }
                     }
 
+                    break;
+                }
+                case TEXTURE:
+                case GTF_TEXTURE:
+                {
+                    sdfPreviewContext().setVisible(true);
+                    this.entryContext.add(this.sdfPreviewContext);
                     break;
                 }
                 case ANIMATION:
@@ -1250,6 +1294,8 @@ public class Toolkit extends javax.swing.JFrame
             }
             break;
         }
+
+        toolkit.functions.ContextMenuOrganizer.organize(this.entryContext);
 
         DependencyContext.prepare(this.entryContext, isDependencyTree);
 

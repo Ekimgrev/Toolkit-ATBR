@@ -386,14 +386,13 @@ public class GuiLanguageAndBookmarks
     static List<String> names(JPopupMenu menu)
     {
         List<String> items = new ArrayList<>();
-        for (Component c : menu.getComponents()) if (c instanceof JMenuItem m) items.add(m.getText());
+        collectNames(menu.getComponents(), items);
         return items;
     }
 
     static JMenuItem menuItem(JPopupMenu menu, String text)
     {
-        for (Component c : menu.getComponents()) if (c instanceof JMenuItem m && text.equals(m.getText())) return m;
-        return null;
+        return findItem(menu.getComponents(), text);
     }
 
     static JPopupMenu rightClick(Toolkit tk, JTree tree, FileNode node) throws Exception
@@ -504,5 +503,22 @@ public class GuiLanguageAndBookmarks
         Exception[] error = { null };
         EventQueue.invokeAndWait(() -> { try { action.run(); } catch (Exception ex) { error[0] = ex; } });
         if (error[0] != null) throw error[0];
+    }
+
+    static void collectNames(Component[] cs, List<String> items)
+    {
+        for (Component c : cs)
+            if (c instanceof JMenuItem m) { items.add(m.getText()); if (m instanceof JMenu sub) collectNames(sub.getMenuComponents(), items); }
+    }
+
+    static JMenuItem findItem(Component[] cs, String text)
+    {
+        for (Component c : cs)
+            if (c instanceof JMenuItem m)
+            {
+                if (text.equals(m.getText())) return m;
+                if (m instanceof JMenu sub) { JMenuItem f = findItem(sub.getMenuComponents(), text); if (f != null) return f; }
+            }
+        return null;
     }
 }
