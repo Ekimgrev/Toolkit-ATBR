@@ -39,6 +39,10 @@ public final class SdfPreviewer extends JDialog
     private int width, height;
     private String sourceName;
 
+    /** Largest rendered side (keeps huge windows fast). */
+    public static final int MAX_RENDER_SIDE = 1280;
+    private SdfRenderer.ScaledSampler sampler;
+    private int outW, outH;
     private BufferedImage rendered, rawImage;
     private int[] renderedPixels, rawPixels;
 
@@ -48,7 +52,7 @@ public final class SdfPreviewer extends JDialog
     private final JCheckBox invertShape = new JCheckBox("Invert shape");
     private final JCheckBox invertAnimation = new JCheckBox("Invert animation");
     private final JSlider threshold = new JSlider(0, 100, 50);
-    private final JSlider softness = new JSlider(0, 50, 4);
+    private final JSlider softness = new JSlider(0, 150, 4);
     private final JLabel thresholdLabel = new JLabel("0.50"), softnessLabel = new JLabel("0.04");
     private final JButton play = new JButton("Play");
     private final JSlider progress = new JSlider(0, 1000, 1000);
@@ -85,7 +89,7 @@ public final class SdfPreviewer extends JDialog
         invertShape.setToolTipText("Turn on if the shape is stored the other way round (inside darker than outside)");
         invertAnimation.setToolTipText("Turn on if the reveal runs from bright to dark instead of dark to bright");
         threshold.setToolTipText("Shape channel value at the edge of the shape (0.00 - 1.00)");
-        softness.setToolTipText("Width of the soft edge (anti-aliasing) around the threshold");
+        softness.setToolTipText("Width of the soft edge (anti-aliasing) around the threshold, 0.00 - 1.50");
         play.setToolTipText("Play or pause the reveal animation");
         progress.setToolTipText("Scrub through the reveal animation (0% - 100%)");
         speed.setToolTipText("Playback speed");
@@ -211,10 +215,8 @@ public final class SdfPreviewer extends JDialog
             width = image.getWidth();
             height = image.getHeight();
             source = SdfRenderer.argb(image);
-            rendered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            rawImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            renderedPixels = ((DataBufferInt) rendered.getRaster().getDataBuffer()).getData();
-            rawPixels = ((DataBufferInt) rawImage.getRaster().getDataBuffer()).getData();
+            sampler = null;
+            rendered = rawImage = null;
             info.setText((name == null ? "Image" : name) + ": " + width + " \u00d7 " + height);
         }
         position = 1;
@@ -355,25 +357,88 @@ public final class SdfPreviewer extends JDialog
         progressLabel.setText(Math.round(position * 100) + "%");
         if (source != null)
         {
-            SdfRenderer.render(source, width, height, options, renderedPixels);
-            if (showRaw.isSelected()) SdfRenderer.renderRaw(source, width, height, options.background, rawPixels);
+            ensureOutputSize();
+            if (rendered != null)
+            {
+                SdfRenderer.renderScaled(source, sampler, options, renderedPixels);
+                if (showRaw.isSelected()) SdfRenderer.renderRawScaled(source, sampler, options.background, rawPixels);
+            }
         }
         canvas.repaint();
     }
 
-    /** Draws the rendered image (and the raw one beside it), scaled to fit and centred. */
+    /** Size of one preview area (half the canvas when the raw texture is shown beside). */
+    private int areaWidth()
+    {
+        boolean raw = showRaw.isSelected();
+        int gap = raw ? 8 : 0;
+        return Math.max(1, (canvas.getWidth() - gap) / (raw ? 2 : 1));
+    }
+
+    /**
+     * The size the image is drawn at: fitted to the preview area, keeping its aspect ratio, enlarged by whole
+     * numbers when small, and capped at {@link #MAX_RENDER_SIDE} per side.
+     */
+    int[] displaySize()
+    {
+        int areaW = canvas.getWidth() > 0 ? areaWidth() : 640;
+        int areaH = canvas.getHeight() > 0 ? canvas.getHeight() : 440;
+        double scale = Math.min(areaW / (double) width, areaH / (double) height);
+        if (scale > 1) scale = Math.max(1, Math.floor(scale));
+        int w = Math.max(1, (int) Math.round(width * scale));
+        int h = Math.max(1, (int) Math.round(height * scale));
+        int longest = Math.max(w, h);
+        if (longest > MAX_RENDER_SIDE)
+        {
+            double k = MAX_RENDER_SIDE / (double) longest;
+            w = Math.max(1, (int) Math.round(w * k));
+            h = Math.max(1, (int) Math.round(h * k));
+        }
+        return new int[] { w, h };
+    }
+
+    /** Allocates the output images and sampler for the current display size, if it changed. */
+    private void ensureOutputSize()
+    {
+        if (source == null) return;
+        int[] d = displaySize();
+        if (rendered != null && d[0] == outW && d[1] == outH && sampler != null && sampler.matches(width, height, outW, outH))
+            return;
+        outW = d[0];
+        outH = d[1];
+        sampler = new SdfRenderer.ScaledSampler(width, height, outW, outH);
+        rendered = new BufferedImage(outW, outH, BufferedImage.TYPE_INT_ARGB);
+        rawImage = new BufferedImage(outW, outH, BufferedImage.TYPE_INT_ARGB);
+        renderedPixels = ((DataBufferInt) rendered.getRaster().getDataBuffer()).getData();
+        rawPixels = ((DataBufferInt) rawImage.getRaster().getDataBuffer()).getData();
+    }
+
+    /** Output size of the last render (for tests). */
+    public Dimension getOutputSize() { return new Dimension(outW, outH); }
+
+    /** Draws the rendered image (and the raw one beside it) 1:1, or scaled if the panel is larger than the cap. */
     private final class Canvas extends JPanel
     {
         Canvas()
         {
             setPreferredSize(new Dimension(640, 440));
             setBackground(new Color(0x202020));
+            addComponentListener(new java.awt.event.ComponentAdapter()
+            {
+                @Override public void componentResized(java.awt.event.ComponentEvent e)
+                {
+                    if (source == null) return;
+                    int[] d = displaySize();
+                    if (d[0] != outW || d[1] != outH) redraw();
+                }
+            });
         }
 
         @Override
         protected void paintComponent(Graphics g)
         {
             super.paintComponent(g);
+            if (source != null && rendered == null) redraw();
             if (rendered == null)
             {
                 g.setColor(Color.LIGHT_GRAY);
@@ -384,18 +449,21 @@ public final class SdfPreviewer extends JDialog
             boolean raw = showRaw.isSelected() && rawImage != null;
             int gap = raw ? 8 : 0;
             int areaW = (getWidth() - gap) / (raw ? 2 : 1);
-            drawFit((Graphics2D) g, rendered, raw ? 0 : 0, areaW);
+            drawFit((Graphics2D) g, rendered, 0, areaW);
             if (raw) drawFit((Graphics2D) g, rawImage, areaW + gap, areaW);
         }
 
         private void drawFit(Graphics2D g, BufferedImage image, int x0, int areaW)
         {
-            double scale = Math.min(areaW / (double) image.getWidth(), getHeight() / (double) image.getHeight());
-            if (scale > 1) scale = Math.max(1, Math.floor(scale));
-            int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
-            int h = Math.max(1, (int) Math.round(image.getHeight() * scale));
+            int w = image.getWidth(), h = image.getHeight();
+            if (w > areaW || h > getHeight())
+            {
+                double scale = Math.min(areaW / (double) w, getHeight() / (double) h);
+                w = Math.max(1, (int) Math.round(w * scale));
+                h = Math.max(1, (int) Math.round(h * scale));
+            }
             int x = x0 + (areaW - w) / 2, y = (getHeight() - h) / 2;
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, scale >= 1 ?
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, w == image.getWidth() && h == image.getHeight() ?
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.drawImage(image, x, y, w, h, null);
         }

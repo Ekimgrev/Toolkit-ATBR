@@ -116,7 +116,125 @@ public class SdfRendererTest
         int r = (out[0] >> 16) & 0xFF;
         check(r > 0x20 && r < 0xFF, "a translucent fill blends with the background");
 
+        // ---- Edge softness range up to 1.50
+        boolean finite = true, monotone = true;
+        for (float soft : new float[] { 0f, 0.04f, 0.5f, 0.75f, 1f, 1.25f, 1.5f })
+            for (float thr : new float[] { 0f, 0.1f, 0.5f, 0.9f, 1f })
+            {
+                float prev = -1f;
+                for (int k = 0; k <= 100; k++)
+                {
+                    float v = k / 100f;
+                    float c = SdfRenderer.shapeCoverage(v, thr, soft, false);
+                    if (Float.isNaN(c) || Float.isInfinite(c) || c < 0f || c > 1f) finite = false;
+                    if (c < prev - 1e-6f) monotone = false;
+                    prev = c;
+                    float a = SdfRenderer.animationCoverage(v, 0.5f, soft, false);
+                    if (Float.isNaN(a) || a < 0f || a > 1f) finite = false;
+                }
+            }
+        check(finite, "softness 0.00-1.50 gives finite coverage in 0..1 for thresholds 0..1");
+        check(monotone, "coverage rises smoothly with the shape value across softness 0.00-1.50");
+        float softWide = SdfRenderer.shapeCoverage(0.2f, 0.5f, 1.5f, false);
+        check(softWide > 0f && softWide < 0.5f, "softness 1.50 gives a very wide, gradual edge (" + softWide + ")");
+        check(SdfRenderer.shapeCoverage(0.2f, 0.5f, 0.04f, false) == 0f, "...while 0.04 leaves 0.2 outside");
+        check(SdfRenderer.shapeCoverage(0f, 0f, 1.5f, false) > 0f && SdfRenderer.shapeCoverage(0f, 0f, 1.5f, false) <= 1f,
+            "threshold 0 with softness 1.50 is fine (band starts below 0)");
+        check(SdfRenderer.shapeCoverage(1f, 1f, 1.5f, false) > 0f, "threshold 1 with softness 1.50 is fine (band ends above 1)");
+
+        // ---- High-resolution rendering: 32x32 SDF circle rendered at 256x256
+        int n = 32, big = 256;
+        int[] circle = new int[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                double d = Math.sqrt((x - 15.5) * (x - 15.5) + (y - 15.5) * (y - 15.5));
+                int rv = (int) Math.round(Math.max(0, Math.min(1, 0.5 + (11 - d) / 8.0)) * 255);
+                circle[y * n + x] = 0xFF000000 | (rv << 16);
+            }
+        Options ho = new Options();
+        ho.animationChannel = SdfRenderer.CHANNEL_NONE;
+        ho.softness = 0.02f;
+        ho.fill = 0xFFFFFFFF;
+        int[] low = new int[n * n];
+        SdfRenderer.render(circle, n, n, ho, low);
+        // Old way: render at source resolution, then nearest-neighbour upscale.
+        int[] stairs = new int[big * big];
+        for (int y = 0; y < big; y++)
+            for (int x = 0; x < big; x++)
+                stairs[y * big + x] = low[(y * n / big) * n + (x * n / big)];
+        int[] hi = new int[big * big];
+        SdfRenderer.ScaledSampler sampler = new SdfRenderer.ScaledSampler(n, n, big, big);
+        SdfRenderer.renderScaled(circle, sampler, ho, hi);
+        int stairsSteps = longestEdgePlateau(stairs, big), hiSteps = longestEdgePlateau(hi, big);
+        check(hiSteps < stairsSteps, "32x32 circle at 256x256 has smooth edges (" + hiSteps + " edge plateau rows) instead of texel stairs (" + stairsSteps + ")");
+        int partial = 0;
+        for (int v : hi) { int rr = (v >> 16) & 0xFF; if (rr > 0x30 && rr < 0xF0) partial++; }
+        check(partial > 0, "the high-res edge is anti-aliased (" + partial + " partial pixels)");
+        check(hi[(big / 2) * big + big / 2] == 0xFFFFFFFF && hi[0] == SdfRenderer.background(0, 0, SdfRenderer.BACKGROUND_DARK),
+            "high-res render keeps inside filled and outside background");
+        // Same size as the source: matches the source-resolution render closely.
+        int[] same = new int[n * n];
+        SdfRenderer.renderScaled(circle, new SdfRenderer.ScaledSampler(n, n, n, n), ho, same);
+        check(java.util.Arrays.equals(same, low), "rendering at source size matches the source-resolution render");
+
+        // ---- Seam-safe animation sampling: animation channel jumps 1 -> 0 between columns 15 and 16.
+        int[] seam = new int[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                seam[y * n + x] = 0xFF000000 | (255 << 16) | ((x < 16 ? 255 : 0) << 8);
+        Options so = new Options();
+        so.animationChannel = SdfRenderer.CHANNEL_G;
+        so.softness = 0f;
+        so.progress = 0.5f;
+        so.fill = 0xFFFFFFFF;
+        int[] seamOut = new int[big * big];
+        SdfRenderer.ScaledSampler seamSampler = new SdfRenderer.ScaledSampler(n, n, big, big);
+        SdfRenderer.renderScaled(seam, seamSampler, so, seamOut);
+        int bg = SdfRenderer.background(0, 0, SdfRenderer.BACKGROUND_DARK);
+        int partialSeam = 0, wrongSide = 0;
+        for (int y = 0; y < big; y++)
+            for (int x = 0; x < big; x++)
+            {
+                int v = seamOut[y * big + x];
+                if (v != bg && v != 0xFFFFFFFF) partialSeam++;
+                // Left half (anim 1) hidden at progress 0.5, right half (anim 0) revealed.
+                boolean left = (x + 0.5) * n / (double) big - 0.5 < 15.5;
+                if (left ? v != bg : v != 0xFFFFFFFF) wrongSide++;
+            }
+        check(partialSeam == 0, "no partial seam line across the 1 -> 0 jump of the animation channel (" + partialSeam + " partial pixels)");
+        check(wrongSide == 0, "the reveal follows the animation channel on each side of the seam (" + wrongSide + " wrong pixels)");
+        // Smooth (no jump) animation gradient is still interpolated: a ramp gives a soft reveal front.
+        int[] ramp = new int[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                ramp[y * n + x] = 0xFF000000 | (255 << 16) | ((int) Math.round(x * 255.0 / (n - 1)) << 8);
+        Options ro = new Options();
+        ro.animationChannel = SdfRenderer.CHANNEL_G;
+        ro.softness = 0.1f;
+        ro.progress = 0.5f;
+        int[] rampOut = new int[big * big];
+        SdfRenderer.renderScaled(ramp, new SdfRenderer.ScaledSampler(n, n, big, big), ro, rampOut);
+        int rampPartial = 0;
+        for (int v : rampOut) { int rr = (v >> 16) & 0xFF; if (rr > 0x30 && rr < 0xF0) rampPartial++; }
+        check(rampPartial > 0, "a smooth animation gradient still gets a soft reveal front");
+
         System.out.println(failures == 0 ? "SDF RENDERER TEST PASSED" : "FAILURES: " + failures);
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    /** Longest run of consecutive rows (upper-left quarter) whose shape edge starts at the same x: stairs repeat, smooth curves move. */
+    static int longestEdgePlateau(int[] img, int n)
+    {
+        int best = 0, run = 0, prev = -2;
+        for (int y = n / 4; y < n / 2; y++)
+        {
+            int edge = -1;
+            for (int x = 0; x < n / 2; x++) { int r = (img[y * n + x] >> 16) & 0xFF; if (r >= 0x90) { edge = x; break; } }
+            run = edge == prev ? run + 1 : 1;
+            best = Math.max(best, run);
+            prev = edge;
+        }
+        return best;
     }
 }

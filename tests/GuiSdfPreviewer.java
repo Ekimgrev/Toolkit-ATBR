@@ -296,6 +296,46 @@ public class GuiSdfPreviewer
         onEdt(() -> raw[0].doClick());
         shot(p, "sdf-previewer-rendered.png");
 
+        // ---- high-res rendering at the displayed size, resize, softness range
+        JSlider[] soft = { null };
+        Dimension[] outSize = { null };
+        onEdt(() ->
+        {
+            soft[0] = (JSlider) find(p.getRootPane(), "sdfSoftness");
+            outSize[0] = p.getOutputSize();
+                    });
+        check(soft[0] != null && soft[0].getMaximum() == 150, "Edge softness slider goes up to 1.50 (max " + (soft[0] == null ? null : soft[0].getMaximum() / 100.0) + ")");
+        check(soft[0] != null && soft[0].getValue() == 4, "Edge softness still defaults to 0.04");
+        BufferedImage[] rend = { null };
+        onEdt(() -> rend[0] = p.getRendered());
+        check(outSize[0].width > 64 && rend[0].getWidth() == outSize[0].width && rend[0].getHeight() == outSize[0].height,
+            "The SDF is rendered at the displayed preview size (" + outSize[0].width + "x" + outSize[0].height + " for a 64x64 texture)");
+        // Smooth edge: count partial pixels along the rendered outline.
+        int[] partialHi = { 0 };
+        onEdt(() ->
+        {
+            BufferedImage img = p.getRendered();
+            for (int y = 0; y < img.getHeight(); y++)
+                for (int x = 0; x < img.getWidth(); x++)
+                {
+                    int r = (img.getRGB(x, y) >> 16) & 0xFF;
+                    if (r > 0x40 && r < 0xE0) partialHi[0]++;
+                }
+        });
+        check(partialHi[0] > 0, "The enlarged SDF has anti-aliased edge pixels (" + partialHi[0] + ")");
+        onEdt(() -> soft[0].setValue(150));
+        onEdt(() -> rend[0] = p.getRendered());
+        check(rend[0] != null, "Softness 1.50 renders");
+        shot(p, "sdf-previewer-softness-150.png");
+        onEdt(() -> soft[0].setValue(4));
+        Dimension[] before = { outSize[0] };
+        onEdt(() -> p.setSize(p.getWidth() + 300, p.getHeight() + 200));
+        Thread.sleep(600);
+        onEdt(() -> outSize[0] = p.getOutputSize());
+        check(outSize[0].width > before[0].width, "Resizing the window bigger re-renders at the new displayed size (" + before[0].width + " -> " + outSize[0].width + ")");
+        check(outSize[0].width <= SdfPreviewer.MAX_RENDER_SIDE && outSize[0].height <= SdfPreviewer.MAX_RENDER_SIDE, "Rendered size is capped at " + SdfPreviewer.MAX_RENDER_SIDE);
+        shot(p, "sdf-previewer-highres.png");
+
         // Closing stops the timer
         onEdt(() -> play[0].doClick());
         onEdt(() -> p.dispose());
