@@ -38,6 +38,9 @@ public class LittleProfileEditor extends JDialog
         final Swatch swatch = new Swatch();
         final JTextField hex = new JTextField(10);
         final JButton pick = new JButton("Pick...");
+        final JSpinner alpha = new JSpinner(new SpinnerNumberModel(255, 0, 255, 1));
+        final JLabel alphaLabel = new JLabel("Alpha:");
+        private boolean updatingAlpha;
 
         ColourRow(Colour colour)
         {
@@ -51,9 +54,26 @@ public class LittleProfileEditor extends JDialog
                 @Override public void focusLost(FocusEvent e) { applyHex(); }
             });
             pick.addActionListener(e -> pick());
+            alphaLabel.setToolTipText(ALPHA_TIP);
+            alpha.setToolTipText(ALPHA_TIP);
+            alpha.setPreferredSize(new Dimension(64, alpha.getPreferredSize().height));
+            alpha.addChangeListener(e -> applyAlpha());
         }
 
-        JComponent[] components() { return new JComponent[] { name, swatch, hex, pick }; }
+        JComponent[] components() { return new JComponent[] { name, swatch, hex, alphaLabel, alpha, pick }; }
+
+        /** Applies the alpha spinner (0 = transparent, 255 = opaque), keeping the RGB. */
+        void applyAlpha()
+        {
+            if (updatingAlpha) return;
+            int a = ((Number) alpha.getValue()).intValue();
+            int current = profile.getColour(colour);
+            // Keep an unapplied hex edit if it is valid; otherwise start from the stored colour.
+            try { current = LittleProfile.parseHex(hex.getText()); } catch (NumberFormatException ignored) {}
+            int argb = (a << 24) | (current & 0x00ffffff);
+            profile.setColour(colour, argb);
+            show(argb);
+        }
 
         void setVisible(boolean visible) { for (JComponent component : components()) component.setVisible(visible); }
 
@@ -61,7 +81,31 @@ public class LittleProfileEditor extends JDialog
         {
             hex.setText(LittleProfile.hex(argb));
             swatch.setArgb(argb);
+            updatingAlpha = true;
+            try { alpha.setValue((argb >>> 24) & 0xff); } finally { updatingAlpha = false; }
             swatch.setToolTipText("#" + LittleProfile.hex(argb) + " (alpha " + ((argb >>> 24) & 0xff) + ")");
+        }
+
+        /**
+         * Before saving: applies an alpha typed into the Alpha spinner but not yet committed, then
+         * the hex field (which the spinner updates when its value changes).
+         */
+        boolean applyPending()
+        {
+            JTextField editor = ((JSpinner.DefaultEditor) alpha.getEditor()).getTextField();
+            String typed = editor.getText().trim();
+            if (!typed.equals(String.valueOf(((Number) alpha.getValue()).intValue())))
+            {
+                try { alpha.commitEdit(); }
+                catch (java.text.ParseException ex)
+                {
+                    status.setText(colour.name + ": alpha must be a number from 0 to 255");
+                    show(profile.getColour(colour));
+                    return false;
+                }
+                applyAlpha();
+            }
+            return applyHex();
         }
 
         /** Applies the typed hex value; on bad input, restores the current one and says why. */
@@ -85,13 +129,22 @@ public class LittleProfileEditor extends JDialog
         void pick()
         {
             int current = profile.getColour(colour);
-            Color chosen = JColorChooser.showDialog(LittleProfileEditor.this, colour.label(), new Color(current, true));
+            Color chosen = chooseColour(colour.label(), new Color(current, true));
             if (chosen == null) return;
             // Keep the alpha picked in the chooser, so transparency chosen there is saved.
             int argb = chosen.getRGB();
             profile.setColour(colour, argb);
             show(argb);
         }
+    }
+
+    private static final String ALPHA_TIP = "Alpha / opacity: 0 = fully transparent, 255 = opaque.";
+
+    /** Shows the ARGB colour picker and returns the chosen colour with its alpha, or null if cancelled. */
+    Color chooseColour(String title, Color initial)
+    {
+        Integer chosen = ArgbColorPicker.showDialog(this, title, initial.getRGB());
+        return chosen == null ? null : new Color(chosen, true);
     }
 
     /** Colour preview that shows transparency over a small light/dark checkerboard. */
@@ -228,7 +281,7 @@ public class LittleProfileEditor extends JDialog
     private void save(boolean overwrite)
     {
         for (Colour colour : profile.storedColours())
-            if (!rows[colour.ordinal()].applyHex()) return;
+            if (!rows[colour.ordinal()].applyPending()) return;
         File target = overwrite ? profile.getFile() : chooseSaveTarget();
         if (target == null) return;
         try

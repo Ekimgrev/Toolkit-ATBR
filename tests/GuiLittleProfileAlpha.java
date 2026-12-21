@@ -2,6 +2,7 @@
 import cwlib.types.save.LittleProfile;
 import cwlib.types.save.LittleProfile.Colour;
 import toolkit.windows.utilities.LittleProfileEditor;
+import toolkit.windows.utilities.ArgbColorPicker;
 
 import javax.swing.*;
 import java.awt.*;
@@ -11,7 +12,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 
 /**
- * GUI check for little profile transparency: Pick... keeps the chosen alpha, typed
+ * GUI check for little profile transparency: Pick... (ARGB colour picker) keeps the chosen alpha, typed
  * AARRGGBB keeps alpha, the swatch shows transparency, and repeated saves work.
  *
  *   java -cp toolkit.jar GuiLittleProfileAlpha.java [sample little profile] [outdir]
@@ -45,7 +46,7 @@ public class GuiLittleProfileAlpha
             fields = new ArrayList<>(); picks = new ArrayList<>(); swatches = new ArrayList<>();
             for (Component k : all(editor))
             {
-                if (k instanceof JTextField t) fields.add(t);
+                if (k instanceof JTextField t && "JPanel".equals(t.getParent().getClass().getSimpleName())) fields.add(t);
                 if (k instanceof LittleProfileEditor.Swatch s) swatches.add(s);
                 if (k instanceof JButton b) { if (b.getText().startsWith("Pick")) picks.add(b); if (b.getText().startsWith("Save (")) saveBtn = b; }
             }
@@ -77,15 +78,15 @@ public class GuiLittleProfileAlpha
                 {
                     Thread.sleep(100);
                     for (Window w : Window.getWindows())
-                        if (w instanceof JDialog d && d.isShowing() && find(d, JColorChooser.class) != null) dlg = d;
+                        if (w instanceof JDialog d && d.isShowing() && find(d, ArgbColorPicker.class) != null) dlg = d;
                 }
                 if (dlg == null) throw new RuntimeException("chooser dialog not found");
                 JDialog d = dlg;
                 SwingUtilities.invokeAndWait(() -> {
-                    JColorChooser ch = find(d, JColorChooser.class);
-                    seen[0] = ch.getColor().getRGB();
-                    ch.setColor(new Color(argb, true));
-                    seen[1] = ch.getColor().getRGB();
+                    ArgbColorPicker ch = find(d, ArgbColorPicker.class);
+                    seen[0] = ch.getArgb();
+                    ch.setArgb(argb);
+                    seen[1] = ch.getArgb();
                     findButton(d, "OK").doClick();
                 });
             }
