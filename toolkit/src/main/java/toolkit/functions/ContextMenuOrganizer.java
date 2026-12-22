@@ -34,7 +34,8 @@ public final class ContextMenuOrganizer
     public static final String EDIT_GROUP = "Edit";
 
     private static final Set<String> COPY_ITEMS = new HashSet<>(Arrays.asList(
-        "Copy Hash (SHA1)", "Copy GUID", "Convert References to GUID", "Duplicate", "Copy To..."));
+        "Copy Hash (SHA1)", "Copy GUID", "Convert References to GUID", "Duplicate", "Copy To...",
+        "Check DLC Dependencies..."));
     private static final Set<String> EDIT_ITEMS = new HashSet<>(Arrays.asList(
         "Edit...", "Change Revision...", "Edit in External Editor", "Advanced Plan Editor...", "Replace...",
         "Dependencies..."));

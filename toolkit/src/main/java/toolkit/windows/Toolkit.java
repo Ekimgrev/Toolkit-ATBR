@@ -430,6 +430,10 @@ public class Toolkit extends javax.swing.JFrame
         databases.add(this.collectAllLevelDependencies);
         databases.add(this.collectAllItemDependencies);
         databases.add(this.customCollector);
+        databases.addSeparator();
+        databases.add(menuItem("Check DLC Dependencies...", "dlcCheckerTools",
+            "Check whether the selected plan, the open mod, or a .plan/.mod you pick refers to retail DLC (needs the game's .dlc manifest)",
+            e -> toolkit.functions.DlcCheckerCallbacks.checkFromTools()));
         this.toolsMenu.add(databases);
 
         JMenu templateTools = new JMenu("Templates");
@@ -809,6 +813,8 @@ public class Toolkit extends javax.swing.JFrame
     private JMenuItem replaceAnimationContext;
     private JMenuItem externalEditContext;
     private JMenuItem viewModelContext;
+    private JMenuItem dlcCheckContext;
+
     private JMenuItem sdfPreviewContext;
 
     /** Right-click a texture &gt; Preview as SDF... */
@@ -1018,6 +1024,18 @@ public class Toolkit extends javax.swing.JFrame
         {
             this.entryContext.add(new JSeparator());
             contextSize = this.entryContext.getComponentCount();
+        }
+
+        if (isFile && type == ResourceType.PLAN)
+        {
+            if (this.dlcCheckContext == null)
+            {
+                this.dlcCheckContext = new JMenuItem("Check DLC Dependencies...");
+                this.dlcCheckContext.setName("dlcCheckerPlan");
+                this.dlcCheckContext.setToolTipText("Check whether this plan, or anything it uses, is retail DLC (needs the game's .dlc manifest)");
+                this.dlcCheckContext.addActionListener(e -> toolkit.functions.DlcCheckerCallbacks.checkSelectedPlan());
+            }
+            this.entryContext.add(this.dlcCheckContext);
         }
 
         if (canExtract && isTreeRowSelected)
@@ -2603,6 +2621,9 @@ public class Toolkit extends javax.swing.JFrame
             }
         });
         modMenu.add(openModMetadata);
+        modMenu.add(menuItem("Check DLC Dependencies...", "dlcCheckerMod",
+            "Check whether the open mod refers to retail DLC, and which packs (needs the game's .dlc manifest)",
+            e -> toolkit.functions.DlcCheckerCallbacks.checkCurrentMod()));
 
         navigation.add(modMenu);
 

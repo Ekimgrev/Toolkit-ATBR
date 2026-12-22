@@ -85,7 +85,8 @@ public class GuiToolsMenu
         check(subs.get("File Utilities").equals(List.of("PNG/JPG to TEX...", "Decompress Resource...", "Compressinator...")),
             "File Utilities submenu");
         check(subs.get("Database & Dependencies").equals(List.of("Calculate Dependency Table...", "Get FileDB Diffs...", "-",
-                "List Dependencies of All Levels (RLevel)", "List Dependencies of All Plans (RPlan)", "List Dependencies by Extension...")),
+                "List Dependencies of All Levels (RLevel)", "List Dependencies of All Plans (RPlan)", "List Dependencies by Extension...", "-",
+                "Check DLC Dependencies...")),
             "Database & Dependencies submenu");
         check(subs.get("Templates").equals(List.of("Build Template Bases from My Game Files...")), "Templates submenu");
         check(subs.get("Developer").equals(List.of("Gfx Compiler...", "Export RLevel", "Export Scene Graph")), "Developer submenu");
