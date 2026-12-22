@@ -124,6 +124,7 @@ public class Toolkit extends javax.swing.JFrame
             private void show(MouseEvent e)
             {
                 if (!e.isPopupTrigger() || texture.getIcon() == null) return;
+                if (!experimentalFeaturesOn()) return;
                 if (!toolkit.functions.SdfPreviewCallbacks.selectedIsTexture()) return;
                 JPopupMenu popup = new JPopupMenu();
                 JMenuItem item = sdfPreviewContext();
@@ -369,10 +370,12 @@ public class Toolkit extends javax.swing.JFrame
             "Open the 3D animation skeleton preview and load an .anim file from disk (Open .anim...); " +
             "right-click an .anim > Preview Animation... to open one from here",
             e -> toolkit.functions.AnimationPreviewCallbacks.openViewer()));
-        this.toolsMenu.add(menuItem("SDF Texture Previewer...", "sdfPreviewer",
+        this.sdfPreviewerTools = menuItem("SDF Texture Previewer...", "sdfPreviewer",
             "Open the SDF texture previewer and load a .png, .jpg, .dds or .tex from disk (Load Image...); " +
             "right-click a texture > Preview as SDF... to open one from here",
-            e -> toolkit.functions.SdfPreviewCallbacks.openViewer()));
+            e -> toolkit.functions.SdfPreviewCallbacks.openViewer());
+        // Experimental: only shown with File > Settings > Enable Experimental Features.
+        this.toolsMenu.add(this.sdfPreviewerTools);
         this.toolsMenu.add(menuItem("VoIP Clip Converter...", "voipConverter",
             "Decode a VoIP recording (.vop) to WAV, or encode audio to a .vop",
             e -> toolkit.functions.VoipCallbacks.convert()));
@@ -941,8 +944,11 @@ public class Toolkit extends javax.swing.JFrame
                 case TEXTURE:
                 case GTF_TEXTURE:
                 {
-                    sdfPreviewContext().setVisible(true);
-                    this.entryContext.add(this.sdfPreviewContext);
+                    if (experimentalFeaturesOn())
+                    {
+                        sdfPreviewContext().setVisible(true);
+                        this.entryContext.add(this.sdfPreviewContext);
+                    }
                     break;
                 }
                 case ANIMATION:
@@ -4049,12 +4055,24 @@ public class Toolkit extends javax.swing.JFrame
     }// GEN-LAST:event_replaceJSONContextActionPerformed
 
     private javax.swing.JMenuItem exportMusicSequencerMidiTools;
+    private javax.swing.JMenuItem sdfPreviewerTools;
 
-    /** Shows experimental tools (Music Sequencer MIDI export) only when File > Settings > Enable Experimental Features is on. */
+    /** Whether File > Settings > Enable Experimental Features is on. */
+    public static boolean experimentalFeaturesOn()
+    {
+        return Config.instance != null && Config.instance.enableExperimentalFeatures;
+    }
+
+    /**
+     * Shows experimental tools (Music Sequencer MIDI export, SDF Texture Previewer) only when
+     * File > Settings > Enable Experimental Features is on.
+     */
     public void updateExperimentalVisibility()
     {
         if (this.exportMusicSequencerMidiTools != null)
-            this.exportMusicSequencerMidiTools.setVisible(Config.instance != null && Config.instance.enableExperimentalFeatures);
+            this.exportMusicSequencerMidiTools.setVisible(experimentalFeaturesOn());
+        if (this.sdfPreviewerTools != null)
+            this.sdfPreviewerTools.setVisible(experimentalFeaturesOn());
     }
 
     private void manageSettingsActionPerformed(java.awt.event.ActionEvent evt)

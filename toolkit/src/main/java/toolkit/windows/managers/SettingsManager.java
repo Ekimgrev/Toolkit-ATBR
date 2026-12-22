@@ -75,7 +75,7 @@ public class SettingsManager extends JDialog
         general.add(section("Experimental"), c);
         c.gridy++;
         this.addOption(general, c, this.experimentalCheckbox,
-            "Show unfinished or experimental tools (such as Music Sequencer MIDI export). They may change or not " +
+            "Show unfinished or experimental tools (such as Music Sequencer MIDI export and the SDF Texture Previewer). They may change or not " +
             "work fully yet. Takes effect as soon as this dialog closes; no restart needed.");
         this.addTab(tabs, "General", general);
 
@@ -114,7 +114,7 @@ public class SettingsManager extends JDialog
         this.checkForUpdatesCheckbox.setName("settingCheckForUpdates");
         this.reviewPlansCheckbox.setName("settingReviewPlans");
         this.experimentalCheckbox.setName("settingExperimentalFeatures");
-        this.experimentalCheckbox.setToolTipText("Show unfinished or experimental tools (such as Music Sequencer MIDI export)");
+        this.experimentalCheckbox.setToolTipText("Show unfinished or experimental tools (such as Music Sequencer MIDI export and the SDF Texture Previewer)");
         this.showWelcomeCheckbox.setToolTipText("Show the Welcome / Quickstart popup when Toolkit starts");
         this.reviewPlansCheckbox.setToolTipText("After a template builds a mod, list its plans so you can edit their " +
                                                 "details before it's saved");

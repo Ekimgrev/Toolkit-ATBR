@@ -197,6 +197,41 @@ public class GuiSdfPreviewer
         onEdt(() -> { db[0] = new Mod(modFile); tk.addTab(db[0]); tk.updateWorkspace(); });
         Thread.sleep(800);
 
+        // ---- experimental gating (Enable Experimental Features is off by default)
+        boolean[] def = { true }, tv = { true };
+        onEdt(() -> def[0] = Config.instance.enableExperimentalFeatures);
+        check(!def[0], "Enable Experimental Features is off by default");
+        onEdt(() -> tv[0] = toolsVisible(tk));
+        check(!tv[0], "Tools > SDF Texture Previewer... is hidden while experimental features are off");
+        JTree tree0 = db[0].getTree();
+        JPopupMenu offMenu = rightClick(tree0, node(db[0], "gamedata/test/sdf_icons.tex"));
+        boolean[] offItem = { true }, offTidy = { false };
+        List<String> offTop = new ArrayList<>();
+        onEdt(() -> { offItem[0] = findItem(offMenu.getComponents(), "Preview as SDF...") != null; offTidy[0] = tidy(offMenu.getComponents()); offTop.addAll(topLevel(offMenu)); offMenu.setVisible(false); });
+        OUT.println("  texture menu (experimental off): " + offTop);
+        check(!offItem[0], "Tree right-click Preview as SDF... is hidden while experimental features are off");
+        check(offTidy[0] && !offTop.isEmpty() && !offTop.get(0).equals("-"), "No leading or extra separator when Preview as SDF... is hidden");
+        JLabel[] texLabel0 = { null };
+        onEdt(() ->
+        {
+            try
+            {
+                var f = Toolkit.class.getDeclaredField("texture");
+                f.setAccessible(true);
+                texLabel0[0] = (JLabel) f.get(tk);
+            }
+            catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+        Thread.sleep(400);
+        rightClickPreview(texLabel0[0]);
+        boolean[] offPreview = { true };
+        onEdt(() -> { for (Window w : Window.getWindows()) if (w.isShowing()) offPreview[0] &= !popupWith(w); hidePopups(); });
+        check(offPreview[0], "Overview texture preview right-click offers nothing while experimental features are off");
+
+        onEdt(() -> { Config.instance.enableExperimentalFeatures = true; tk.updateExperimentalVisibility(); });
+        onEdt(() -> tv[0] = toolsVisible(tk));
+        check(tv[0], "Tools > SDF Texture Previewer... shows when experimental features are on");
+
         // ---- Tools menu
         boolean[] tools = { false };
         onEdt(() ->
@@ -362,11 +397,7 @@ public class GuiSdfPreviewer
         boolean[] icon = { false };
         onEdt(() -> icon[0] = texLabel[0].getIcon() != null);
         check(icon[0], "The texture preview shows the selected texture");
-        onEdt(() ->
-        {
-            MouseEvent e = new MouseEvent(texLabel[0], MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, 5, 5, 1, true, MouseEvent.BUTTON3);
-            for (var l : texLabel[0].getMouseListeners()) { l.mousePressed(e); l.mouseReleased(e); }
-        });
+        rightClickPreview(texLabel[0]);
         Thread.sleep(400);
         boolean[] previewMenu = { false };
         onEdt(() ->
@@ -375,7 +406,7 @@ public class GuiSdfPreviewer
                 if (w.isShowing()) previewMenu[0] |= popupWith(w);
         });
         check(previewMenu[0], "Right-clicking the texture preview offers Preview as SDF...");
-        onEdt(() -> { for (Window w : Window.getWindows()) if (w instanceof RootPaneContainer r) for (Component c : r.getLayeredPane().getComponents()) if (c instanceof JPopupMenu pm) pm.setVisible(false); });
+        onEdt(() -> hidePopups());
 
         // tree menu still has the item after the preview popup borrowed it
         JPopupMenu third = rightClick(tree, node(db[0], "gamedata/test/sdf_icons.tex"));
@@ -404,5 +435,34 @@ public class GuiSdfPreviewer
 
         OUT.println(failures == 0 ? "GUI SDF PREVIEWER PASSED" : "FAILURES: " + failures);
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    static boolean toolsVisible(Toolkit tk)
+    {
+        for (int i = 0; i < tk.getJMenuBar().getMenuCount(); i++)
+        {
+            JMenu m = tk.getJMenuBar().getMenu(i);
+            if (m == null || !"Tools".equals(m.getText())) continue;
+            for (Component c : m.getMenuComponents())
+                if (c instanceof JMenuItem it && "sdfPreviewer".equals(it.getName())) return it.isVisible();
+        }
+        return false;
+    }
+
+    static void rightClickPreview(JLabel label) throws Exception
+    {
+        onEdt(() ->
+        {
+            MouseEvent e = new MouseEvent(label, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, 5, 5, 1, true, MouseEvent.BUTTON3);
+            for (var l : label.getMouseListeners()) { l.mousePressed(e); l.mouseReleased(e); }
+        });
+        Thread.sleep(400);
+    }
+
+    static void hidePopups()
+    {
+        for (Window w : Window.getWindows())
+            if (w instanceof RootPaneContainer r)
+                for (Component c : r.getLayeredPane().getComponents()) if (c instanceof JPopupMenu pm) pm.setVisible(false);
     }
 }

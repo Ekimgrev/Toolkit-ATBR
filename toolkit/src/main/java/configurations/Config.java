@@ -42,7 +42,7 @@ public class Config
      * it by hash: "ask", "guid" (change them to a GUID reference) or "hash" (rewrite the hash).
      */
     public String guidReferences = "ask";
-    /** Show unfinished or experimental tools, such as Music Sequencer MIDI export (File > Settings > Experimental). */
+    /** Show unfinished or experimental tools, such as Music Sequencer MIDI export and the SDF Texture Previewer (File > Settings > Experimental). */
     public boolean enableExperimentalFeatures = false;
     /** Look for a newer release on GitHub when Toolkit starts (File > Settings > General). */
     public boolean checkForUpdates = true;

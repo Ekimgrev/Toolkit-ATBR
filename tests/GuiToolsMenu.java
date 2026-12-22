@@ -58,7 +58,7 @@ public class GuiToolsMenu
             for (Component c : tools[0].getMenuComponents())
             {
                 // Experimental items are hidden by default.
-                if (!c.isVisible() && c instanceof JMenuItem hi && "exportMusicSequencerMidi".equals(hi.getName())) continue;
+                if (!c.isVisible() && c instanceof JMenuItem hi && ("exportMusicSequencerMidi".equals(hi.getName()) || "sdfPreviewer".equals(hi.getName()))) continue;
                 if (c instanceof JPopupMenu.Separator) top.add("-");
                 else if (c instanceof JMenu sub)
                 {
@@ -77,7 +77,7 @@ public class GuiToolsMenu
         subs.forEach((k, v) -> OUT.println("    " + k + ": " + v));
 
         check(top.equals(List.of("Install Mod(s)", "Quick Hash Folder...", "Pack Game Plans into Mod...", "Level Backup to Level File...", "-",
-                "MOL Viewer...", "Animation Viewer...", "SDF Texture Previewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
+                "MOL Viewer...", "Animation Viewer...", "VoIP Clip Converter...", "Import Animation to .anim File...", "Stop External Edits", "-",
                 "> Archives", "> File Utilities", "> Database & Dependencies", "> Templates", "-", "> Developer")),
             "Tools has the expected sections");
         check(subs.get("Archives").equals(List.of("FARC Integrity Check...", "Merge Archives...", "Swap FAR4 Endianness (PS3/PS4)...")),
@@ -97,6 +97,9 @@ public class GuiToolsMenu
         check(new HashSet<>(all).size() == all.size(), "No label appears twice in Tools");
         check(top.stream().filter(t -> !t.equals("-")).count() <= 15, "Tools has at most 14 top-level entries");
         check(!top.contains("Export Music Sequencer to MIDI..."), "Experimental Music Sequencer MIDI export is hidden by default");
+        boolean[] sdfShown = new boolean[1];
+        EventQueue.invokeAndWait(() -> sdfShown[0] = visibleNamed(tools[0], "sdfPreviewer"));
+        check(!sdfShown[0], "Experimental SDF Texture Previewer is hidden by default");
         EventQueue.invokeAndWait(() -> { Config.instance.enableExperimentalFeatures = true; tk.updateExperimentalVisibility(); });
         boolean[] shown = new boolean[1];
         EventQueue.invokeAndWait(() ->
@@ -105,6 +108,8 @@ public class GuiToolsMenu
                 if (c instanceof JMenuItem it && "Export Music Sequencer to MIDI...".equals(it.getText())) shown[0] = it.isVisible();
         });
         check(shown[0], "Experimental Music Sequencer MIDI export shows when Enable Experimental Features is on");
+        EventQueue.invokeAndWait(() -> sdfShown[0] = visibleNamed(tools[0], "sdfPreviewer"));
+        check(sdfShown[0], "Experimental SDF Texture Previewer shows when Enable Experimental Features is on");
         EventQueue.invokeAndWait(() -> { Config.instance.enableExperimentalFeatures = false; tk.updateExperimentalVisibility(); });
         List<String> noTip = new ArrayList<>();
         EventQueue.invokeAndWait(() -> missingTips(tools[0], noTip));
@@ -152,5 +157,12 @@ public class GuiToolsMenu
             if (c instanceof JMenu sub) { if (sub.getToolTipText() == null) out.add(sub.getText()); missingTips(sub, out); }
             else if (c instanceof JMenuItem item && (item.getToolTipText() == null || item.getToolTipText().isBlank())) out.add(item.getText());
         }
+    }
+
+    static boolean visibleNamed(JMenu menu, String name)
+    {
+        for (Component c : menu.getMenuComponents())
+            if (c instanceof JMenuItem it && name.equals(it.getName())) return it.isVisible();
+        return false;
     }
 }
