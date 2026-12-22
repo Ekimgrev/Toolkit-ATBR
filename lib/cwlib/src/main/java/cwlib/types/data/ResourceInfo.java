@@ -118,6 +118,16 @@ public class ResourceInfo
             return;
         }
 
+        if (method == SerializationType.TEXT)
+        {
+            // Text resources (GSBt, SSPt...) can be shorter than the binary header SerializedResource expects.
+            this.type = type;
+            this.method = method;
+            ResourceSystem.println("Resource Type: " + this.type.name() + " (text)");
+            this.resource = cwlib.resources.RTextResource.parse(source);
+            return;
+        }
+
         SerializedResource resource = new SerializedResource(source);
         this.type = resource.getResourceType();
         this.method = resource.getSerializationType();
@@ -167,10 +177,7 @@ public class ResourceInfo
             if (this.type == ResourceType.STATIC_MESH)
                 this.resource = new RStaticMesh(resource);
         }
-        else if (method == SerializationType.TEXT)
-            ResourceSystem.println("Gathering variables of text based resources is " +
-                                   "currently " +
-                                   "unsupported.");
+
 
         if (this.type == ResourceType.GTF_TEXTURE || this.type == ResourceType.TEXTURE)
         {

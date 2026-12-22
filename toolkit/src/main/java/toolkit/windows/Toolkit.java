@@ -1218,6 +1218,19 @@ public class Toolkit extends javax.swing.JFrame
                     }
                     this.entryContext.add(this.externalEditContext);
                 }
+                if (isFile && info != null && info.getMethod() == SerializationType.TEXT
+                    && info.getResource() instanceof cwlib.resources.RTextResource)
+                {
+                    if (this.textResourceContext == null)
+                    {
+                        this.textResourceContext = new JMenuItem("Edit Text...");
+                        this.textResourceContext.setName("editTextResource");
+                        this.textResourceContext.setToolTipText("Shows the text of this text-based resource (.gsub, .sph...) so you can read, change and save it");
+                        this.textResourceContext.addActionListener(e -> toolkit.windows.utilities.TextResourceEditor.open(this,
+                            ResourceSystem.getSelected().getEntry()));
+                    }
+                    this.entryContext.add(this.textResourceContext);
+                }
                 if (canEditFields(type, info))
                 {
                     if (this.editFieldsContext == null)
@@ -4300,6 +4313,27 @@ public class Toolkit extends javax.swing.JFrame
             guiMetadataTable.setValueAt(Bytes.toHex(info.getRevision().getHead()), 7, 1);
         else
             guiMetadataTable.setValueAt("N/A", 7, 1);
+    }
+
+    private JMenuItem textResourceContext;
+    private Component textOverview;
+
+    /** Puts the text of a text-based resource on the left of Overview, or the usual preview back when null. */
+    public void setTextOverview(Component view)
+    {
+        if (view == null)
+        {
+            if (this.textOverview == null) return;
+            this.textOverview = null;
+            int divider = this.overviewPane.getDividerLocation();
+            this.overviewPane.setLeftComponent(this.texture);
+            this.overviewPane.setDividerLocation(divider);
+            return;
+        }
+        this.textOverview = view;
+        int divider = this.overviewPane.getDividerLocation();
+        this.overviewPane.setLeftComponent(view);
+        this.overviewPane.setDividerLocation(divider);
     }
 
     public void setHexEditor(byte[] bytes)

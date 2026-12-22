@@ -20,7 +20,7 @@ import java.util.Set;
  * cleans up, without recreating any item, so every action, listener, tooltip and visibility rule stays as it was.
  * <ul>
  *   <li><b>Copy / Info</b>: Copy Hash (SHA1), Copy GUID, Convert References to GUID, Duplicate, Copy To...</li>
- *   <li><b>Edit</b>: Edit..., Change Revision..., Edit in External Editor, Advanced Plan Editor..., Replace...,
+ *   <li><b>Edit</b>: Edit..., Change Revision..., Edit in External Editor, Edit Text..., Advanced Plan Editor..., Replace...,
  *   Dependencies...</li>
  * </ul>
  * Items that aren't listed (type-specific actions such as View Model or Preview as SDF..., Extract..., Export...,
@@ -37,7 +37,7 @@ public final class ContextMenuOrganizer
         "Copy Hash (SHA1)", "Copy GUID", "Convert References to GUID", "Duplicate", "Copy To...",
         "Check DLC Dependencies..."));
     private static final Set<String> EDIT_ITEMS = new HashSet<>(Arrays.asList(
-        "Edit...", "Change Revision...", "Edit in External Editor", "Advanced Plan Editor...", "Replace...",
+        "Edit...", "Change Revision...", "Edit in External Editor", "Edit Text...", "Advanced Plan Editor...", "Replace...",
         "Dependencies..."));
 
     /** Groups built for the menu being organized, reused so wrapped listeners (Dependencies tab) survive. */

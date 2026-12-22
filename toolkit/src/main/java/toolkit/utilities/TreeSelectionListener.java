@@ -6,6 +6,7 @@ import cwlib.types.databases.FileEntry;
 import cwlib.types.swing.FileNode;
 import cwlib.util.Bytes;
 import toolkit.utilities.services.PlanService;
+import toolkit.windows.utilities.TextResourceEditor;
 import toolkit.utilities.services.ResourceService;
 import toolkit.utilities.services.TextureService;
 import toolkit.windows.Toolkit;
@@ -35,6 +36,7 @@ public class TreeSelectionListener
 
         Toolkit toolkit = Toolkit.INSTANCE;
         toolkit.setImage(null);
+        toolkit.setTextOverview(null);
         JTree currentTree = ResourceSystem.getSelectedDatabase().getTree();
 
         if (tree == currentTree)
@@ -90,6 +92,10 @@ public class TreeSelectionListener
                 toolkit.dependencyTree.setModel(info.getModel());
 
             toolkit.setEditorPanel(node);
+
+            if (ResourceSystem.getSelected() == node && tree == currentTree)
+                Toolkit.INSTANCE.setTextOverview(TextResourceEditor.of(entry) != null
+                    ? TextResourceEditor.overviewView(entry) : null);
 
             if (services.containsKey(magic))
                 services.get(magic).process(tree, entry, data);
